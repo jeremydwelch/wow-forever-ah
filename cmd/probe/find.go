@@ -79,11 +79,7 @@ func runFind(ctx context.Context, args []string) error {
 				r.listings = append(r.listings, a)
 			}
 		}
-		sort.Slice(r.listings, func(a, b int) bool {
-			pa, _ := r.listings[a].PerUnit()
-			pb, _ := r.listings[b].PerUnit()
-			return pa < pb
-		})
+		sortByUnitPrice(r.listings)
 	})
 	if err := ctx.Err(); err != nil {
 		return err
@@ -105,12 +101,35 @@ func runFind(ctx context.Context, args []string) error {
 		}
 		var cheap []string
 		for _, a := range r.listings[:min(*limit, len(r.listings))] {
-			p, _ := a.PerUnit()
-			cheap = append(cheap, fmt.Sprintf("%s x%d %s", money.Format(p), a.Quantity, a.TimeLeft))
+			cheap = append(cheap, fmt.Sprintf("%s x%d %s", priceLabel(a), a.Quantity, a.TimeLeft))
 		}
 		fmt.Fprintf(w, "%d\t%d\t%s\t%s\t%d\t%d\t%s\n", r.h.RulesetID, r.h.HouseID, r.h.HouseName, r.kind, len(r.listings), qty, strings.Join(cheap, "; "))
 	}
 	_ = w.Flush()
 	fmt.Println("\nCompare these prices and quantities with your in-game AH to identify your house.")
 	return nil
+}
+
+// sortByUnitPrice orders listings cheapest first, with listings that have no
+// buyout or unit price (bid-only) last.
+func sortByUnitPrice(listings []blizzard.Auction) {
+	sort.SliceStable(listings, func(a, b int) bool {
+		pa, oka := listings[a].PerUnit()
+		pb, okb := listings[b].PerUnit()
+		if oka != okb {
+			return oka
+		}
+		return pa < pb
+	})
+}
+
+// priceLabel is the per-unit price, or "bid only" when there's no buyout.
+func priceLabel(a blizzard.Auction) string {
+	if p, ok := a.PerUnit(); ok {
+		return money.Format(p)
+	}
+	if a.Bid != nil {
+		return "bid only (" + money.Format(*a.Bid) + ")"
+	}
+	return "bid only"
 }

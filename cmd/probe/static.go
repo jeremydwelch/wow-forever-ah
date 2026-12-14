@@ -143,7 +143,7 @@ func checkProfessions(ctx context.Context, c *blizzard.Client, ns string, record
 		record(ns, fmt.Sprintf("profession/%d/skill-tier/%d", p.ID, tiers[0].ID), tres,
 			fmt.Sprintf("%s: %d recipes", tiers[0].Name, len(recipes)))
 		if len(recipes) == 0 {
-			return nil
+			continue
 		}
 		rres, err := c.GetHref(ctx, recipes[0].Href)
 		if err != nil {

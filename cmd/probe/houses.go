@@ -93,9 +93,10 @@ func discoverHouses(ctx context.Context, c *blizzard.Client, only []int64) ([]bl
 	return rulesets, houses, nil
 }
 
-// forEach runs fn for i in [0,n) with at most limit concurrent calls.
+// forEach runs fn for i in [0,n) with at most limit concurrent calls. A limit
+// below 1 is treated as 1.
 func forEach(n, limit int, fn func(i int)) {
-	sem := make(chan struct{}, limit)
+	sem := make(chan struct{}, max(limit, 1))
 	var wg sync.WaitGroup
 	for i := range n {
 		wg.Add(1)

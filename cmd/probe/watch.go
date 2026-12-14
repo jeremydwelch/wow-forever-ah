@@ -33,12 +33,14 @@ type watchEvent struct {
 }
 
 type watchState struct {
+	seen         bool // a baseline 200 has been recorded
 	lastModified time.Time
 	lastHash     string
 	deltas       []time.Duration
 	changes      int
 	notModified  int // 304s: conditional requests work
 	unchanged200 int // full 200 with no change: If-Modified-Since was ignored
+	stale        int // 200 with an older Last-Modified than already seen (e.g. a stale CDN copy)
 	errors       int
 }
 
@@ -127,7 +129,7 @@ poll:
 	}
 
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "\nENDPOINT\tCHANGES\tMEDIAN GAP\tMIN GAP\tMAX GAP\t304s\t200 UNCHANGED\tERRORS")
+	fmt.Fprintln(w, "\nENDPOINT\tCHANGES\tMEDIAN GAP\tMIN GAP\tMAX GAP\t304s\t200 UNCHANGED\tSTALE\tERRORS")
 	for i, t := range targets {
 		st := states[i]
 		med, lo, hi := "-", "-", "-"
@@ -136,7 +138,7 @@ poll:
 			slices.Sort(d)
 			med, lo, hi = d[len(d)/2].String(), d[0].String(), d[len(d)-1].String()
 		}
-		fmt.Fprintf(w, "%s/%s\t%d\t%s\t%s\t%s\t%d\t%d\t%d\n", t.h, t.kind, st.changes, med, lo, hi, st.notModified, st.unchanged200, st.errors)
+		fmt.Fprintf(w, "%s/%s\t%d\t%s\t%s\t%s\t%d\t%d\t%d\t%d\n", t.h, t.kind, st.changes, med, lo, hi, st.notModified, st.unchanged200, st.stale, st.errors)
 	}
 	_ = w.Flush()
 	fmt.Printf("\nEvents: %s\n", path)
@@ -174,11 +176,15 @@ func pollOnce(ctx context.Context, c *blizzard.Client, h house, kind string, st 
 	}
 	ev.Listings = len(doc.Auctions)
 
-	first := st.lastModified.IsZero() && st.lastHash == ""
 	switch {
-	case first:
+	case !st.seen:
 		// Baseline; nothing to compare against yet.
-	case !res.LastModified.IsZero() && res.LastModified.After(st.lastModified):
+	case !res.LastModified.IsZero() && res.LastModified.Before(st.lastModified):
+		// Older than what we've already seen: ignore it entirely so it can't
+		// rewind the baseline and fake a change on the next fresh response.
+		st.stale++
+		return ev
+	case res.LastModified.After(st.lastModified):
 		ev.Changed = true
 		if !st.lastModified.IsZero() {
 			gap := res.LastModified.Sub(st.lastModified)
@@ -193,7 +199,8 @@ func pollOnce(ctx context.Context, c *blizzard.Client, h house, kind string, st 
 	if ev.Changed {
 		st.changes++
 	}
-	if !res.LastModified.IsZero() {
+	st.seen = true
+	if res.LastModified.After(st.lastModified) {
 		st.lastModified = res.LastModified
 	}
 	st.lastHash = doc.AuctionsSHA256
