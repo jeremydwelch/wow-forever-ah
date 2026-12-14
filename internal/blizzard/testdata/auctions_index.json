@@ -1,0 +1,8 @@
+{
+  "_links": {"self": {"href": "https://us.api.blizzard.com/data/wow/ruleset/2/auctions/index?namespace=dynamic-forever-us"}},
+  "auctions": [
+    {"key": {"href": "https://us.api.blizzard.com/data/wow/ruleset/2/auctions/113?namespace=dynamic-forever-us"}, "id": 113, "name": "Horde Auction House"},
+    {"key": {"href": "https://us.api.blizzard.com/data/wow/ruleset/2/auctions/110?namespace=dynamic-forever-us"}, "id": 110, "name": "Alliance Auction House"},
+    {"key": {"href": "https://us.api.blizzard.com/data/wow/ruleset/2/auctions/116?namespace=dynamic-forever-us"}, "name": {"en_US": "Blackwater Auction House"}}
+  ]
+}

@@ -3,4 +3,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
-  # Add gomod (/), npm (/web) and docker (/) entries once those manifests exist.
+  - package-ecosystem: gomod
+    directory: /
+    schedule: { interval: weekly }
+  # Add npm (/web) and docker (/) entries once those manifests exist.

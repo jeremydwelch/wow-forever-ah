@@ -1,0 +1,6 @@
+{
+  "auctions": [
+    {"id": 2001, "item": {"id": 2770}, "quantity": 200, "unit_price": 35, "time_left": "VERY_LONG"},
+    {"id": 2002, "item": {"id": 2770}, "quantity": 5, "unit_price": 40, "time_left": "MEDIUM"}
+  ]
+}
