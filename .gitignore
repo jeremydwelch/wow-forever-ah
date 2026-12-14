@@ -1,0 +1,21 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local data (DB volumes, saved API payloads, archives)
+data/
+
+# Go
+/bin/
+*.test
+coverage.out
+
+# Web
+web/node_modules/
+web/dist/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store

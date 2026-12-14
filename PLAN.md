@@ -1,0 +1,273 @@
+# WoW Forever Auction House Analyzer: Project Plan (v3)
+
+Handoff doc for Claude Code. "VERIFY" marks unconfirmed facts to check before building on them.
+
+**What changed from v2:** the Lua addon, the SavedVariables file watcher and the Proton path work are **dropped**. The project is now a set of containerized services (scraper, database, analyzer, API, React web UI) that starts on the owner's Linux desktop under docker compose and later becomes a **public website covering every auction house**, hosted for $0–5/month.
+
+## 1. Goal
+
+A public web app for WoW Forever that:
+
+1. Continuously scrapes Auction House (AH) data for **every house** from Blizzard's Game Data API (US first; schema ready for EU) and stores price history.
+2. Analyzes it per house to find profitable **flips** and **crafts**, and keeps price/quantity history.
+3. Serves a website with: **item price lookup and charts**, **flip deal lists**, and **crafting profit** (if the API has recipe data). Visitors pick their region and house.
+
+Decision support only. **No automation of buying or selling**, and the API is read-only anyway.
+
+Out of scope (dropped with the addon): per-character inventory, known recipes, own-sales calibration, writing data back into the game.
+
+## 2. Decisions made
+
+| Topic | Decision |
+|---|---|
+| Audience | Public, all realms/houses, no user accounts in v1 (design so accounts can be added later) |
+| Regions | US first; `region` is on every record and config so EU is a config change |
+| Services | `scraper`, `analyzer`, `api` (Go) + `web` (React) + Postgres. Separate containers sharing one DB |
+| Database | **PostgreSQL 17 only.** Docker container (free, default) or a hosted provider, chosen by `DATABASE_URL` alone. Plain Postgres plus native features only, so any hosted provider works (§5.2) |
+| Processing | Analyzer runs **when new data arrives** (Postgres `LISTEN/NOTIFY`, with a catch-up scan as a safety net) and stores precomputed results; the web reads only |
+| Frontend | **React + Vite + TypeScript**. Node is only used at build time; the output is static files |
+| Data layers | **Raw (scraper-owned, append-only) is strictly separate from derived (analyzer-owned, disposable).** Any analyzer bug is fixed by rerunning over raw data (§5.2) |
+| History | Raw data stored losslessly but compactly as listing versions: ~12 months in the DB (tune after Phase 1), then archived to object storage, **never deleted**. Derived hourly stats 90 days, daily stats forever, and all derived data can be rebuilt from raw |
+| Admin | Public pages are read-only; a separate admin area (token-protected) runs commands and changes settings |
+| Deploy | **docker compose everywhere** (laptop and VPS), with Caddy for TLS |
+| Budget | Free if possible, max ~$5/month |
+| Crafting data | From Blizzard's static API if Forever has it; otherwise crafting is deferred (no manual/import fallback) |
+
+## 3. Blizzard Game Data API for Forever (carried over from v2; re-verify everything)
+
+Source: community post (r/wowaddons, "How to access the WoW: Forever Auction House API", Nov 5 2026). Unofficial.
+
+- **Auth:** OAuth client credentials. Create a free API client at develop.battle.net; get tokens from `https://oauth.battle.net/token` (~24h lifetime). Secrets only in env vars or `.env` (git-ignored). Never in git, logs or the DB.
+- **Host / namespace:** `https://us.api.blizzard.com`, `?namespace=dynamic-forever-us`, header `Authorization: Bearer <token>`, `Accept-Encoding: gzip`. Prices are in copper.
+- **Routes:**
+  - `/data/wow/ruleset/index`, `/data/wow/ruleset/{id}`
+  - `/data/wow/ruleset/{rulesetId}/auctions/index`: lists house IDs (**keep the `/index` suffix**; don't guess house IDs)
+  - `/data/wow/ruleset/{rulesetId}/auctions/{houseId}`: regular listings
+  - `/data/wow/ruleset/{rulesetId}/auctions/{houseId}/commodities`: commodity listings
+- **IDs:** rulesets 1 PvP, 2 Normal, 3 RP, 15 RP-PvP. 15 house IDs in 5 groups (Alliance / Horde / Blackwater): 110/113/116, 111/114/117, 112/115/118, 119/120/121, 123/124/125. **Discover houses from the index at runtime** and store them in a `houses` table. Don't hard-code them.
+- **Shapes:** regular `{id, item:{id, bonus_lists?}, quantity, buyout, time_left}`; commodity `{id, item:{id}, quantity, unit_price, time_left}`. `time_left` ∈ SHORT/MEDIUM/LONG/VERY_LONG. Missing fields ≠ zero. Preserve `bonus_lists`. These are **asking prices, not sales**.
+- **Quirks:** ruleset↔house mapping was inconsistent at launch (treat house ID + returned data as the source of truth). An empty house is HTTP 200 with no `auctions` array. A `Last-Modified` header is present, so use conditional requests. Busy houses return ~3–5 MB uncompressed.
+- **Rate limits:** retail is 36,000 req/hour and 100 req/s (VERIFY for Forever by reading the response headers). Polling ~15 houses × 2 endpoints per cycle is trivial. An item-metadata backfill of tens of thousands of items is the only heavy job, so throttle it.
+- **Static data (VERIFY in Phase 0, critical for crafting):** does `static-forever-us` exist and serve `/data/wow/item/{id}` (name, quality, class, `sell_price`), `/data/wow/media/item/{id}` (icons), `/data/wow/profession/index`, `/data/wow/profession/{id}/skill-tier/{id}`, `/data/wow/recipe/{id}` (reagents, output)?
+- **Terms of use (VERIFY before going public):** read the Blizzard Developer API Terms on publicly displaying API data, attribution, caching and monetization. Add an "unofficial, not affiliated with Blizzard" notice.
+
+## 4. Architecture
+
+```
+                         ┌──────────────── docker compose ──────────────────────────────┐
+[Blizzard API] ◄──poll── │ scraper ──COPY/upsert──► Postgres (docker | hosted) ◄──read── api │ ◄── Caddy ◄── browser
+                         │    │  NOTIFY 'snapshot'      ▲      │                  ▲       │      │  (TLS, static
+                         │    └───────────────────────► analyzer ──writes stats/deals┘      │      │   React build,
+                         │          commands table ◄──────────── admin endpoints            │      │   /api proxy)
+                         └───────────────────────────────────────────────────────────────────┘
+```
+
+- **Raw vs derived is the core invariant.** The scraper only writes the `raw` schema; the analyzer only reads `raw` and only writes `derived`. Every derived row can be deleted and recomputed from raw. Enforced with Postgres schemas and roles (§5.2).
+- **The database is the contract between services.** No service calls another directly. The scraper writes snapshots and sends `NOTIFY snapshot_ingested, '<snapshot_id>'`. The analyzer `LISTEN`s, processes, and writes results. The API reads.
+- **Missed notifications are safe:** on startup and every few minutes, the analyzer also scans `raw.snapshots` for ones not yet recorded in `app.snapshot_progress`. All processing is idempotent per snapshot ID.
+- **Admin commands** ("poll now", "reprocess house X for a date range", "refresh item catalog", "archive month") are rows in a `commands` table plus a NOTIFY. The owning service claims each one with `SELECT ... FOR UPDATE SKIP LOCKED` and records the result. This gives an audit trail and needs no queue infrastructure.
+- **One Go module, one Docker image** containing all Go binaries; compose picks the binary per service with `command:`. The `web` image is a multi-stage build (node build → static files copied into the Caddy image).
+
+## 5. Components
+
+### 5.1 Repo layout
+```
+wow-forever-ah/
+  go.mod
+  cmd/
+    scraper/   analyzer/   api/   migrate/   archive/   probe/   # archive = raw partitions ⇄ Parquet in R2/B2; probe = Phase 0 discovery CLI
+  internal/
+    blizzard/   # API client: token cache, conditional GET, backoff, streaming JSON decode. Behind an interface.
+    store/      # Postgres access (pgx + sqlc), COPY helpers, partition maintenance
+    ingest/     # snapshot normalization, listing lifecycle
+    catalog/    # item/recipe metadata fetcher
+    analysis/   # pure functions: stats, market value, sales inference, flips, crafts. Heavily unit-tested.
+    httpapi/    # REST handlers, admin auth, caching headers
+    config/
+  migrations/   # goose SQL migrations (embedded; applied at startup or by cmd/migrate)
+  api/openapi.yaml   # API contract → generates the TS client for the web
+  web/          # Vite + React + TS
+  deploy/
+    compose.yaml        # local dev
+    compose.prod.yaml   # overrides for the VPS
+    Caddyfile
+  testdata/     # golden fixtures, recorded API payloads (scrubbed)
+```
+
+### 5.2 Database: PostgreSQL (docker or hosted)
+
+**Selection is config only:** every service reads `DATABASE_URL`. Docker: `postgres://ah:...@db:5432/ah?sslmode=disable`. Hosted: the provider's URL with `sslmode=require`. No code changes to switch.
+
+**Why Postgres only (SQLite dropped):** the design relies on Postgres features SQLite lacks, and supporting both would mean two storage implementations, two migration sets and a conformance suite:
+- `LISTEN/NOTIFY`: analyzer wake-ups and admin commands without a message queue.
+- `FOR UPDATE SKIP LOCKED`: safe command and work claiming across services.
+- `COPY`: fast bulk ingest of hundreds of thousands of listings per cycle.
+- **Native declarative partitioning:** daily partitions on the time-series tables, so retention is a cheap `DROP TABLE partition` instead of huge `DELETE`s and vacuum churn.
+- `percentile_cont` / `percentile_disc`, window functions, `FILTER`: stats in SQL where that's simpler than in Go.
+- `timestamptz`, `jsonb` (e.g. raw `bonus_lists`, settings), BRIN indexes on append-only time columns.
+- Concurrent readers and writers across separate containers.
+
+**Portability rule: plain Postgres + built-in features only.** No extensions on the critical path (no TimescaleDB, pg_partman or pg_cron), because hosted providers differ in which extensions they offer (e.g. Supabase has deprecated TimescaleDB on PG17; Neon only offers its Apache-licensed subset). Partition creation and dropping, rollups and retention run as Go jobs in the analyzer. Target **Postgres 17**, and make sure the hosted choice supports it.
+
+**Hosting path (pay only when needed):**
+1. **Docker, local** (default): the `db` service in compose, data on a named volume. Free.
+2. **Docker, on the VPS:** the same compose file. Going public doesn't force paying for a database: Postgres on the €4.50 box costs nothing extra.
+3. **Hosted Postgres:** only to stop running the database yourself. Free tiers (Neon, Supabase) cap at ~0.5 GB, probably too small for all houses but fine for a dev/staging copy. Paid options start around $5–19/month. Point `DATABASE_URL` at it and leave out the `db` service.
+
+**Tuning for a small box:** `shared_buffers` ~1 GB, `work_mem` modest, `max_connections` ~50. pgxpool per service with small pool sizes. Autovacuum defaults are fine because partitions are dropped, not deleted from.
+
+**Storage note:** plain Postgres doesn't compress table data (TOAST aside), so retention and rollups carry the storage budget. If Phase 1 measurement shows "hourly for 90 days" doesn't fit comfortably, reduce it (e.g. 30 days) rather than adding infrastructure.
+
+#### Data layers (schemas + roles)
+
+| Schema | Written by | Read by | Contents | Rule |
+|---|---|---|---|---|
+| `raw` | scraper only | analyzer, admin tools | exactly what the API returned, normalized but uninterpreted | append-only (the only update is closing a listing version's validity range); **no inference, no stats** |
+| `catalog` | scraper's catalog worker | all | items, media, professions, recipes | re-fetchable from the API at any time |
+| `derived` | analyzer only | api | sales inference, stats, rollups, market values, deals, crafts | **disposable**: can be truncated and rebuilt from `raw` + `catalog` + `app.settings` |
+| `app` | api (admin), services | all | settings, commands, house labels, analysis runs | small operational state |
+
+DB roles: `ah_scraper` (write `raw`, `catalog`), `ah_analyzer` (read-only on `raw`/`catalog`, write `derived`), `ah_api` (read-only on `derived`/`catalog`, write `app`). A buggy analyzer physically can't damage raw data. With a hosted DB, create the same roles (all providers support plain `CREATE ROLE`/`GRANT`).
+
+#### Raw layer: lossless but compact
+Storing every listing in every snapshot (`listing_observations`) is wasteful, because most listings are unchanged between polls. Instead, store **listing versions**: a new row only when a listing appears or one of its fields changes (qty on partial commodity buys, `time_left` band), and close the previous version's range. This is lossless: **any snapshot can be reconstructed exactly** as "versions valid at snapshot N". It's also roughly 5–10× smaller than per-snapshot rows, which is what makes long raw retention affordable.
+
+- `raw.snapshots` (id, region, ruleset_id, house_id, kind regular|commodity, fetched_at, last_modified, row_count, payload_sha256, status ok|suspect|empty)
+- `raw.listing_versions` (house_id, listing_id, item_id, variant_key, bonus_lists jsonb, qty, unit_price, buyout, time_left, valid_from_snapshot, valid_to_snapshot NULL = still open, observed_from, observed_to). **Partitioned monthly by `observed_from`.** A listing that disappears simply has its last version closed. *Why it disappeared* is inference, so it lives in `derived`.
+- `raw.houses` (region, ruleset_id, house_id, faction, api_name, first_seen). Discovered from the index.
+- **Raw payload files (belt and braces):** the scraper also writes each gzipped API response to `data/payloads/{region}/{house}/{kind}/{fetched_at}.json.gz`, kept ~7 days locally. That's enough to replay ingest if a *scraper* parsing bug is found. Optional (off by default): also archive them to R2/B2.
+- **Retention:** raw versions stay in Postgres ~12 months (measure in Phase 1). Older monthly partitions are **exported to zstd-compressed Parquet in R2/B2 (`cmd/archive`), checked, then dropped**. Nothing raw is ever deleted outright, and `cmd/archive restore` can load a month back for reprocessing.
+
+#### Derived layer: rebuildable
+Every derived row carries `analysis_version` (a code-defined constant, bumped whenever logic changes) and `run_id`.
+- `derived.listing_outcomes` (house_id, listing_id, disappeared_at_snapshot, last_time_left, inferred_outcome sold|expired|cancelled|unknown, est_sold_qty, confidence)
+- `derived.item_stats_snapshot` (snapshot_id, observed_at, house_id, item_id, variant_key, min, p10, p25, median, total_qty, listing_count, est_sold_qty). **Partitioned daily; retention 90 days** (tune after Phase 1).
+- `derived.item_stats_daily`. **Kept forever**, but it's still derived: **it's rebuilt from raw, not from the hourly stats**, so it can be recomputed even after the hourly partitions are gone (as long as raw is in the DB or restored from the archive).
+- `derived.market_values` (house_id, item_id, variant_key, value, baseline_7/14/30d, volatility, confidence, computed_at)
+- `derived.flip_deals`, `derived.craft_profits` (house_id, …, computed_at, snapshot_id). Replaced on each analysis run.
+- `app.analysis_runs` (run_id, analysis_version, scope house/time range, started, finished, status)
+
+Catalog and app:
+- `catalog.items` (id, name, quality, class, subclass, icon_url, vendor_sell_price, is_commodity, fetched_at), `catalog.professions`, `catalog.recipes`, `catalog.recipe_reagents`, `catalog.recipe_outputs` (if the API has them; §3)
+- `app.house_labels` (house_id, label). Admin-editable, because API names are just "Horde Auction House" and realm mapping has to be crowdsourced or confirmed manually.
+- `app.settings` (AH cut %, deposit rules, thresholds; per-house overrides), `app.commands`, `app.snapshot_progress` (snapshot_id, analyzed_at, analysis_version). Analyzer bookkeeping lives here, not in `raw`.
+
+#### Reprocessing
+- `analyzer reprocess --house all --from 2027-01-01 --to 2027-02-01` (also an admin command): replays snapshots in order from `raw`, recomputes every derived table for that range, and records an `analysis_runs` row.
+- **Small fixes:** delete and recompute per snapshot inside a transaction (the site never shows half-written data for a snapshot).
+- **Full rebuilds after a logic change:** write into a new `analysis_version` alongside the old one; the API reads the version named in `app.settings.active_analysis_version`; flip the pointer when the rebuild finishes, then delete the old version. No downtime, and an easy rollback.
+- Analysis that depends on settings (cut %, thresholds) is reproducible because the run records the settings it used.
+
+**Storage sanity check (do in Phase 1):** measure real rows per snapshot and the poll cadence, project 1-year size, and tune retention before going public.
+
+Backups: nightly `pg_dump` (custom format) of `raw`, `catalog` and `app` to Cloudflare R2 or Backblaze B2 (free tiers around 10 GB). **`derived` is skipped**: it's rebuildable, which keeps backups small. Hosted providers include their own backups. Test a restore once, including a full derived rebuild.
+
+**Moving docker → hosted:** `pg_dump` / `pg_restore` (or the provider's import tool), then change `DATABASE_URL`.
+
+### 5.3 Scraper (`cmd/scraper`)
+- Token manager (refresh before expiry; one shared token).
+- Every cycle: fetch `auctions/index` per ruleset → upsert `houses`. Then, for each active house, GET regular + commodities with `If-Modified-Since`. Skip on 304.
+- Stream-decode the JSON (never hold the full payload as maps), diff against the house's open listing versions, then `COPY` new versions and close changed or vanished ones in one transaction. Set snapshot status, then `NOTIFY`. The scraper records facts only: no sold/expired guesses, no stats.
+- Save the gzipped payload to the local payload directory before parsing.
+- Validation: flag a snapshot as `suspect` if its row count drops sharply vs that house's recent median. The analyzer ignores suspect snapshots.
+- Backoff on 429/5xx with jitter. Bounded concurrency (e.g. 3 houses at once).
+- Learns cadence: logs `Last-Modified` deltas and adapts the poll interval (start at 10 min, and don't hammer once the cadence is known).
+- **Catalog worker** (same binary, separate goroutine, low priority): finds item IDs missing from `items` and fetches item metadata and media, throttled. Refreshes professions and recipes weekly if available.
+- `/healthz` endpoint and Prometheus-style metrics (last success per house, request counts, 429s).
+
+### 5.4 Analyzer (`cmd/analyzer`)
+Triggered per snapshot via `LISTEN` (plus a startup and periodic catch-up scan over `raw.snapshots` with no matching `app.snapshot_progress` row). Reads `raw` and `catalog` only; writes `derived` only. Also owns derived maintenance: create upcoming partitions, drop expired derived partitions, daily rollups (from raw). Supports `reprocess` (§5.2). Every function in `internal/analysis` is pure and unit-tested with golden fixtures.
+- **Per-snapshot stats:** price percentiles and depth per item/variant per house.
+- **Sales inference:** diff against the previous snapshot. A listing that vanished while LONG/VERY_LONG was likely sold or cancelled; one that vanished while SHORT probably expired. A partial quantity drop on a commodity was probably a partial buy. Write `inferred_outcome` and `est_sold_qty`, and always show confidence. (No own-sales data now, so the backtest in Phase 6 is the only calibration.)
+- **Market value:** trimmed median of recent lows plus 7/14/30-day baselines, volatility, and confidence (thin markets or few snapshots mean low confidence).
+- **Flips:** buy price below market value after **AH cut + deposit × (1 − sell probability)**. Output expected profit, ROI, estimated days to sell, and capital needed. Guard against outliers, thin markets and price manipulation. Rank by risk-adjusted profit.
+- **Craft profit (if recipe data exists):** reagent cost = min(AH cost at the depth needed, vendor price). Output value = max(AH net, vendor sell). Profit per craft, with confidence. Rank per profession per house.
+- Writes `derived.*` tagged with `analysis_version` and `run_id`; records progress in `app.snapshot_progress`.
+- Economics (cut %, deposit rules, Blackwater differences) live in `settings` (VERIFY the values in game).
+
+### 5.5 API (`cmd/api`)
+- Go `net/http` (1.22+ pattern routing) or `chi`. JSON only. Contract in `api/openapi.yaml`, with the TypeScript client generated by `openapi-typescript` so frontend types can't drift.
+- Public read endpoints (examples): `GET /api/v1/{region}/houses`, `/houses/{id}/items?search=`, `/houses/{id}/items/{itemId}/history?range=`, `/houses/{id}/deals?minProfit=&minConfidence=&maxCapital=`, `/houses/{id}/crafts?profession=`, `/status` (data freshness per house).
+- Admin endpoints `/api/v1/admin/*`: commands, settings, house labels. Protected by a bearer token from env. In production, optionally also put Cloudflare Access (free for small teams) in front of `/admin`.
+- `Cache-Control` headers keyed to the snapshot cadence, so Cloudflare can cache public responses. Add per-IP rate limiting.
+
+### 5.6 Web (`web/`, React + Vite + TypeScript)
+Recommended stack, chosen for someone new to frontend work: lots of documentation, few moving parts.
+- **React Router** for pages, **TanStack Query** for data fetching and caching, **TanStack Table** for sortable/filterable deal tables.
+- **Tailwind CSS + shadcn/ui** for decent-looking components without writing much CSS.
+- **Apache ECharts** (`echarts-for-react`) for price/quantity history, zoomable over time.
+- Pages: house picker (remembered in localStorage) → **Item search + item detail** (price/qty charts, current listing depth, market value with explanation) → **Deals** (filters: min profit, confidence, capital, item class) → **Crafting** (by profession, with cost breakdown) → **Status** (freshness per house) → **Admin** (token login, commands, settings, house labels).
+- Dev: `npm run dev` (Vite dev server, proxies `/api` to the Go API in compose). Prod: `npm run build` → static files served by Caddy. Alternatively Cloudflare Pages (free); Caddy is the default because it's simpler.
+
+### 5.7 Docker / compose
+- `compose.yaml` services: `db` (`postgres:17`, named volume, healthcheck), `migrate` (one-shot goose, `depends_on: db healthy`), `scraper`, `analyzer`, `api`, `web` (Caddy + static build).
+- Hosted DB: set `DATABASE_URL` to the provider's URL and disable the local `db` (a `localdb` compose profile that's on by default locally and off in a `compose.hosted.yaml` override).
+- Secrets and `DATABASE_URL` in `.env` (git-ignored), with a committed `.env.example`.
+- Local: `docker compose up` gives the site at `http://localhost:8080`. Hot reload for web dev with `npm run dev` outside compose.
+- `compose.prod.yaml`: Caddy with the real domain (automatic Let's Encrypt), restart policies, memory limits, the backup cron container.
+- Images built by GitHub Actions and pushed to GHCR (free). The VPS pulls them; deploy = `docker compose pull && docker compose up -d`.
+
+### 5.8 Source control and CI/CD (GitHub + GitHub Actions)
+- **Repo:** `github.com/jeremydwelch/wow-forever-ah`, **public**. On public repos, GitHub Actions minutes on standard Linux runners are free and unlimited, and GHCR image storage and transfer are free. Nothing secret lives in the repo: Blizzard credentials, DB passwords and the admin token go in `.env` locally and in GitHub Secrets / the VPS `.env` in production.
+- **`ci.yml`** (every PR and push to `main`), already committed:
+  - A `detect` job, so Go and web jobs skip themselves until `go.mod` / `web/package.json` exist.
+  - **Go:** `gofmt` check, `go vet`, golangci-lint, `go test -race` with a `postgres:17` service container (`TEST_DATABASE_URL`) for store, migration, round-trip and role-permission tests, `go build`.
+  - **Web:** `npm ci`, typecheck, lint, Vitest, `vite build`.
+  - To add: a migration up/down check, and an "OpenAPI → generated TS client is up to date" check (regenerate and fail on `git diff`).
+- **Tests never call Blizzard.** They use the scrubbed recorded payloads in `testdata/` and the synthetic market generator. Optional later: a nightly scheduled "API smoke test" workflow that uses repo secrets to confirm the endpoints still answer (secrets aren't exposed to fork PRs).
+- **`images.yml`** (Phase 3+): on push to `main` and on version tags, `docker buildx` multi-arch (`amd64`, `arm64`) images for the Go services and the web image, pushed to `ghcr.io/jeremydwelch/wow-forever-ah-*`, tagged with the commit SHA and `latest`.
+- **`deploy.yml`** (Phase 5): manually triggered, or on tags through a GitHub `production` environment with required approval. SSHes to the VPS (deploy key in secrets) and runs `docker compose pull && docker compose up -d`, then checks `/healthz`.
+- **Dependabot:** GitHub Actions now; add `gomod`, `npm` (`/web`) and `docker` once those manifests exist. **CodeQL** (free on public repos) for Go and TypeScript once there's code.
+- **Branch protection on `main`** once CI has real jobs: require PRs and passing CI; no force pushes.
+- License: not chosen yet (open question §9).
+
+## 6. Hosting (when going public)
+
+- **Primary recommendation: Hetzner Cloud CX22** (2 vCPU, 4 GB RAM, 40 GB disk, ~€4.50/month, US locations available). Runs the whole compose stack. Memory budget: Postgres ~1–1.5 GB, three Go services ~50–150 MB each, Caddy ~30 MB. Postgres in docker on this box costs nothing extra.
+- **$0 alternative: Oracle Cloud Always Free ARM** (up to 4 OCPU / 24 GB RAM / 200 GB). Generous, but signup and capacity are unreliable and idle instances can be reclaimed. Build multi-arch images (`linux/amd64,linux/arm64`) so you can switch.
+- **Cloudflare (free)** in front: DNS, CDN caching of static files and API responses, DDoS protection, Access for `/admin`. Domain ~$10/year (the only unavoidable cost).
+- Why not k8s: a managed k8s cluster costs $30–100+/month, and k3s takes ~500 MB+ of RAM on a 4 GB box. Compose is enough for one node. If the project outgrows one box, the services are already split, and moving to k3s is a manifest-writing exercise.
+- Backups to R2/B2 (free tier). Uptime check via UptimeRobot or Better Stack free tier.
+
+## 7. Phases and acceptance criteria
+
+0. **Discovery spike** (`cmd/probe`)
+   - Create a develop.battle.net API client; put the credentials in `.env`.
+   - Probe: list rulesets, US house index, fetch each house, record payload sizes, row counts and rate-limit headers.
+   - Run for 24h logging `Last-Modified` per house → learn the real cadence.
+   - Check the static namespace: item, item media, profession, recipe endpoints (§3). **This decides whether crafting is in scope.**
+   - Read the Blizzard API terms for public display.
+   - Identify the owner's own Horde house (compare against the in-game AH).
+   - Save a few scrubbed payloads to `testdata/`.
+   - *Done when:* a short findings note in `docs/discovery.md` answers each VERIFY above.
+1. **Skeleton + scraper + DB:** repo, compose, migrations, `raw`/`catalog`/`derived`/`app` schemas with per-service DB roles, partitioned tables, token handling, all US houses ingested as listing versions, payload files, partition maintenance, health and metrics. Store tests run against real Postgres (testcontainers-go). *Acceptance:* **round-trip test: every snapshot reconstructed from `raw.listing_versions` matches the original payload exactly**; the analyzer role can't write to `raw` (test it); 24h of consecutive snapshots with no duplicates; restarts resume cleanly; the stack runs against both the docker DB and a hosted free-tier DB (e.g. Neon) by changing only `DATABASE_URL`; projected 1-year storage is documented and fits in 40 GB.
+2. **Analyzer v1:** per-snapshot stats, sales inference, market value, flips; NOTIFY trigger + catch-up scan, rollup jobs; synthetic market generator; golden-fixture tests. `reprocess` command and versioned rebuild with pointer flip. *Acceptance:* deterministic outputs on fixtures; reprocessing a snapshot is idempotent; **truncating `derived` and running a full reprocess gives identical results** to the live run.
+3. **API + Web v1:** OpenAPI contract, generated TS client, house picker, item search/detail charts, deals table, status page, admin area with commands. *Acceptance:* runs fully under `docker compose up` locally.
+4. **Catalog + crafting:** item metadata and icons; recipes and craft profit if Phase 0 found the data. Otherwise, record that crafting is blocked and skip it.
+5. **Go public:** VPS, domain, Cloudflare, prod compose, CI image builds, backups with a tested restore, uptime monitoring, API rate limiting, "unofficial" notice and any required attribution.
+6. **Backtest + tuning:** replay history and check whether past flip signals realized their estimated profit; tune thresholds and confidence.
+7. **Later:** EU region, cross-house / Blackwater arbitrage views, alerts (Discord webhook), user accounts (watchlists, saved filters), disenchant/vendor-flip analysis.
+
+## 8. Risks
+- **Unofficial, launch-day-documented API:** routes, namespaces and limits may change. Keep API access behind an interface, run health checks, and alert if a house goes stale.
+- **API terms:** public republishing may have conditions. Check before Phase 5.
+- **No recipe data in the API:** crafting would be blocked (accepted; no manual fallback).
+- **Sell-through is inferred only** (no own-sales calibration now). Always show confidence; the backtest is the check.
+- **Thin markets and outliers** dominate naive "buy below average" logic.
+- **Storage growth on a 40 GB disk:** measure in Phase 1; partition-based retention and rollups are mandatory, not optional (no compression). Keeping raw longer is the biggest consumer. The listing-versions format and monthly archiving to R2/B2 (~$0.015/GB-month past the free 10 GB) keep it in check. If it's still tight, shorten in-DB raw retention, not the archive.
+- **Scraper bugs corrupt raw.** Raw is only as good as ingest. Mitigated by the round-trip reconstruction test, the 7-day payload files (replay ingest after a fix), and keeping the scraper's logic minimal (no interpretation).
+- **Long reprocess runs** over months of raw data could load a small box. Run them with low priority, in chunks by house and month, and rebuild into a new `analysis_version` so the live site is unaffected.
+- **Hosted-provider drift:** an extension or setting that only exists in the docker DB sneaks in. Mitigated by the "built-in features only" rule (§5.2) and the Phase 1 check against a hosted free tier.
+- **Hosted connection limits / poolers:** some providers put PgBouncer-style poolers in transaction mode in front, which breaks `LISTEN/NOTIFY` and session state. Use the provider's **direct (non-pooled)** connection string for the analyzer's listener, or rely on the catch-up scan there.
+- **House↔realm labels are unknown:** the admin-editable `label` plus a "which realm is this?" note for visitors.
+- **Single-box hosting:** no HA. Accepted at this budget; backups are the safety net.
+- **Credential safety:** `.env` git-ignored, secrets never logged, admin token rotated if leaked.
+
+## 9. Open questions
+1. Which Horde house is the owner's realm? (Phase 0; matters for testing against in-game reality, not for scope.)
+2. AH cut, deposit rules and Blackwater differences on Forever? (verify in game)
+3. Does `static-forever-us` serve items, media, professions and recipes? (Phase 0)
+4. What do Blizzard's API terms say about public display, caching and attribution? (Phase 0)
+5. Project / site name and domain? (before Phase 5)
+6. Should any ads or donation link exist? (affects the API terms review)
+7. Which license for the repo (e.g. MIT, Apache-2.0, AGPL-3.0 to keep hosted forks open, or none = all rights reserved)?
