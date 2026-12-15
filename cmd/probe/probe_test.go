@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -127,5 +128,19 @@ func TestParseIDs(t *testing.T) {
 	}
 	if _, err := parseIDs("1,x"); err == nil {
 		t.Error("expected error")
+	}
+}
+
+func TestLocalized(t *testing.T) {
+	cases := map[string]string{
+		`"Coarse Thread"`: "Coarse Thread",
+		`{"de_DE":"Grober Faden","en_US":"Coarse Thread"}`: "Coarse Thread",
+		`{"de_DE":"Grober Faden"}`:                         "Grober Faden",
+		`null`:                                             "",
+	}
+	for in, want := range cases {
+		if got := localized(json.RawMessage(in)); got != want {
+			t.Errorf("localized(%s) = %q, want %q", in, got, want)
+		}
 	}
 }

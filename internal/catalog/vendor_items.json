@@ -1,0 +1,65 @@
+{
+  "source": "Recipe reagents that NPC vendors sell in Classic (1.12), assumed unchanged in WoW Forever until checked in game. IDs and names verified against static-forever-us with 'probe reagents' on 2026-12-15. Prices are not stored here: the unit vendor price is the API's purchase_price / purchase_quantity.",
+  "items": [
+    {"id": 2320, "name": "Coarse Thread"},
+    {"id": 2321, "name": "Fine Thread"},
+    {"id": 4291, "name": "Silken Thread"},
+    {"id": 8343, "name": "Heavy Silken Thread"},
+    {"id": 14341, "name": "Rune Thread"},
+
+    {"id": 2324, "name": "Bleach"},
+    {"id": 2604, "name": "Red Dye"},
+    {"id": 2605, "name": "Green Dye"},
+    {"id": 6260, "name": "Blue Dye"},
+    {"id": 4340, "name": "Gray Dye"},
+    {"id": 2325, "name": "Black Dye"},
+    {"id": 4341, "name": "Yellow Dye"},
+    {"id": 6261, "name": "Orange Dye"},
+    {"id": 4342, "name": "Purple Dye", "note": "few vendors, limited supply"},
+    {"id": 10290, "name": "Pink Dye", "note": "few vendors, limited supply"},
+
+    {"id": 3371, "name": "Empty Vial"},
+    {"id": 3372, "name": "Leaded Vial"},
+    {"id": 8925, "name": "Crystal Vial"},
+    {"id": 18256, "name": "Imbued Vial"},
+
+    {"id": 2880, "name": "Weak Flux"},
+    {"id": 3466, "name": "Strong Flux"},
+
+    {"id": 814, "name": "Flask of Oil"},
+    {"id": 10647, "name": "Engineer's Ink"},
+    {"id": 10648, "name": "Blank Parchment"},
+    {"id": 4399, "name": "Wooden Stock"},
+    {"id": 4400, "name": "Heavy Stock"},
+    {"id": 3030, "name": "Razor Arrow"},
+
+    {"id": 6217, "name": "Copper Rod"},
+    {"id": 4470, "name": "Simple Wood"},
+    {"id": 11291, "name": "Star Wood"},
+
+    {"id": 4289, "name": "Salt"},
+    {"id": 2678, "name": "Mild Spices"},
+    {"id": 2692, "name": "Hot Spices"},
+    {"id": 3713, "name": "Soothing Spices"},
+    {"id": 159, "name": "Refreshing Spring Water"},
+    {"id": 1179, "name": "Ice Cold Milk"},
+    {"id": 1205, "name": "Melon Juice"},
+    {"id": 1645, "name": "Moonberry Juice"},
+    {"id": 8766, "name": "Morning Glory Dew"},
+    {"id": 1708, "name": "Sweet Nectar"},
+    {"id": 4536, "name": "Shiny Red Apple"},
+    {"id": 4605, "name": "Red-speckled Mushroom"},
+    {"id": 2594, "name": "Flagon of Dwarven Honeymead"},
+    {"id": 2596, "name": "Skin of Dwarven Stout"},
+    {"id": 2686, "name": "Thunder Ale"},
+    {"id": 2723, "name": "Bottle of Dalaran Noir"},
+    {"id": 2894, "name": "Rhapsody Malt"},
+    {"id": 17194, "name": "Holiday Spices", "note": "seasonal (Winter Veil)"},
+    {"id": 17196, "name": "Holiday Spirits", "note": "seasonal (Winter Veil)"},
+
+    {"id": 6530, "name": "Nightcrawlers"},
+    {"id": 17034, "name": "Maple Seed"},
+    {"id": 17035, "name": "Stranglethorn Seed"},
+    {"id": 17056, "name": "Light Feather"}
+  ]
+}

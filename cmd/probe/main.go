@@ -7,6 +7,7 @@
 //	probe static     check which static-data endpoints (items, media, professions, recipes) exist
 //	probe watch      poll houses for hours to learn the Last-Modified update cadence
 //	probe find       show one item's listings in every house, to identify your own house
+//	probe reagents   list every recipe reagent and check the vendor item list against the API
 //
 // Credentials come from BLIZZARD_CLIENT_ID / BLIZZARD_CLIENT_SECRET in the
 // environment or in .env (see .env.example).
@@ -46,6 +47,8 @@ func main() {
 		err = runWatch(ctx, args)
 	case "find":
 		err = runFind(ctx, args)
+	case "reagents":
+		err = runReagents(ctx, args)
 	case "help", "-h", "--help":
 		usage()
 		return
@@ -68,6 +71,7 @@ Commands:
   static     check static-data endpoints (items, media, professions, recipes)
   watch      poll houses for hours to learn the Last-Modified update cadence
   find       show one item's listings in every house, to identify your own house
+  reagents   list every recipe reagent and check the vendor item list against the API
 
 Run "probe <command> -h" for flags.
 `)
