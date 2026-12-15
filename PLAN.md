@@ -137,7 +137,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 
 - `raw.snapshots` (id, region, house_id, kind regular|commodity, fetched_via_ruleset, fetched_at, last_modified, row_count, payload_sha256, status ok|suspect|empty)
 - `raw.listing_versions` (house_id, listing_id, item_id, variant_key, bonus_lists jsonb, qty, unit_price, buyout, time_left, valid_from_snapshot, valid_to_snapshot NULL = still open, observed_from, observed_to). **Partitioned monthly by `observed_from`.** A listing that disappears simply has its last version closed. *Why it disappeared* is inference, so it lives in `derived`.
-- `raw.houses` (region, house_id, faction, api_name, group, first_seen). Discovered from the index; houses are region-wide, so no ruleset in the key.
+- `raw.houses` (region, house_id, faction, api_name, first_seen). Discovered from the index; houses are region-wide, so no ruleset in the key. The API gives no grouping; which houses belong together comes only from `app.house_rulesets`.
 - `raw.rulesets` (region, ruleset_id, name, status). From `/data/wow/ruleset/{id}`.
 - **Raw payload files (belt and braces):** the scraper also writes each gzipped API response to `data/payloads/{region}/{house}/{kind}/{fetched_at}.json.gz`, kept ~7 days locally. That's enough to replay ingest if a *scraper* parsing bug is found. Optional (off by default): also archive them to R2/B2.
 - **Retention:** raw versions stay in Postgres ~12 months (measure in Phase 1). Older monthly partitions are **exported to zstd-compressed Parquet in R2/B2 (`cmd/archive`), checked, then dropped**. Nothing raw is ever deleted outright, and `cmd/archive restore` can load a month back for reprocessing.
@@ -153,7 +153,7 @@ Every derived row carries `analysis_version` (a code-defined constant, bumped wh
 
 Catalog and app:
 - `catalog.items` (id, name, quality, class, subclass, icon_url, vendor_sell_price, purchase_price, is_commodity, source_namespace, static_build, fetched_at), `catalog.professions`, `catalog.skill_tiers`, `catalog.recipes` (id, name, profession, skill tier, crafted_item_id, crafted_quantity), `catalog.recipe_reagents` (recipe_id, item_id, quantity); all tagged with the `static_build` they came from
-- `app.house_rulesets` (house_id, ruleset_id, confirmed_by, confirmed_at). Admin-editable, because the API doesn't say which ruleset a house belongs to; confirmed in game. The UI shows "Normal · Horde" instead of "house 113"; an unmapped house shows its group letter.
+- `app.house_rulesets` (house_id, ruleset_id, confirmed_by, confirmed_at). Admin-editable, because the API doesn't say which ruleset a house belongs to; confirmed in game. The UI shows "Normal · Horde" instead of "house 113"; an unmapped house shows "House 114 · Horde" (faction from the API name).
 - `app.settings` (AH cut %, deposit rules, thresholds; per-house overrides), `app.commands`, `app.snapshot_progress` (snapshot_id, analyzed_at, analysis_version). Analyzer bookkeeping lives here, not in `raw`.
 
 #### Reprocessing

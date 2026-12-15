@@ -12,7 +12,7 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 - **Rulesets:** the index has IDs only; `/data/wow/ruleset/{id}` has the names: **1 PvP, 2 Normal, 3 Roleplay, 15 Roleplay PvP**, all status UP. The detail doc links to that ruleset's auctions but doesn't list its houses either.
 - **Houses** (groups probably = rulesets, see above; names are only "Alliance / Horde / Blackwater Auction House"):
 
-  | Group | Alliance | Horde | Blackwater | Size (regular + commodities listings, per faction house) |
+  | Group (label used in these notes only; the API has no grouping) | Alliance | Horde | Blackwater | Size (regular + commodities listings, per faction house) |
   |---|---|---|---|---|
   | A | 110 | 113 | 116 | ~250–270k (Blackwater ~35k) |
   | B | 111 | 114 | 117 | ~265–280k (Blackwater ~44k) |
@@ -57,7 +57,7 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 - How it was confirmed (2026-12-15 ~04:35 UTC): in game, Adventurer's Bracers of Agility had 4 listings, three at 2g 45s and one at 3g 73s 63c. Scanning all 12 non-empty houses for that exact price pattern matched only house 114 (item 10256, bonus list 12728 = "of Agility").
 
 ## Open questions raised
-- **Vendor-sold reagents** (threads, vials, flux, dyes...): the API can't tell us which items vendors sell. Without that, craft costs use AH prices for these, which overstates cost. Options: a small curated list of vendor reagents in config (a manual fallback, which the plan currently rules out), or accept the error and show it.
+- **Vendor-sold reagents** (threads, vials, flux, dyes...): the API can't tell us which items vendors sell. Without that, craft costs use AH prices for these, which overstates cost. Options: a small curated list of vendor reagents in config, or accept the error and show it.
 
 ## Other
 - Blizzard API terms on public display / caching / attribution:
