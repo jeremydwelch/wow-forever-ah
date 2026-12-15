@@ -7,8 +7,10 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 
 **Houses are region-wide; the ruleset in the URL doesn't matter.** All four rulesets (1, 2, 3, 15) list the same 15 house IDs, and each house returns the same data whichever ruleset it's fetched through. Most responses were byte-identical; the rest differed by 1–2 listings, which is just data changing between requests a few seconds apart. → Fetch each house **once** (through ruleset 2) and key everything by `house_id`.
 
-- **Ruleset index:** IDs 1, 2, 3, 15, with `key.href` but **no names** (names would need one fetch per ruleset; not needed).
-- **Houses** (names are only "Alliance / Horde / Blackwater Auction House"):
+**Each group of three houses is most likely one ruleset's auction houses.** WoW Forever has no realms, only rulesets, and there are 4 live rulesets and 4 non-empty groups. The API doesn't say which group belongs to which ruleset (every ruleset's index lists all 15 houses), so the mapping has to be confirmed in game with `probe find`. Guess from sizes: the big groups A/B are Normal and PvP, the small groups C/D are Roleplay and Roleplay PvP.
+
+- **Rulesets:** the index has IDs only; `/data/wow/ruleset/{id}` has the names: **1 PvP, 2 Normal, 3 Roleplay, 15 Roleplay PvP**, all status UP. The detail doc links to that ruleset's auctions but doesn't list its houses either.
+- **Houses** (groups probably = rulesets, see above; names are only "Alliance / Horde / Blackwater Auction House"):
 
   | Group | Alliance | Horde | Blackwater | Size (regular + commodities listings, per faction house) |
   |---|---|---|---|---|
@@ -38,7 +40,8 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 ## Static data (`probe static`, 2026-12-14)
 - **`static-forever-us` exists and has everything crafting needs.** → **Crafting is in scope.**
 - **Items** `/data/wow/item/{id}`: name, quality, item class, `sell_price` (vendor sell), `purchase_price`. Works for Forever-only items too (262890), which 404 in every other namespace.
-  - Caveat: `purchase_price` is set even for items vendors don't sell (Shadow Silk: 40s). **It doesn't mean "buyable from a vendor"**, so it can't be used as a reagent source by itself (see open question below).
+  - `sell_price` = what a vendor pays you; `purchase_price` = what a vendor would charge, *if* a vendor sells it (Coarse Thread: 10c / 2c).
+  - Caveat: `purchase_price` is set on every item, including ones no vendor sells (Linen Cloth: 55c, Shadow Silk: 40s). **It doesn't mean "buyable from a vendor"**, so it can't be used as a reagent source by itself (see open question below).
 - **Icons** `/data/wow/media/item/{id}`: `https://render.worldofwarcraft.com/forever-us/icons/56/<id>.jpg`.
 - **Item classes:** 13 (classic set).
 - **Professions** `/data/wow/profession/index`: Tailoring, Cooking, Leatherworking, Skinning, Enchanting, Mining, Blacksmithing, Engineering, Fishing, Alchemy, Herbalism, First Aid, plus **"Test Profession [DNT]" (filter it out)**.
@@ -47,9 +50,9 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 - Other namespaces: `static-classic1x-us` / `static-classic-us` have the classic items but no professions and no Forever-only items. `static-us` is retail (wrong recipes). **Use only `static-forever-us`.**
 
 ## My house (`probe find -item <id>`)
-- **Not done yet.** Your Horde house is one of **113, 114** (big realm groups A/B) or **120, 124** (small groups C/D).
+- **Not done yet.** Your Horde house is one of **113, 114** (big groups A/B) or **120, 124** (small groups C/D). Doing this for your ruleset confirms one group; the other three need someone on those rulesets (or prices that only make sense one way).
 - Run e.g. `go run ./cmd/probe find -item 2589 -rulesets 2` (Linen Cloth) or pick something rarer you can see in-game, then compare cheapest prices and quantities.
-- Realm / faction:
+- Ruleset / faction:
 - House ID:
 - How it was confirmed:
 

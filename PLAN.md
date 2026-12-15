@@ -20,7 +20,7 @@ Out of scope (dropped with the addon): per-character inventory, known recipes, o
 
 | Topic | Decision |
 |---|---|
-| Audience | Public, all realms/houses, no user accounts in v1 (design so accounts can be added later) |
+| Audience | Public, all rulesets/houses, no user accounts in v1 (design so accounts can be added later) |
 | Regions | US first; `region` is on every record and config so EU is a config change |
 | Services | `scraper`, `analyzer`, `api` (Go) + `web` (React) + Postgres. Separate containers sharing one DB |
 | Database | **PostgreSQL 17 only.** Docker container (free, default) or a hosted provider, chosen by `DATABASE_URL` alone. Plain Postgres plus native features only, so any hosted provider works (§5.2) |
@@ -46,7 +46,7 @@ Source: community post (r/wowaddons, "How to access the WoW: Forever Auction Hou
   - `/data/wow/ruleset/{rulesetId}/auctions/index`: lists house IDs (**keep the `/index` suffix**; don't guess house IDs)
   - `/data/wow/ruleset/{rulesetId}/auctions/{houseId}`: regular listings
   - `/data/wow/ruleset/{rulesetId}/auctions/{houseId}/commodities`: commodity listings
-- **IDs:** rulesets 1, 2, 3, 15 (the index has no names). 15 house IDs in 5 groups (Alliance / Horde / Blackwater): 110/113/116 and 111/114/117 (big, ~250–280k listings per faction house), 119/120/121 and 123/124/125 (small, ~55–70k), 112/115/118 (empty). **Houses are region-wide (confirmed):** every ruleset lists the same houses with the same data, so the ruleset is *not* a dimension of the data. Fetch each house once (through ruleset 2) and key by `house_id`. **Discover houses from the index at runtime** and store them in a `houses` table. Don't hard-code them.
+- **IDs:** rulesets 1 PvP, 2 Normal, 3 Roleplay, 15 Roleplay PvP (names only in `/data/wow/ruleset/{id}`, not the index). WoW Forever has no realms, so each group of three houses is most likely one ruleset's AHs, but **the API doesn't say which** (every ruleset's index lists all houses); the mapping is confirmed in game. 15 house IDs in 5 groups (Alliance / Horde / Blackwater): 110/113/116 and 111/114/117 (big, ~250–280k listings per faction house), 119/120/121 and 123/124/125 (small, ~55–70k), 112/115/118 (empty). **Houses are region-wide (confirmed):** every ruleset lists the same houses with the same data, so the ruleset in the URL is *not* a dimension of the data; it's an attribute of the house. Fetch each house once (through ruleset 2) and key by `house_id`. **Discover houses from the index at runtime** and store them in a `houses` table. Don't hard-code them.
 - **Shapes:** regular `{id, item:{id, bonus_lists?}, quantity, buyout, time_left}`; commodity `{id, item:{id}, quantity, unit_price, time_left}`. `time_left` ∈ SHORT/MEDIUM/LONG/VERY_LONG. Missing fields ≠ zero. Preserve `bonus_lists`. These are **asking prices, not sales**.
 - **Quirks:** an empty house is HTTP 200 with no `auctions` array. `Last-Modified` is present and differs per house. `Cache-Control: public, max-age=86400` even on dynamic data, so stale CDN copies are possible (never let one rewind state). About 140 regular listings are bid-only (no `buyout`); exclude them from pricing. `bonus_lists` is on ~1/3 of regular listings, never on commodities.
 - **Scale (confirmed):** one full snapshot of all US houses is **~1.41M listings, 14 MB gzipped, 129 MB raw**; a busy house is ~16 MB raw for regular listings alone. Streaming JSON decoding is mandatory, and per-snapshot raw rows are infeasible (hence listing versions, §5.2).
@@ -138,6 +138,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 - `raw.snapshots` (id, region, house_id, kind regular|commodity, fetched_via_ruleset, fetched_at, last_modified, row_count, payload_sha256, status ok|suspect|empty)
 - `raw.listing_versions` (house_id, listing_id, item_id, variant_key, bonus_lists jsonb, qty, unit_price, buyout, time_left, valid_from_snapshot, valid_to_snapshot NULL = still open, observed_from, observed_to). **Partitioned monthly by `observed_from`.** A listing that disappears simply has its last version closed. *Why it disappeared* is inference, so it lives in `derived`.
 - `raw.houses` (region, house_id, faction, api_name, group, first_seen). Discovered from the index; houses are region-wide, so no ruleset in the key.
+- `raw.rulesets` (region, ruleset_id, name, status). From `/data/wow/ruleset/{id}`.
 - **Raw payload files (belt and braces):** the scraper also writes each gzipped API response to `data/payloads/{region}/{house}/{kind}/{fetched_at}.json.gz`, kept ~7 days locally. That's enough to replay ingest if a *scraper* parsing bug is found. Optional (off by default): also archive them to R2/B2.
 - **Retention:** raw versions stay in Postgres ~12 months (measure in Phase 1). Older monthly partitions are **exported to zstd-compressed Parquet in R2/B2 (`cmd/archive`), checked, then dropped**. Nothing raw is ever deleted outright, and `cmd/archive restore` can load a month back for reprocessing.
 
@@ -152,7 +153,7 @@ Every derived row carries `analysis_version` (a code-defined constant, bumped wh
 
 Catalog and app:
 - `catalog.items` (id, name, quality, class, subclass, icon_url, vendor_sell_price, purchase_price, is_commodity, static_build, fetched_at), `catalog.professions`, `catalog.skill_tiers`, `catalog.recipes` (id, name, profession, skill tier, crafted_item_id, crafted_quantity), `catalog.recipe_reagents` (recipe_id, item_id, quantity); all tagged with the `static_build` they came from
-- `app.house_labels` (house_id, label). Admin-editable, because API names are just "Horde Auction House" and realm mapping has to be crowdsourced or confirmed manually.
+- `app.house_rulesets` (house_id, ruleset_id, confirmed_by, confirmed_at). Admin-editable, because the API doesn't say which ruleset a house belongs to; confirmed in game. The UI shows "Normal · Horde" instead of "house 113"; an unmapped house shows its group letter.
 - `app.settings` (AH cut %, deposit rules, thresholds; per-house overrides), `app.commands`, `app.snapshot_progress` (snapshot_id, analyzed_at, analysis_version). Analyzer bookkeeping lives here, not in `raw`.
 
 #### Reprocessing
@@ -262,12 +263,12 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
 - **Long reprocess runs** over months of raw data could load a small box. Run them with low priority, in chunks by house and month, and rebuild into a new `analysis_version` so the live site is unaffected.
 - **Hosted-provider drift:** an extension or setting that only exists in the docker DB sneaks in. Mitigated by the "built-in features only" rule (§5.2) and the Phase 1 check against a hosted free tier.
 - **Hosted connection limits / poolers:** some providers put PgBouncer-style poolers in transaction mode in front, which breaks `LISTEN/NOTIFY` and session state. Use the provider's **direct (non-pooled)** connection string for the analyzer's listener, or rely on the catch-up scan there.
-- **House↔realm labels are unknown:** the admin-editable `label` plus a "which realm is this?" note for visitors.
+- **House↔ruleset mapping isn't in the API:** admin-confirmed `app.house_rulesets`, plus a "which ruleset is this?" note for visitors until all four are confirmed.
 - **Single-box hosting:** no HA. Accepted at this budget; backups are the safety net.
 - **Credential safety:** `.env` git-ignored, secrets never logged, admin token rotated if leaked.
 
 ## 9. Open questions
-1. Which Horde house is the owner's realm? (Phase 0; matters for testing against in-game reality, not for scope.)
+1. Which group is which ruleset? The owner confirms theirs with `probe find` (Phase 0); the other three need players on those rulesets. Needed for UI labels, not for scraping.
 2. AH cut, deposit rules and Blackwater differences on Forever? (verify in game)
 3. ~~Does `static-forever-us` serve items, media, professions and recipes?~~ **Yes** (Phase 0). New: how should vendor-sold reagents (threads, vials, flux) be priced? A small curated list in config, or AH price with a warning?
 4. What do Blizzard's API terms say about public display, caching and attribution? (Phase 0)
