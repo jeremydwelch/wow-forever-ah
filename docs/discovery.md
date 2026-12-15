@@ -7,7 +7,7 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 
 **Houses are region-wide; the ruleset in the URL doesn't matter.** All four rulesets (1, 2, 3, 15) list the same 15 house IDs, and each house returns the same data whichever ruleset it's fetched through. Most responses were byte-identical; the rest differed by 1–2 listings, which is just data changing between requests a few seconds apart. → Fetch each house **once** (through ruleset 2) and key everything by `house_id`.
 
-**Each group of three houses is most likely one ruleset's auction houses.** WoW Forever has no realms, only rulesets, and there are 4 live rulesets and 4 non-empty groups. The API doesn't say which group belongs to which ruleset (every ruleset's index lists all 15 houses), so the mapping has to be confirmed in game with `probe find`. Guess from sizes: the big groups A/B are Normal and PvP, the small groups C/D are Roleplay and Roleplay PvP.
+**Each group of three houses is most likely one ruleset's auction houses.** WoW Forever has no realms, only rulesets, and there are 4 live rulesets and 4 non-empty groups. The API doesn't say which group belongs to which ruleset (every ruleset's index lists all 15 houses), so the mapping has to be confirmed in game with `probe find`. **Group B (111/114/117) is Normal (confirmed in game, see "My house").** Guess for the rest, from sizes: A is PvP, and C/D are Roleplay and Roleplay PvP.
 
 - **Rulesets:** the index has IDs only; `/data/wow/ruleset/{id}` has the names: **1 PvP, 2 Normal, 3 Roleplay, 15 Roleplay PvP**, all status UP. The detail doc links to that ruleset's auctions but doesn't list its houses either.
 - **Houses** (groups probably = rulesets, see above; names are only "Alliance / Horde / Blackwater Auction House"):
@@ -40,6 +40,7 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 ## Static data (`probe static`, 2026-12-14)
 - **`static-forever-us` exists and has everything crafting needs.** → **Crafting is in scope.**
 - **Items** `/data/wow/item/{id}`: name, quality, item class, `sell_price` (vendor sell), `purchase_price`. Works for Forever-only items too (262890), which 404 in every other namespace.
+  - **But many listed items are missing from it.** In a sample of 150 item IDs from house 114's regular listings (5,952 distinct items), **76 returned 404** in `static-forever-us`. 68 of those (mostly classic gear, e.g. 10256 Adventurer's Bracers) resolve in `static-classic1x-us`; 8 Forever-era IDs (283462–287028) resolve nowhere. Commodities are nearly complete: 1 of 150 missing (217716, nowhere).
   - `sell_price` = what a vendor pays you; `purchase_price` = what a vendor would charge, *if* a vendor sells it (Coarse Thread: 10c / 2c).
   - Caveat: `purchase_price` is set on every item, including ones no vendor sells (Linen Cloth: 55c, Shadow Silk: 40s). **It doesn't mean "buyable from a vendor"**, so it can't be used as a reagent source by itself (see open question below).
 - **Icons** `/data/wow/media/item/{id}`: `https://render.worldofwarcraft.com/forever-us/icons/56/<id>.jpg`.
@@ -47,14 +48,13 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 - **Professions** `/data/wow/profession/index`: Tailoring, Cooking, Leatherworking, Skinning, Enchanting, Mining, Blacksmithing, Engineering, Fishing, Alchemy, Herbalism, First Aid, plus **"Test Profession [DNT]" (filter it out)**.
 - **Skill tiers → recipes:** e.g. First Aid has 1 tier (skill 1–75) with 4 categories and 32 recipes. A recipe has `reagents[{reagent{id,name}, quantity}]`, `crafted_item{id,name}` and `crafted_quantity{value}`.
 - **The static namespace is versioned by build:** links point at `static-1.60.1_70399-forever-us`. The catalog must record this build string and refresh everything when it changes (a new patch).
-- Other namespaces: `static-classic1x-us` / `static-classic-us` have the classic items but no professions and no Forever-only items. `static-us` is retail (wrong recipes). **Use only `static-forever-us`.**
+- Other namespaces: `static-classic1x-us` / `static-classic-us` have the classic items but no professions and no Forever-only items. `static-us` is retail (wrong recipes). **Use `static-forever-us` first and fall back to `static-classic1x-us` for items it doesn't have.** Recipes and professions come only from `static-forever-us`. Items found nowhere get a placeholder name ("Item #287028") but are still priced.
 
 ## My house (`probe find -item <id>`)
-- **Not done yet.** Your Horde house is one of **113, 114** (big groups A/B) or **120, 124** (small groups C/D). Doing this for your ruleset confirms one group; the other three need someone on those rulesets (or prices that only make sense one way).
 - Run e.g. `go run ./cmd/probe find -item 2589 -rulesets 2` (Linen Cloth) or pick something rarer you can see in-game, then compare cheapest prices and quantities.
-- Ruleset / faction:
-- House ID:
-- How it was confirmed:
+- Ruleset / faction: **Normal (ruleset 2), Horde**
+- House ID: **114**, so group B (111 Alliance / 114 Horde / 117 Blackwater) is Normal.
+- How it was confirmed (2026-12-15 ~04:35 UTC): in game, Adventurer's Bracers of Agility had 4 listings, three at 2g 45s and one at 3g 73s 63c. Scanning all 12 non-empty houses for that exact price pattern matched only house 114 (item 10256, bonus list 12728 = "of Agility").
 
 ## Open questions raised
 - **Vendor-sold reagents** (threads, vials, flux, dyes...): the API can't tell us which items vendors sell. Without that, craft costs use AH prices for these, which overstates cost. Options: a small curated list of vendor reagents in config (a manual fallback, which the plan currently rules out), or accept the error and show it.
