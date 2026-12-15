@@ -3,34 +3,61 @@
 Fill this in from `probe` runs. Reports land in `data/probe/` (git-ignored). Copy the useful bits here.
 Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 
-## Auction data (`probe discover`)
-- Date run:
-- Rulesets returned by the index (IDs, names):
-- Houses per ruleset (IDs, names):
-- Houses served identically under several rulesets:
-- Empty houses:
-- Listings per house (regular / commodities), payload sizes (gzip / raw):
-- Listing fields seen (any beyond id, item, quantity, buyout, unit_price, time_left, bonus_lists?):
-- Rate-limit / cache headers:
+## Auction data (`probe discover`, 2026-12-14 23:34 UTC, US)
+
+**Houses are region-wide; the ruleset in the URL doesn't matter.** All four rulesets (1, 2, 3, 15) list the same 15 house IDs, and each house returns the same data whichever ruleset it's fetched through. Most responses were byte-identical; the rest differed by 1–2 listings, which is just data changing between requests a few seconds apart. → Fetch each house **once** (through ruleset 2) and key everything by `house_id`.
+
+**Each group of three houses is most likely one ruleset's auction houses.** WoW Forever has no realms, only rulesets, and there are 4 live rulesets and 4 non-empty groups. The API doesn't say which group belongs to which ruleset (every ruleset's index lists all 15 houses), so the mapping has to be confirmed in game with `probe find`. **Group B (111/114/117) is Normal (confirmed in game, see "My house").** Guess for the rest, from sizes: A is PvP, and C/D are Roleplay and Roleplay PvP.
+
+- **Rulesets:** the index has IDs only; `/data/wow/ruleset/{id}` has the names: **1 PvP, 2 Normal, 3 Roleplay, 15 Roleplay PvP**, all status UP. The detail doc links to that ruleset's auctions but doesn't list its houses either.
+- **Houses** (groups probably = rulesets, see above; names are only "Alliance / Horde / Blackwater Auction House"):
+
+  | Group (label used in these notes only; the API has no grouping) | Alliance | Horde | Blackwater | Size (regular + commodities listings, per faction house) |
+  |---|---|---|---|---|
+  | A | 110 | 113 | 116 | ~250–270k (Blackwater ~35k) |
+  | B | 111 | 114 | 117 | ~265–280k (Blackwater ~44k) |
+  | C | 119 | 120 | 121 | ~53–72k (Blackwater ~2.5k) |
+  | D | 123 | 124 | 125 | ~67–70k (Blackwater ~3k) |
+  | E | 112 | 115 | 118 | **empty** (HTTP 200, no `auctions` key) |
+
+- **Scale (one full snapshot of all houses): ~1.41M listings, 14 MB gzipped, 129 MB raw.** A busy house is ~16 MB raw / ~1.7 MB gzipped for regular listings alone. That's 3–4× bigger than the launch-day post suggested. Streaming JSON decoding in the scraper is required, and per-snapshot raw rows would be far too big, which confirms the listing-versions design.
+- **Listing fields:**
+  - regular: `id`, `item{id, bonus_lists?}`, `quantity`, `buyout`, `time_left`, and `bid` (~1% of listings). **About 140 listings have no `buyout` (bid-only)**; exclude them from pricing.
+  - commodities: `id`, `item{id}`, `quantity`, `unit_price`, `time_left`. Never any `bonus_lists`.
+  - **`bonus_lists` on ~1/3 of regular listings**, usually a single ID (e.g. `[12734]`, likely random "of the X" suffixes), so `variant_key` matters for gear.
+  - Forever-specific item IDs exist alongside classic ones (e.g. 262890 Sealed Artisan's Writ, 264159).
+  - `time_left` mix is similar everywhere: ~60% LONG, ~20% VERY_LONG, ~17% MEDIUM, ~5% SHORT.
+- **Headers:** `Cache-Control: public, max-age=86400` (even on dynamic data, so stale CDN copies are possible; `watch` counts them), plus trace IDs. **No rate-limit headers**, so go by Blizzard's documented limits (36,000 req/hour, 100 req/s).
+- **Timing:** `Last-Modified` differs per house (23:29:38–23:30:02), about 4 minutes before the fetch. Requests take 50–650 ms.
 
 ## Update cadence (`probe watch`, ~24h)
+- **Not run yet.** Run: `go run ./cmd/probe watch -rulesets 2` (one ruleset is enough; see above).
 - Median / min / max gap between `Last-Modified` changes, per house:
 - Do all houses update together?
-- Are conditional requests honored (304s) or ignored (200 unchanged)?
+- Are conditional requests honored (304s) or ignored (200 unchanged)? Stale copies (STALE column)?
 - Recommended scraper poll interval:
 
-## Static data (`probe static`)
-- Does `static-forever-us` exist?
-- Item endpoint: name, quality, class, `sell_price`, `purchase_price`?
-- Item media (icons):
-- Professions / skill tiers / recipes (reagents, crafted item)?
-- Do other namespaces (classic1x, classic, retail) resolve Forever item IDs?
-- **Decision: is crafting in scope?**
+## Static data (`probe static`, 2026-12-14)
+- **`static-forever-us` exists and has everything crafting needs.** → **Crafting is in scope.**
+- **Items** `/data/wow/item/{id}`: name, quality, item class, `sell_price` (vendor sell), `purchase_price`. Works for Forever-only items too (262890), which 404 in every other namespace.
+  - **But many listed items are missing from it.** In a sample of 150 item IDs from house 114's regular listings (5,952 distinct items), **76 returned 404** in `static-forever-us`. 68 of those (mostly classic gear, e.g. 10256 Adventurer's Bracers) resolve in `static-classic1x-us`; 8 Forever-era IDs (283462–287028) resolve nowhere. Commodities are nearly complete: 1 of 150 missing (217716, nowhere).
+  - `sell_price` = what a vendor pays you; `purchase_price` = what a vendor would charge, *if* a vendor sells it (Coarse Thread: 10c / 2c).
+  - Caveat: `purchase_price` is set on every item, including ones no vendor sells (Linen Cloth: 55c, Shadow Silk: 40s). **It doesn't mean "buyable from a vendor"**, so it can't be used as a reagent source by itself (see open question below).
+- **Icons** `/data/wow/media/item/{id}`: `https://render.worldofwarcraft.com/forever-us/icons/56/<id>.jpg`.
+- **Item classes:** 13 (classic set).
+- **Professions** `/data/wow/profession/index`: Tailoring, Cooking, Leatherworking, Skinning, Enchanting, Mining, Blacksmithing, Engineering, Fishing, Alchemy, Herbalism, First Aid, plus **"Test Profession [DNT]" (filter it out)**.
+- **Skill tiers → recipes:** e.g. First Aid has 1 tier (skill 1–75) with 4 categories and 32 recipes. A recipe has `reagents[{reagent{id,name}, quantity}]`, `crafted_item{id,name}` and `crafted_quantity{value}`.
+- **The static namespace is versioned by build:** links point at `static-1.60.1_70399-forever-us`. The catalog must record this build string and refresh everything when it changes (a new patch).
+- Other namespaces: `static-classic1x-us` / `static-classic-us` have the classic items but no professions and no Forever-only items. `static-us` is retail (wrong recipes). **Use `static-forever-us` first and fall back to `static-classic1x-us` for items it doesn't have.** Recipes and professions come only from `static-forever-us`. Items found nowhere get a placeholder name ("Item #287028") but are still priced.
 
 ## My house (`probe find -item <id>`)
-- Realm / faction:
-- House ID (and ruleset):
-- How it was confirmed (item, in-game price vs API):
+- Run e.g. `go run ./cmd/probe find -item 2589 -rulesets 2` (Linen Cloth) or pick something rarer you can see in-game, then compare cheapest prices and quantities.
+- Ruleset / faction: **Normal (ruleset 2), Horde**
+- House ID: **114**, so group B (111 Alliance / 114 Horde / 117 Blackwater) is Normal.
+- How it was confirmed (2026-12-15 ~04:35 UTC): in game, Adventurer's Bracers of Agility had 4 listings, three at 2g 45s and one at 3g 73s 63c. Scanning all 12 non-empty houses for that exact price pattern matched only house 114 (item 10256, bonus list 12728 = "of Agility").
+
+## Open questions raised
+- **Vendor-sold reagents** (threads, vials, flux, dyes...): the API can't tell us which items vendors sell. Without that, craft costs use AH prices for these, which overstates cost. Options: a small curated list of vendor reagents in config, or accept the error and show it.
 
 ## Other
 - Blizzard API terms on public display / caching / attribution:
