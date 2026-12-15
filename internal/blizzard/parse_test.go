@@ -107,3 +107,20 @@ func TestParseEmptyHouse(t *testing.T) {
 		t.Errorf("top-level keys: %v", doc.TopLevelKeys)
 	}
 }
+
+func TestLocalized(t *testing.T) {
+	cases := []struct {
+		in   any
+		want string
+	}{
+		{"Coarse Thread", "Coarse Thread"},
+		{map[string]any{"de_DE": "Grober Faden", "en_US": "Coarse Thread"}, "Coarse Thread"},
+		{map[string]any{"de_DE": "Grober Faden"}, ""},
+		{nil, ""},
+	}
+	for _, c := range cases {
+		if got := Localized(c.in); got != c.want {
+			t.Errorf("Localized(%v) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

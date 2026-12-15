@@ -152,7 +152,7 @@ Every derived row carries `analysis_version` (a code-defined constant, bumped wh
 - `app.analysis_runs` (run_id, analysis_version, scope house/time range, started, finished, status)
 
 Catalog and app:
-- `catalog.items` (id, name, quality, class, subclass, icon_url, vendor_sell_price, purchase_price, is_commodity, source_namespace, static_build, fetched_at), `catalog.professions`, `catalog.skill_tiers`, `catalog.recipes` (id, name, profession, skill tier, crafted_item_id, crafted_quantity), `catalog.recipe_reagents` (recipe_id, item_id, quantity); all tagged with the `static_build` they came from
+- `catalog.items` (id, name, quality, class, subclass, icon_url, vendor_sell_price, purchase_price, purchase_quantity, is_commodity, source_namespace, static_build, fetched_at), `catalog.professions`, `catalog.skill_tiers`, `catalog.recipes` (id, name, profession, skill tier, crafted_item_id, crafted_quantity), `catalog.recipe_reagents` (recipe_id, item_id, quantity); all tagged with the `static_build` they came from
 - `app.house_rulesets` (house_id, ruleset_id, confirmed_by, confirmed_at). Admin-editable, because the API doesn't say which ruleset a house belongs to; confirmed in game. The UI shows "Normal · Horde" instead of "house 113"; an unmapped house shows "House 114 · Horde" (faction from the API name).
 - `app.settings` (AH cut %, deposit rules, thresholds; per-house overrides), `app.commands`, `app.snapshot_progress` (snapshot_id, analyzed_at, analysis_version). Analyzer bookkeeping lives here, not in `raw`.
 
@@ -176,7 +176,7 @@ Backups: nightly `pg_dump` (custom format) of `raw`, `catalog` and `app` to Clou
 - Validation: flag a snapshot as `suspect` if its row count drops sharply vs that house's recent median. The analyzer ignores suspect snapshots.
 - Backoff on 429/5xx with jitter. Bounded concurrency (e.g. 3 houses at once).
 - Learns cadence: logs `Last-Modified` deltas and adapts the poll interval (start at 10 min, and don't hammer once the cadence is known).
-- **Catalog worker** (same binary, separate goroutine, low priority): finds item IDs missing from `items` and fetches item metadata and media, throttled: `static-forever-us` first, then `static-classic1x-us`; on two 404s it stores a placeholder row and retries weekly. Walks professions → skill tiers → recipes. Watches the static build string in response links, and does a full catalog refresh when it changes.
+- **Catalog worker** (same binary, separate goroutine, low priority): finds item IDs missing from `items` and fetches item metadata and media, throttled: `static-forever-us` first, then `static-classic1x-us`; on two 404s it stores a placeholder row and retries weekly. Walks professions → skill tiers → recipes. Watches the static build string in response links, and does a full catalog refresh when it changes. A build change also raises an admin notice to re-check the vendor item list (`probe reagents` shows every reagent and flags list problems).
 - `/healthz` endpoint and Prometheus-style metrics (last success per house, request counts, 429s).
 
 ### 5.4 Analyzer (`cmd/analyzer`)
@@ -185,7 +185,7 @@ Triggered per snapshot via `LISTEN` (plus a startup and periodic catch-up scan o
 - **Sales inference:** diff against the previous snapshot. A listing that vanished while LONG/VERY_LONG was likely sold or cancelled; one that vanished while SHORT probably expired. A partial quantity drop on a commodity was probably a partial buy. Write `inferred_outcome` and `est_sold_qty`, and always show confidence. (No own-sales data now, so the backtest in Phase 6 is the only calibration.)
 - **Market value:** trimmed median of recent lows plus 7/14/30-day baselines, volatility, and confidence (thin markets or few snapshots mean low confidence).
 - **Flips:** buy price below market value after **AH cut + deposit × (1 − sell probability)**. Output expected profit, ROI, estimated days to sell, and capital needed. Guard against outliers, thin markets and price manipulation. Rank by risk-adjusted profit.
-- **Craft profit (if recipe data exists):** reagent cost = min(AH cost at the depth needed, vendor price). Output value = max(AH net, vendor sell). Profit per craft, with confidence. Rank per profession per house.
+- **Craft profit:** reagent cost = min(AH cost at the depth needed, vendor price). Vendor price applies only to items in the **vendor item list** (`internal/catalog/vendor_items.json`, compiled in; the analyzer will read a replacement from `VENDOR_ITEMS_FILE` without a rebuild, planned) and is `purchase_price / purchase_quantity` from the API (vials are priced per 5, arrows per 200). Output value = max(AH net, vendor sell). Profit per craft, with confidence. Rank per profession per house.
 - Writes `derived.*` tagged with `analysis_version` and `run_id`; records progress in `app.snapshot_progress`.
 - Economics (cut %, deposit rules, Blackwater differences) live in `settings` (VERIFY the values in game).
 
@@ -247,7 +247,7 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
 1. **Skeleton + scraper + DB:** repo, compose, migrations, `raw`/`catalog`/`derived`/`app` schemas with per-service DB roles, partitioned tables, token handling, all US houses ingested as listing versions, payload files, partition maintenance, health and metrics. Store tests run against real Postgres (testcontainers-go). *Acceptance:* **round-trip test: every snapshot reconstructed from `raw.listing_versions` matches the original payload exactly**; the analyzer role can't write to `raw` (test it); 24h of consecutive snapshots with no duplicates; restarts resume cleanly; the stack runs against both the docker DB and a hosted free-tier DB (e.g. Neon) by changing only `DATABASE_URL`; projected 1-year storage is documented and fits in 40 GB.
 2. **Analyzer v1:** per-snapshot stats, sales inference, market value, flips; NOTIFY trigger + catch-up scan, rollup jobs; synthetic market generator; golden-fixture tests. `reprocess` command and versioned rebuild with pointer flip. *Acceptance:* deterministic outputs on fixtures; reprocessing a snapshot is idempotent; **truncating `derived` and running a full reprocess gives identical results** to the live run.
 3. **API + Web v1:** OpenAPI contract, generated TS client, house picker, item search/detail charts, deals table, status page, admin area with commands. *Acceptance:* runs fully under `docker compose up` locally.
-4. **Catalog + crafting:** item metadata and icons; professions, skill tiers and recipes from `static-forever-us` (confirmed available); craft profit. Settle vendor-reagent pricing first (§9).
+4. **Catalog + crafting:** item metadata and icons; professions, skill tiers and recipes from `static-forever-us` (confirmed available); craft profit, using the vendor item list.
 5. **Go public:** VPS, domain, Cloudflare, prod compose, CI image builds, backups with a tested restore, uptime monitoring, API rate limiting, "unofficial" notice and any required attribution.
 6. **Backtest + tuning:** replay history and check whether past flip signals realized their estimated profit; tune thresholds and confidence.
 7. **Later:** EU region, cross-house / Blackwater arbitrage views, alerts (Discord webhook), user accounts (watchlists, saved filters), disenchant/vendor-flip analysis.
@@ -255,7 +255,7 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
 ## 8. Risks
 - **Unofficial, launch-day-documented API:** routes, namespaces and limits may change. Keep API access behind an interface, run health checks, and alert if a house goes stale.
 - **API terms:** public republishing may have conditions. Check before Phase 5.
-- **Vendor-sold reagents aren't identifiable from the API** (`purchase_price` is set on non-vendor items too). Pricing them from the AH overstates craft costs. Undecided (§9).
+- **Vendor-sold reagents aren't identifiable from the API** (`purchase_price` is set on non-vendor items too). Mitigation: a hand-kept vendor item list, starting from Classic's vendor reagents and checked against the API; Forever-only reagents checked in game so far (Cerulean/Magenta/Viridian Dye, Sandpaper, Sulfuric Acid) are not vendor-sold and are priced from the AH.
 - **Sell-through is inferred only** (no own-sales calibration now). Always show confidence; the backtest is the check.
 - **Thin markets and outliers** dominate naive "buy below average" logic.
 - **Storage growth on a 40 GB disk:** measure in Phase 1; partition-based retention and rollups are mandatory, not optional (no compression). Keeping raw longer is the biggest consumer. The listing-versions format and monthly archiving to R2/B2 (~$0.015/GB-month past the free 10 GB) keep it in check. If it's still tight, shorten in-DB raw retention, not the archive.
@@ -270,7 +270,7 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
 ## 9. Open questions
 1. Which group is which ruleset? **B = Normal (confirmed).** A, C and D need players on PvP, Roleplay and Roleplay PvP. Needed for UI labels, not for scraping.
 2. AH cut, deposit rules and Blackwater differences on Forever? (verify in game)
-3. ~~Does `static-forever-us` serve items, media, professions and recipes?~~ **Yes** (Phase 0). New: how should vendor-sold reagents (threads, vials, flux) be priced? A small curated list in config, or AH price with a warning?
+3. ~~Does `static-forever-us` serve items, media, professions and recipes?~~ **Yes** (Phase 0). Vendor-sold reagents: **decided**, a configurable list that starts from Classic's (see docs/discovery.md). The Forever-only dyes, Sandpaper and Sulfuric Acid were checked in game: not vendor-sold.
 4. What do Blizzard's API terms say about public display, caching and attribution? (Phase 0)
 5. Project / site name and domain? (before Phase 5)
 6. Should any ads or donation link exist? (affects the API terms review)
