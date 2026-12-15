@@ -58,14 +58,11 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 - How it was confirmed (2026-12-15 ~04:35 UTC): in game, Adventurer's Bracers of Agility had 4 listings, three at 2g 45s and one at 3g 73s 63c. Scanning all 12 non-empty houses for that exact price pattern matched only house 114 (item 10256, bonus list 12728 = "of Agility").
 
 ## Vendor-sold reagents (`probe reagents`, 2026-12-15)
-- The API can't tell which items vendors sell. **Decision:** assume Forever vendors sell what Classic vendors sold, kept as a configurable list: `internal/catalog/vendor_items.json` (compiled in; `VENDOR_ITEMS_FILE` replaces it).
+- The API can't tell which items vendors sell. **Decision:** assume Forever vendors sell what Classic vendors sold, kept as a configurable list: `internal/catalog/vendor_items.json` (compiled in). `probe reagents -vendor-items <file>` checks a replacement file; the analyzer will take one from `VENDOR_ITEMS_FILE` (planned, not built yet).
 - `probe reagents` walks all recipes: **2,494 recipes, 588 distinct reagents.** The list has 53 Classic vendor reagents (threads, dyes, vials, flux, engineering and enchanting supplies, cooking spices and drinks); every entry exists in `static-forever-us`, has the expected name and a purchase price, and is used by at least one recipe.
-- **Check in game** (Forever-only or uncertain, priced from the AH until confirmed):
-  - Cerulean Dye 249409 (130 recipes), Magenta Dye 249430 (64), Viridian Dye 249431 (15): new dyes, likely sold by tailoring/leatherworking suppliers like the Classic ones.
-  - Sandpaper 249432 (27), Sulfuric Acid 249410 (45), Mote of Magic 247786.
-  - Engineering parts: EZ-Thro and SAF-T items (260784–260815), Golem Isospring 255007.
-  - Classic items not on the list because I'm not sure vendors sell them: Coal 3857, Simple Flour 10284, Volatile Rum 9260. Fused Wiring 7191 has no purchase price in the API, so it's left out.
+- **Checked in game (2026-12-15, owner): vendors do *not* sell** Cerulean Dye 249409 (130 recipes), Magenta Dye 249430 (64), Viridian Dye 249431 (15), Sandpaper 249432 (27), Sulfuric Acid 249410 (45), Coal 3857 or Simple Flour 10284. They stay off the list and are priced from the AH.
+- Not checked, also off the list (low impact): Mote of Magic 247786, the EZ-Thro and SAF-T engineering parts (260784–260815), Golem Isospring 255007, Volatile Rum 9260. Fused Wiring 7191 has no purchase price in the API.
 
 ## Other
 - Blizzard API terms on public display / caching / attribution:
-- AH cut %, deposit rules, Blackwater differences (in game):
+- AH cut %, deposit rules, Blackwater differences (in game): a deposit of **1s** seen when posting (2026-12-15; item and duration not recorded yet). Cut not checked yet.

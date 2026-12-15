@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"sort"
 )
@@ -47,15 +48,22 @@ func LoadVendorItems(path string) (*VendorItems, error) {
 	return v, nil
 }
 
-// ParseVendorItems decodes and validates a vendor item list: IDs must be
-// positive and unique, names non-empty, and unknown fields are rejected so
-// typos don't silently drop data.
+// ParseVendorItems decodes and validates a vendor item list: the list must be
+// non-empty (a replacement file that's empty would silently turn off vendor
+// pricing), IDs positive and unique, names non-empty, and unknown fields or
+// trailing data are rejected so typos don't silently drop data.
 func ParseVendorItems(b []byte) (*VendorItems, error) {
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
 	var v VendorItems
 	if err := dec.Decode(&v); err != nil {
 		return nil, fmt.Errorf("parsing vendor items: %w", err)
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, fmt.Errorf("parsing vendor items: unexpected data after the JSON object")
+	}
+	if len(v.Items) == 0 {
+		return nil, fmt.Errorf("vendor item list has no items")
 	}
 	v.byID = make(map[int64]VendorItem, len(v.Items))
 	for i, it := range v.Items {

@@ -185,7 +185,7 @@ Triggered per snapshot via `LISTEN` (plus a startup and periodic catch-up scan o
 - **Sales inference:** diff against the previous snapshot. A listing that vanished while LONG/VERY_LONG was likely sold or cancelled; one that vanished while SHORT probably expired. A partial quantity drop on a commodity was probably a partial buy. Write `inferred_outcome` and `est_sold_qty`, and always show confidence. (No own-sales data now, so the backtest in Phase 6 is the only calibration.)
 - **Market value:** trimmed median of recent lows plus 7/14/30-day baselines, volatility, and confidence (thin markets or few snapshots mean low confidence).
 - **Flips:** buy price below market value after **AH cut + deposit × (1 − sell probability)**. Output expected profit, ROI, estimated days to sell, and capital needed. Guard against outliers, thin markets and price manipulation. Rank by risk-adjusted profit.
-- **Craft profit:** reagent cost = min(AH cost at the depth needed, vendor price). Vendor price applies only to items in the **vendor item list** (`internal/catalog/vendor_items.json`, compiled in; `VENDOR_ITEMS_FILE` replaces it without a rebuild) and is `purchase_price / purchase_quantity` from the API (vials are priced per 5, arrows per 200). Output value = max(AH net, vendor sell). Profit per craft, with confidence. Rank per profession per house.
+- **Craft profit:** reagent cost = min(AH cost at the depth needed, vendor price). Vendor price applies only to items in the **vendor item list** (`internal/catalog/vendor_items.json`, compiled in; the analyzer will read a replacement from `VENDOR_ITEMS_FILE` without a rebuild, planned) and is `purchase_price / purchase_quantity` from the API (vials are priced per 5, arrows per 200). Output value = max(AH net, vendor sell). Profit per craft, with confidence. Rank per profession per house.
 - Writes `derived.*` tagged with `analysis_version` and `run_id`; records progress in `app.snapshot_progress`.
 - Economics (cut %, deposit rules, Blackwater differences) live in `settings` (VERIFY the values in game).
 
@@ -255,7 +255,7 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
 ## 8. Risks
 - **Unofficial, launch-day-documented API:** routes, namespaces and limits may change. Keep API access behind an interface, run health checks, and alert if a house goes stale.
 - **API terms:** public republishing may have conditions. Check before Phase 5.
-- **Vendor-sold reagents aren't identifiable from the API** (`purchase_price` is set on non-vendor items too). Mitigation: a hand-kept vendor item list, starting from Classic's vendor reagents and checked against the API; Forever-only reagents are priced from the AH until confirmed in game.
+- **Vendor-sold reagents aren't identifiable from the API** (`purchase_price` is set on non-vendor items too). Mitigation: a hand-kept vendor item list, starting from Classic's vendor reagents and checked against the API; Forever-only reagents checked in game so far (Cerulean/Magenta/Viridian Dye, Sandpaper, Sulfuric Acid) are not vendor-sold and are priced from the AH.
 - **Sell-through is inferred only** (no own-sales calibration now). Always show confidence; the backtest is the check.
 - **Thin markets and outliers** dominate naive "buy below average" logic.
 - **Storage growth on a 40 GB disk:** measure in Phase 1; partition-based retention and rollups are mandatory, not optional (no compression). Keeping raw longer is the biggest consumer. The listing-versions format and monthly archiving to R2/B2 (~$0.015/GB-month past the free 10 GB) keep it in check. If it's still tight, shorten in-DB raw retention, not the archive.
@@ -270,7 +270,7 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
 ## 9. Open questions
 1. Which group is which ruleset? **B = Normal (confirmed).** A, C and D need players on PvP, Roleplay and Roleplay PvP. Needed for UI labels, not for scraping.
 2. AH cut, deposit rules and Blackwater differences on Forever? (verify in game)
-3. ~~Does `static-forever-us` serve items, media, professions and recipes?~~ **Yes** (Phase 0). Vendor-sold reagents: **decided**, a configurable list that starts from Classic's (see docs/discovery.md). Still open: which Forever-only reagents vendors sell (Cerulean, Magenta and Viridian Dye, Sandpaper, Sulfuric Acid...), checked in game.
+3. ~~Does `static-forever-us` serve items, media, professions and recipes?~~ **Yes** (Phase 0). Vendor-sold reagents: **decided**, a configurable list that starts from Classic's (see docs/discovery.md). The Forever-only dyes, Sandpaper and Sulfuric Acid were checked in game: not vendor-sold.
 4. What do Blizzard's API terms say about public display, caching and attribution? (Phase 0)
 5. Project / site name and domain? (before Phase 5)
 6. Should any ads or donation link exist? (affects the API terms review)

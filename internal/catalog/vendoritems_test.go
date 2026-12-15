@@ -47,6 +47,11 @@ func TestParseVendorItemsRejects(t *testing.T) {
 		"no name":       `{"items":[{"id":1}]}`,
 		"unknown field": `{"items":[{"id":1,"name":"A","price":5}]}`,
 		"not json":      `items: []`,
+		"no items":      `{"source":"x"}`,
+		"null items":    `{"items":null}`,
+		"empty items":   `{"items":[]}`,
+		"trailing data": `{"items":[{"id":1,"name":"A"}]} {"items":[]}`,
+		"stray bracket": `{"items":[{"id":1,"name":"A"}]}]`,
 	}
 	for name, in := range cases {
 		if _, err := ParseVendorItems([]byte(in)); err == nil {

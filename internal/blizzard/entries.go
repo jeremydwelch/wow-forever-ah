@@ -85,7 +85,7 @@ func entryOf(m map[string]any) (Entry, bool) {
 	if !ok {
 		return Entry{}, false
 	}
-	e := Entry{Href: href, Name: localized(m["name"])}
+	e := Entry{Href: href, Name: Localized(m["name"])}
 	if n, ok := m["id"].(json.Number); ok {
 		e.ID, _ = n.Int64()
 	}
@@ -116,9 +116,9 @@ func find(v any, field string) (any, bool) {
 	return nil, false
 }
 
-// localized returns a name that may be a plain string (when a locale is
-// requested) or a map of locale -> string.
-func localized(v any) string {
+// Localized returns a name that may be a plain string (when a locale is
+// requested) or a map of locale -> string, preferring en_US.
+func Localized(v any) string {
 	switch t := v.(type) {
 	case string:
 		return t
