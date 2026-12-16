@@ -27,7 +27,7 @@ Out of scope (dropped with the addon): per-character inventory, known recipes, o
 | Processing | Analyzer runs **when new data arrives** (Postgres `LISTEN/NOTIFY`, with a catch-up scan as a safety net) and stores precomputed results; the web reads only |
 | Frontend | **React + Vite + TypeScript**. Node is only used at build time; the output is static files |
 | Data layers | **Raw (scraper-owned, append-only) is strictly separate from derived (analyzer-owned, disposable).** Any analyzer bug is fixed by rerunning over raw data (§5.2) |
-| History | Raw data stored losslessly but compactly as listing versions: ~12 months in the DB (tune after Phase 1), then archived to object storage, **never deleted**. Derived hourly stats 90 days, daily stats forever, and all derived data can be rebuilt from raw |
+| History | Raw data stored losslessly but compactly as listing versions. **Retention is a setting per layer**, because the Blizzard API terms §2(r) set a 30-day maximum on API data (docs/discovery.md). Defaults: raw **30 days**, hourly stats 30 days, daily stats kept (flagged risk, see §9 Q4) until Blizzard clarifies. No long-term raw archive. Derived data within the raw window can be rebuilt from raw |
 | Admin | Public pages are read-only; a separate admin area (token-protected) runs commands and changes settings |
 | Deploy | **docker compose everywhere** (laptop and VPS), with Caddy for TLS |
 | Budget | Free if possible, max ~$5/month |
@@ -52,7 +52,7 @@ Source: community post (r/wowaddons, "How to access the WoW: Forever Auction Hou
 - **Scale (confirmed):** one full snapshot of all US houses is **~1.41M listings, 14 MB gzipped, 129 MB raw**; a busy house is ~16 MB raw for regular listings alone. Streaming JSON decoding is mandatory, and per-snapshot raw rows are infeasible (hence listing versions, §5.2).
 - **Rate limits:** no rate-limit headers are sent, so use Blizzard's documented 36,000 req/hour and 100 req/s. Polling 15 houses × 2 endpoints per cycle is trivial in request count; bandwidth (~14 MB gzipped per full cycle) is the real cost. An item-metadata backfill of tens of thousands of items is the only heavy job, so throttle it.
 - **Static data (confirmed):** `static-forever-us` serves `/data/wow/item/{id}` (name, quality, class, `sell_price`, `purchase_price`), `/data/wow/media/item/{id}` (icons), `/data/wow/item-class/index`, `/data/wow/profession/index` (12 professions plus a "Test Profession [DNT]" to filter out), skill tiers, and `/data/wow/recipe/{id}` (`reagents[{reagent, quantity}]`, `crafted_item`, `crafted_quantity`). Only this namespace has Forever-only items, **but it's missing about half the gear seen on the AH** (classic items like 10256): fall back to `static-classic1x-us` for items, and use a placeholder name for the few found nowhere. Links are **build-versioned** (`static-1.60.1_70399-forever-us`): store the build string and refresh the catalog when it changes. `purchase_price` is set even for items vendors don't sell, so it **doesn't** identify vendor-bought reagents (open question §9).
-- **Terms of use (VERIFY before going public):** read the Blizzard Developer API Terms on publicly displaying API data, attribution, caching and monetization. Add an "unofficial, not affiliated with Blizzard" notice.
+- **Terms of use (read 2026-12-15, terms dated Oct 1 2019; details in docs/discovery.md):** public website display is allowed for a registered Application that benefits players. Constraints: **30-day max retention of API data (§2(r))**; name Blizzard as the data source without implying affiliation, and **no Blizzard trademarks in the site title or URL (§2(l))**; no paid tiers, no feature-gating ads or donation interstitials, no API data in ads (§2(b), §2(g)); no selling or transferring the data, so **no public data dumps or public re-export API** (§2(e), §2(h)); 36,000 calls/hour (§2(q)); on termination, delete all copies (§11.1); a privacy policy is required (§2(o)).
 
 ## 4. Architecture
 
@@ -68,7 +68,7 @@ Source: community post (r/wowaddons, "How to access the WoW: Forever Auction Hou
 - **Raw vs derived is the core invariant.** The scraper only writes the `raw` schema; the analyzer only reads `raw` and only writes `derived`. Every derived row can be deleted and recomputed from raw. Enforced with Postgres schemas and roles (§5.2).
 - **The database is the contract between services.** No service calls another directly. The scraper writes snapshots and sends `NOTIFY snapshot_ingested, '<snapshot_id>'`. The analyzer `LISTEN`s, processes, and writes results. The API reads.
 - **Missed notifications are safe:** on startup and every few minutes, the analyzer also scans `raw.snapshots` for ones not yet recorded in `app.snapshot_progress`. All processing is idempotent per snapshot ID.
-- **Admin commands** ("poll now", "reprocess house X for a date range", "refresh item catalog", "archive month") are rows in a `commands` table plus a NOTIFY. The owning service claims each one with `SELECT ... FOR UPDATE SKIP LOCKED` and records the result. This gives an audit trail and needs no queue infrastructure.
+- **Admin commands** ("poll now", "reprocess house X for a date range", "refresh item catalog", "apply retention") are rows in a `commands` table plus a NOTIFY. The owning service claims each one with `SELECT ... FOR UPDATE SKIP LOCKED` and records the result. This gives an audit trail and needs no queue infrastructure.
 - **One Go module, one Docker image** containing all Go binaries; compose picks the binary per service with `command:`. The `web` image is a multi-stage build (node build → static files copied into the Caddy image).
 
 ## 5. Components
@@ -78,7 +78,7 @@ Source: community post (r/wowaddons, "How to access the WoW: Forever Auction Hou
 wow-forever-ah/
   go.mod
   cmd/
-    scraper/   analyzer/   api/   migrate/   archive/   probe/   # archive = raw partitions ⇄ Parquet in R2/B2; probe = Phase 0 discovery CLI
+    scraper/   analyzer/   api/   migrate/   probe/   # probe = Phase 0 discovery CLI
   internal/
     blizzard/   # API client: token cache, conditional GET, backoff, streaming JSON decode. Behind an interface.
     store/      # Postgres access (pgx + sqlc), COPY helpers, partition maintenance
@@ -136,17 +136,17 @@ DB roles: `ah_scraper` (write `raw`, `catalog`), `ah_analyzer` (read-only on `ra
 Storing every listing in every snapshot (`listing_observations`) is wasteful, because most listings are unchanged between polls. Instead, store **listing versions**: a new row only when a listing appears or one of its fields changes (qty on partial commodity buys, `time_left` band), and close the previous version's range. This is lossless: **any snapshot can be reconstructed exactly** as "versions valid at snapshot N". It's also roughly 5–10× smaller than per-snapshot rows, which is what makes long raw retention affordable.
 
 - `raw.snapshots` (id, region, house_id, kind regular|commodity, fetched_via_ruleset, fetched_at, last_modified, row_count, payload_sha256, status ok|suspect|empty)
-- `raw.listing_versions` (house_id, listing_id, item_id, variant_key, bonus_lists jsonb, qty, unit_price, buyout, time_left, valid_from_snapshot, valid_to_snapshot NULL = still open, observed_from, observed_to). **Partitioned monthly by `observed_from`.** A listing that disappears simply has its last version closed. *Why it disappeared* is inference, so it lives in `derived`.
+- `raw.listing_versions` (house_id, listing_id, item_id, variant_key, bonus_lists jsonb, qty, unit_price, buyout, time_left, valid_from_snapshot, valid_to_snapshot NULL = still open, observed_from, observed_to). **Partitioned daily by `observed_from`.** A listing that disappears simply has its last version closed. *Why it disappeared* is inference, so it lives in `derived`.
 - `raw.houses` (region, house_id, faction, api_name, first_seen). Discovered from the index; houses are region-wide, so no ruleset in the key. The API gives no grouping; which houses belong together comes only from `app.house_rulesets`.
 - `raw.rulesets` (region, ruleset_id, name, status). From `/data/wow/ruleset/{id}`.
-- **Raw payload files (belt and braces):** the scraper also writes each gzipped API response to `data/payloads/{region}/{house}/{kind}/{fetched_at}.json.gz`, kept ~7 days locally. That's enough to replay ingest if a *scraper* parsing bug is found. Optional (off by default): also archive them to R2/B2.
-- **Retention:** raw versions stay in Postgres ~12 months (measure in Phase 1). Older monthly partitions are **exported to zstd-compressed Parquet in R2/B2 (`cmd/archive`), checked, then dropped**. Nothing raw is ever deleted outright, and `cmd/archive restore` can load a month back for reprocessing.
+- **Raw payload files (belt and braces):** the scraper also writes each gzipped API response to `data/payloads/{region}/{house}/{kind}/{fetched_at}.json.gz`, kept ~7 days locally. That's enough to replay ingest if a *scraper* parsing bug is found. Never copied off the box (API terms §2(r)).
+- **Retention:** `raw.listing_versions` is **partitioned daily**; a retention job drops partitions older than `app.settings.raw_retention_days` (default **30**, per API terms §2(r)). A listing lives at most 48h, so a version's `observed_from` is never far from its close. No long-term archive.
 
 #### Derived layer: rebuildable
 Every derived row carries `analysis_version` (a code-defined constant, bumped whenever logic changes) and `run_id`.
 - `derived.listing_outcomes` (house_id, listing_id, disappeared_at_snapshot, last_time_left, inferred_outcome sold|expired|cancelled|unknown, est_sold_qty, confidence)
-- `derived.item_stats_snapshot` (snapshot_id, observed_at, house_id, item_id, variant_key, min, p10, p25, median, total_qty, listing_count, est_sold_qty). **Partitioned daily; retention 90 days** (tune after Phase 1).
-- `derived.item_stats_daily`. **Kept forever**, but it's still derived: **it's rebuilt from raw, not from the hourly stats**, so it can be recomputed even after the hourly partitions are gone (as long as raw is in the DB or restored from the archive).
+- `derived.item_stats_snapshot` (snapshot_id, observed_at, house_id, item_id, variant_key, min, p10, p25, median, total_qty, listing_count, est_sold_qty). **Partitioned daily; retention 30 days** (setting).
+- `derived.item_stats_daily`. Built from raw, not from the hourly stats. Retention is a setting (`daily_stats_retention_days`, default unlimited) **pending Blizzard's answer on whether aggregates count as Data under §2(r)**; if they do, set it to 30. Days older than raw retention can't be rebuilt, so a full reprocess only rewrites the raw window and leaves older daily rows untouched.
 - `derived.market_values` (house_id, item_id, variant_key, value, baseline_7/14/30d, volatility, confidence, computed_at)
 - `derived.flip_deals`, `derived.craft_profits` (house_id, …, computed_at, snapshot_id). Replaced on each analysis run.
 - `app.analysis_runs` (run_id, analysis_version, scope house/time range, started, finished, status)
@@ -164,7 +164,7 @@ Catalog and app:
 
 **Storage sanity check (do in Phase 1):** measure real rows per snapshot and the poll cadence, project 1-year size, and tune retention before going public.
 
-Backups: nightly `pg_dump` (custom format) of `raw`, `catalog` and `app` to Cloudflare R2 or Backblaze B2 (free tiers around 10 GB). **`derived` is skipped**: it's rebuildable, which keeps backups small. Hosted providers include their own backups. Test a restore once, including a full derived rebuild.
+Backups: nightly `pg_dump` (custom format) of `raw`, `catalog`, `app` and `derived.item_stats_daily` to Cloudflare R2 or Backblaze B2 (free tiers around 10 GB), with **a 30-day lifecycle rule** on the bucket so backups don't outlive the retention limit. **The rest of `derived` is skipped**: it's rebuildable, which keeps backups small. Hosted providers include their own backups. Test a restore once, including a full derived rebuild.
 
 **Moving docker → hosted:** `pg_dump` / `pg_restore` (or the provider's import tool), then change `DATABASE_URL`.
 
@@ -240,7 +240,7 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
    - Probe: list rulesets, US house index, fetch each house, record payload sizes, row counts and rate-limit headers.
    - Run for 24h logging `Last-Modified` per house → learn the real cadence.
    - Check the static namespace: item, item media, profession, recipe endpoints (§3). **This decides whether crafting is in scope.**
-   - Read the Blizzard API terms for public display.
+   - Read the Blizzard API terms for public display. **Done** (docs/discovery.md).
    - Identify the owner's own Horde house (compare against the in-game AH).
    - Save a few scrubbed payloads to `testdata/`.
    - *Done when:* a short findings note in `docs/discovery.md` answers each VERIFY above.
@@ -248,17 +248,17 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
 2. **Analyzer v1:** per-snapshot stats, sales inference, market value, flips; NOTIFY trigger + catch-up scan, rollup jobs; synthetic market generator; golden-fixture tests. `reprocess` command and versioned rebuild with pointer flip. *Acceptance:* deterministic outputs on fixtures; reprocessing a snapshot is idempotent; **truncating `derived` and running a full reprocess gives identical results** to the live run.
 3. **API + Web v1:** OpenAPI contract, generated TS client, house picker, item search/detail charts, deals table, status page, admin area with commands. *Acceptance:* runs fully under `docker compose up` locally.
 4. **Catalog + crafting:** item metadata and icons; professions, skill tiers and recipes from `static-forever-us` (confirmed available); craft profit, using the vendor item list.
-5. **Go public:** VPS, domain, Cloudflare, prod compose, CI image builds, backups with a tested restore, uptime monitoring, API rate limiting, "unofficial" notice and any required attribution.
+5. **Go public:** VPS, domain, Cloudflare, prod compose, CI image builds, backups with a tested restore, uptime monitoring, API rate limiting, attribution ("Data from the Blizzard API; not affiliated with or endorsed by Blizzard"), privacy policy, registered Application on develop.battle.net, and a site name/domain with no Blizzard trademarks.
 6. **Backtest + tuning:** replay history and check whether past flip signals realized their estimated profit; tune thresholds and confidence.
 7. **Later:** EU region, cross-house / Blackwater arbitrage views, alerts (Discord webhook), user accounts (watchlists, saved filters), disenchant/vendor-flip analysis.
 
 ## 8. Risks
 - **Unofficial, launch-day-documented API:** routes, namespaces and limits may change. Keep API access behind an interface, run health checks, and alert if a house goes stale.
-- **API terms:** public republishing may have conditions. Check before Phase 5.
+- **API terms:** read (see §3). The 30-day TTL (§2(r)) caps history; whether long-lived daily aggregates are allowed is unconfirmed. Blizzard can revoke access at any time and require deletion of all data (§11.1), so the site must degrade gracefully and never be the only copy of anything the owner cares about.
 - **Vendor-sold reagents aren't identifiable from the API** (`purchase_price` is set on non-vendor items too). Mitigation: a hand-kept vendor item list, starting from Classic's vendor reagents and checked against the API; Forever-only reagents checked in game so far (Cerulean/Magenta/Viridian Dye, Sandpaper, Sulfuric Acid) are not vendor-sold and are priced from the AH.
 - **Sell-through is inferred only** (no own-sales calibration now). Always show confidence; the backtest is the check.
 - **Thin markets and outliers** dominate naive "buy below average" logic.
-- **Storage growth on a 40 GB disk:** measure in Phase 1; partition-based retention and rollups are mandatory, not optional (no compression). Keeping raw longer is the biggest consumer. The listing-versions format and monthly archiving to R2/B2 (~$0.015/GB-month past the free 10 GB) keep it in check. If it's still tight, shorten in-DB raw retention, not the archive.
+- **Storage growth on a 40 GB disk:** measure in Phase 1; partition-based retention and rollups are mandatory, not optional (no compression). Keeping raw longer is the biggest consumer. With 30-day raw retention and daily partitions this is far less pressing; measure in Phase 1 anyway.
 - **Scraper bugs corrupt raw.** Raw is only as good as ingest. Mitigated by the round-trip reconstruction test, the 7-day payload files (replay ingest after a fix), and keeping the scraper's logic minimal (no interpretation).
 - **Long reprocess runs** over months of raw data could load a small box. Run them with low priority, in chunks by house and month, and rebuild into a new `analysis_version` so the live site is unaffected.
 - **Hosted-provider drift:** an extension or setting that only exists in the docker DB sneaks in. Mitigated by the "built-in features only" rule (§5.2) and the Phase 1 check against a hosted free tier.
@@ -271,7 +271,7 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
 1. Which group is which ruleset? **B = Normal (confirmed).** A, C and D need players on PvP, Roleplay and Roleplay PvP. Needed for UI labels, not for scraping.
 2. AH cut, deposit rules and Blackwater differences on Forever? (verify in game)
 3. ~~Does `static-forever-us` serve items, media, professions and recipes?~~ **Yes** (Phase 0). Vendor-sold reagents: **decided**, a configurable list that starts from Classic's (see docs/discovery.md). The Forever-only dyes, Sandpaper and Sulfuric Acid were checked in game: not vendor-sold.
-4. What do Blizzard's API terms say about public display, caching and attribution? (Phase 0)
-5. Project / site name and domain? (before Phase 5)
-6. Should any ads or donation link exist? (affects the API terms review)
+4. ~~What do Blizzard's API terms say?~~ **Read** (docs/discovery.md). Still open: do long-lived **aggregates** (daily median/volume per item) count as "Data" under the §2(r) 30-day limit? Ask Blizzard (API forum or legal contact) before Phase 5; until then `daily_stats_retention_days` stays configurable.
+5. Project / site name and domain? (before Phase 5; **no Blizzard trademarks** such as WoW, Warcraft or Blizzard in the title or URL, §2(l))
+6. Should any ads or donation link exist? Terms forbid paid tiers, donation interstitials before features, video ads before features and API data in ads. A plain, non-gating donation link isn't addressed; ads are risky. Default: none.
 7. Which license for the repo (e.g. MIT, Apache-2.0, AGPL-3.0 to keep hosted forks open, or none = all rights reserved)?
