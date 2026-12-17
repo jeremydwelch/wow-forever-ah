@@ -27,6 +27,73 @@ type AppSetting struct {
 	UpdatedBy string
 }
 
+type CatalogBuild struct {
+	Build     string
+	FirstSeen time.Time
+}
+
+type CatalogItem struct {
+	ID               int32
+	Name             string
+	Quality          string
+	ItemClassID      int16
+	ItemClass        string
+	ItemSubclassID   int16
+	ItemSubclass     string
+	ItemLevel        int16
+	RequiredLevel    int16
+	IsStackable      bool
+	SellPrice        int64
+	PurchasePrice    int64
+	PurchaseQuantity int32
+	IconUrl          *string
+	SourceNamespace  string
+	StaticBuild      string
+	FetchedAt        time.Time
+}
+
+type CatalogMissingItem struct {
+	ID         int32
+	CheckedAt  time.Time
+	RetryAfter time.Time
+}
+
+type CatalogProfession struct {
+	ID          int32
+	Name        string
+	Type        string
+	StaticBuild string
+	FetchedAt   time.Time
+}
+
+type CatalogRecipe struct {
+	ID            int32
+	SkillTierID   int32
+	Category      string
+	Name          string
+	CraftedItemID *int32
+	CraftedMin    *int16
+	CraftedMax    *int16
+	StaticBuild   string
+	FetchedAt     time.Time
+}
+
+type CatalogRecipeReagent struct {
+	RecipeID int32
+	ItemID   int32
+	Quantity int16
+}
+
+type CatalogSkillTier struct {
+	ID           int32
+	ProfessionID int32
+	Name         string
+	MinSkill     int16
+	MaxSkill     int16
+	StaticBuild  string
+	FetchedAt    time.Time
+}
+
 type RawHouse struct {
 	HouseKey  int16
 	Region    string

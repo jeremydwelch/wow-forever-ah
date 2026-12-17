@@ -1,5 +1,6 @@
-// Package catalog holds item and recipe metadata shared by the scraper,
-// analyzer and API.
+// Package catalog holds static game data types (items, professions,
+// recipes) and the vendor item list, shared by the catalog service, the
+// analyzer and the API.
 package catalog
 
 import (
