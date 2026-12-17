@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"strconv"
 	"time"
 
@@ -80,7 +79,7 @@ func (r *Raw) OpenListings(ctx context.Context, houseKey int16, kind blizzard.Ki
 // RecentRowCounts returns the row counts of the house's latest n ok
 // snapshots, newest first.
 func (r *Raw) RecentRowCounts(ctx context.Context, houseKey int16, kind blizzard.Kind, n int) ([]int, error) {
-	counts, err := r.q.RecentRowCounts(ctx, db.RecentRowCountsParams{HouseKey: houseKey, Kind: kind, Limit: int32(min(n, math.MaxInt32))})
+	counts, err := r.q.RecentRowCounts(ctx, db.RecentRowCountsParams{HouseKey: houseKey, Kind: kind, Limit: clampInt32(n)})
 	if err != nil {
 		return nil, err
 	}
@@ -203,34 +202,4 @@ func listingFromRow(row db.OpenListingsRow) ingest.Listing {
 		Quantity: row.Quantity, UnitPrice: row.UnitPrice, Buyout: row.Buyout,
 		Bid: row.Bid, TimeLeft: row.TimeLeft, Extra: row.Extra,
 	}
-}
-
-func toInt16(v int64, field string) (int16, error) {
-	if v < math.MinInt16 || v > math.MaxInt16 {
-		return 0, fmt.Errorf("%s %d out of range", field, v)
-	}
-	return int16(v), nil
-}
-
-func toInt32(v int64, field string) (int32, error) {
-	if v < math.MinInt32 || v > math.MaxInt32 {
-		return 0, fmt.Errorf("%s %d out of range", field, v)
-	}
-	return int32(v), nil
-}
-
-// nilIfEmpty maps "" to SQL NULL.
-func nilIfEmpty(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
-
-// nilIfZero maps the zero time to SQL NULL.
-func nilIfZero(t time.Time) *time.Time {
-	if t.IsZero() {
-		return nil
-	}
-	return &t
 }
