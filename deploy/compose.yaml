@@ -1,0 +1,46 @@
+# Local development stack. Run from the repo root with `make up` (or
+# `docker compose --env-file .env -f deploy/compose.yaml ...`); secrets come
+# from the git-ignored .env, see .env.example.
+name: wow-forever-ah
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ah_owner # owns the schema; runs migrations only
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ah
+    # Small-box settings (PLAN.md §5.2), kept lower for a dev laptop.
+    command: >-
+      postgres
+      -c shared_buffers=128MB
+      -c work_mem=8MB
+      -c max_connections=50
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432" # local tools and tests only; not exposed to the network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ah_owner -d ah"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: ..
+    command: ["migrate", "up"]
+    environment:
+      DATABASE_URL: postgres://ah_owner:${POSTGRES_PASSWORD}@db:5432/ah?sslmode=disable
+      AH_SCRAPER_DB_PASSWORD: ${AH_SCRAPER_DB_PASSWORD:?set AH_SCRAPER_DB_PASSWORD in .env}
+      AH_CATALOG_DB_PASSWORD: ${AH_CATALOG_DB_PASSWORD:?set AH_CATALOG_DB_PASSWORD in .env}
+      AH_ANALYZER_DB_PASSWORD: ${AH_ANALYZER_DB_PASSWORD:?set AH_ANALYZER_DB_PASSWORD in .env}
+      AH_API_DB_PASSWORD: ${AH_API_DB_PASSWORD:?set AH_API_DB_PASSWORD in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+volumes:
+  db-data:

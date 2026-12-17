@@ -1,0 +1,38 @@
+# Developer shortcuts. Secrets are read from .env (see .env.example).
+COMPOSE := docker compose --env-file .env -f deploy/compose.yaml
+# Loads .env into a recipe's shell without echoing it.
+LOAD_ENV := set -a; . ./.env; set +a
+
+.PHONY: help up down db migrate psql logs test test-db check
+
+help: ## Show targets
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
+
+up: ## Start the stack (db + migrations)
+	$(COMPOSE) up -d --build
+
+down: ## Stop the stack (data is kept in the db-data volume)
+	$(COMPOSE) down
+
+db: ## Start only Postgres
+	$(COMPOSE) up -d --wait db
+
+migrate: ## Apply migrations and role passwords
+	$(COMPOSE) run --rm --build migrate
+
+psql: ## Open psql as the owner
+	$(COMPOSE) exec db psql -U ah_owner -d ah
+
+logs: ## Follow service logs
+	$(COMPOSE) logs -f
+
+test: ## Unit tests only (database tests skip)
+	go test ./...
+
+test-db: db ## All tests, including against the compose Postgres
+	@$(LOAD_ENV); TEST_DATABASE_URL="postgres://ah_owner:$$POSTGRES_PASSWORD@localhost:5432/postgres?sslmode=disable" go test -race ./...
+
+check: ## What CI runs (minus golangci-lint)
+	test -z "$$(gofmt -l .)" || (gofmt -l . && exit 1)
+	go vet ./...
+	$(MAKE) test-db
