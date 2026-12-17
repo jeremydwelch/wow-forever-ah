@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"sync"
-	"time"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 )
@@ -14,83 +13,58 @@ import (
 // (1 PvP, 2 Normal, 3 Roleplay, 15 Roleplay PvP, per the community post).
 var knownRulesets = []int64{1, 2, 3, 15}
 
-// house is one (ruleset, auction house) pair from an auctions index. The same
-// house ID can appear under several rulesets.
-type house struct {
-	RulesetID   int64  `json:"ruleset_id"`
-	RulesetName string `json:"ruleset_name,omitempty"`
-	HouseID     int64  `json:"house_id"`
-	HouseName   string `json:"house_name,omitempty"`
-}
-
-func (h house) String() string { return fmt.Sprintf("r%d/h%d", h.RulesetID, h.HouseID) }
+// house is a (ruleset, auction house) pair; see blizzard.House.
+type house = blizzard.House
 
 // kinds are the two listing endpoints per house.
-var kinds = []string{"regular", "commodities"}
+var kinds = blizzard.Kinds
 
-func auctionsPath(h house, kind string) string {
-	p := fmt.Sprintf("/data/wow/ruleset/%d/auctions/%d", h.RulesetID, h.HouseID)
-	if kind == "commodities" {
-		p += "/commodities"
-	}
-	return p
+func auctionsPath(h house, k blizzard.Kind) string {
+	return blizzard.AuctionsPath(h.RulesetID, h.HouseID, k)
 }
 
 // discoverHouses reads the ruleset index (unless rulesets are given) and each
 // ruleset's auctions index. Problems with individual rulesets are warnings.
 func discoverHouses(ctx context.Context, c *blizzard.Client, only []int64) ([]blizzard.Entry, []house, error) {
-	var rulesets []blizzard.Entry
-	if len(only) > 0 {
-		for _, id := range only {
-			rulesets = append(rulesets, blizzard.Entry{ID: id})
-		}
-	} else {
-		res, err := c.Get(ctx, "/data/wow/ruleset/index", c.DynamicNamespace(), time.Time{})
-		if err != nil {
-			return nil, nil, err
-		}
-		if res.OK() {
-			if rulesets, err = blizzard.Entries(res.Body); err != nil {
-				return nil, nil, fmt.Errorf("ruleset index: %w", err)
-			}
-		} else {
-			fmt.Fprintf(os.Stderr, "warning: ruleset index: HTTP %d: %s\n", res.Status, res.Snippet())
-		}
-		if len(rulesets) == 0 {
-			fmt.Fprintf(os.Stderr, "warning: no rulesets found in index; falling back to %v\n", knownRulesets)
-			for _, id := range knownRulesets {
-				rulesets = append(rulesets, blizzard.Entry{ID: id})
-			}
-		}
-	}
-
+	rulesets := listRulesets(ctx, c, only)
 	var houses []house
 	for _, rs := range rulesets {
-		path := fmt.Sprintf("/data/wow/ruleset/%d/auctions/index", rs.ID)
-		res, err := c.Get(ctx, path, c.DynamicNamespace(), time.Time{})
+		hs, err := c.AuctionHouses(ctx, rs)
 		if err != nil {
-			return nil, nil, err
-		}
-		if !res.OK() {
-			fmt.Fprintf(os.Stderr, "warning: ruleset %d auctions index: HTTP %d: %s\n", rs.ID, res.Status, res.Snippet())
+			fmt.Fprintf(os.Stderr, "warning: ruleset %d auctions index: %v\n", rs.ID, err)
 			continue
 		}
-		entries, err := blizzard.Entries(res.Body)
-		if err != nil {
-			return nil, nil, fmt.Errorf("ruleset %d auctions index: %w", rs.ID, err)
-		}
-		for _, e := range entries {
-			if e.ID == 0 {
-				fmt.Fprintf(os.Stderr, "warning: ruleset %d: entry without a house ID: %s\n", rs.ID, e.Href)
-				continue
-			}
-			houses = append(houses, house{RulesetID: rs.ID, RulesetName: rs.Name, HouseID: e.ID, HouseName: e.Name})
-		}
+		houses = append(houses, hs...)
 	}
 	if len(houses) == 0 {
 		return rulesets, nil, fmt.Errorf("no auction houses found")
 	}
 	return rulesets, houses, nil
+}
+
+// listRulesets returns the given rulesets, else the ruleset index, else
+// knownRulesets if the index can't be read or is empty.
+func listRulesets(ctx context.Context, c *blizzard.Client, only []int64) []blizzard.Entry {
+	if len(only) > 0 {
+		return entriesFor(only)
+	}
+	rulesets, err := c.Rulesets(ctx)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "warning: ruleset index: %v\n", err)
+	}
+	if len(rulesets) == 0 {
+		fmt.Fprintf(os.Stderr, "warning: no rulesets found in index; falling back to %v\n", knownRulesets)
+		return entriesFor(knownRulesets)
+	}
+	return rulesets
+}
+
+func entriesFor(ids []int64) []blizzard.Entry {
+	out := make([]blizzard.Entry, len(ids))
+	for i, id := range ids {
+		out[i] = blizzard.Entry{ID: id}
+	}
+	return out
 }
 
 // forEach runs fn for i in [0,n) with at most limit concurrent calls. A limit

@@ -25,6 +25,7 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
   - regular: `id`, `item{id, bonus_lists?}`, `quantity`, `buyout`, `time_left`, and `bid` (~1% of listings). **About 140 listings have no `buyout` (bid-only)**; exclude them from pricing.
   - commodities: `id`, `item{id}`, `quantity`, `unit_price`, `time_left`. Never any `bonus_lists`.
   - **`bonus_lists` on ~1/3 of regular listings**, usually a single ID (e.g. `[12734]`, likely random "of the X" suffixes), so `variant_key` matters for gear.
+  - **The `item` object has two more fields Phase 0 missed** (the probe only counted top-level fields). Found 2026-12-17 by `blizzard.DecodeAuctions` on house 114, regular listings (150,136): `item.context` on 44,547 (30%) and `item.modifiers` on 32,489 (22%), e.g. `{"id":16723,"context":1,"modifiers":[{"type":28,"value":5251}]}`. Commodities have neither. Their meaning on Forever is unknown. Until they're understood, the scraper keeps the whole item object in `raw.listing_versions.extra`, so nothing is lost. **VERIFY** whether they change the item's identity (then they belong in `variant_key`).
   - Forever-specific item IDs exist alongside classic ones (e.g. 262890 Sealed Artisan's Writ, 264159).
   - `time_left` mix is similar everywhere: ~60% LONG, ~20% VERY_LONG, ~17% MEDIUM, ~5% SHORT.
 - **Headers:** `Cache-Control: public, max-age=86400` (even on dynamic data, so stale CDN copies are possible; `watch` counts them), plus trace IDs. **No rate-limit headers**, so go by Blizzard's documented limits (36,000 req/hour, 100 req/s).

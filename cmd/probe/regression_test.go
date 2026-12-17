@@ -46,7 +46,7 @@ func TestPollOnceIgnoresStaleLastModified(t *testing.T) {
 	h := house{RulesetID: 2, HouseID: 113}
 	poll := func(at time.Time) watchEvent {
 		lm.Store(at)
-		return pollOnce(context.Background(), c, h, "regular", &st)
+		return pollOnce(context.Background(), c, h, blizzard.KindRegular, &st)
 	}
 
 	poll(t1)                                        // baseline
@@ -75,15 +75,15 @@ func TestPollOnceEmptyHouseThenListings(t *testing.T) {
 	h := house{RulesetID: 2, HouseID: 115}
 	ctx := context.Background()
 
-	pollOnce(ctx, c, h, "regular", &st) // baseline
-	if ev := pollOnce(ctx, c, h, "regular", &st); ev.Changed {
+	pollOnce(ctx, c, h, blizzard.KindRegular, &st) // baseline
+	if ev := pollOnce(ctx, c, h, blizzard.KindRegular, &st); ev.Changed {
 		t.Errorf("still-empty house reported as changed: %+v", ev)
 	}
 	if st.unchanged200 != 1 {
 		t.Errorf("unchanged200 = %d, want 1", st.unchanged200)
 	}
 	body.Store(oneListing)
-	if ev := pollOnce(ctx, c, h, "regular", &st); !ev.Changed || ev.Listings != 1 {
+	if ev := pollOnce(ctx, c, h, blizzard.KindRegular, &st); !ev.Changed || ev.Listings != 1 {
 		t.Errorf("listings appearing not reported as a change: %+v", ev)
 	}
 }
