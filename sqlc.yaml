@@ -1,0 +1,25 @@
+# sqlc generates typed Go for the SQL in internal/store/queries, checked
+# against the schema the migrations build. Regenerate with `make sqlc`.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: migrations
+    queries: internal/store/queries
+    gen:
+      go:
+        package: db
+        out: internal/store/db
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        overrides:
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              type: time.Time
+              pointer: true
+          - column: raw.snapshots.kind
+            go_type: github.com/jeremydwelch/wow-forever-ah/internal/blizzard.Kind
+          - column: raw.listing_versions.kind
+            go_type: github.com/jeremydwelch/wow-forever-ah/internal/blizzard.Kind

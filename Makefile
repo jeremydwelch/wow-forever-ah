@@ -2,8 +2,10 @@
 COMPOSE := docker compose --env-file .env -f deploy/compose.yaml
 # Loads .env into a recipe's shell without echoing it.
 LOAD_ENV := set -a; . ./.env; set +a
+# sqlc, pinned; `go run` builds it on first use (needs a C compiler).
+SQLC := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0
 
-.PHONY: help up down db migrate psql logs test test-db check
+.PHONY: help up down db migrate psql logs sqlc test test-db check
 
 help: ## Show targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -26,6 +28,9 @@ psql: ## Open psql as the owner
 logs: ## Follow service logs
 	$(COMPOSE) logs -f
 
+sqlc: ## Regenerate internal/store/db from internal/store/queries
+	$(SQLC) generate
+
 test: ## Unit tests only (database tests skip)
 	go test ./...
 
@@ -35,4 +40,5 @@ test-db: db ## All tests, including against the compose Postgres
 check: ## What CI runs (minus golangci-lint)
 	test -z "$$(gofmt -l .)" || (gofmt -l . && exit 1)
 	go vet ./...
+	$(SQLC) diff
 	$(MAKE) test-db

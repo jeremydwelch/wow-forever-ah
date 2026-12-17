@@ -53,6 +53,8 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...
+      - name: sqlc generated code is up to date
+        run: go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0 diff
       - uses: golangci/golangci-lint-action@v9
       - name: Test
         run: go test -race -coverprofile=coverage.out ./...
