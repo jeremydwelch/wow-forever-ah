@@ -31,11 +31,12 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 - **Timing:** `Last-Modified` differs per house (23:29:38–23:30:02), about 4 minutes before the fetch. Requests take 50–650 ms.
 
 ## Update cadence (`probe watch`, ~24h)
-- **Not run yet.** Run: `go run ./cmd/probe watch -rulesets 2` (one ruleset is enough; see above).
-- Median / min / max gap between `Last-Modified` changes, per house:
-- Do all houses update together?
-- Are conditional requests honored (304s) or ignored (200 unchanged)? Stale copies (STALE column)?
-- Recommended scraper poll interval:
+- **Run:** `probe watch -rulesets 2` (one ruleset is enough; see above), 2026-12-16 21:54 UTC → 2026-12-17 21:54 UTC: 30 endpoints (15 houses × regular + commodities), polled every 5 min, 289 rounds. Output: `data/probe/watch-20261216T215444Z.{log,jsonl}`. An earlier run (`watch-20261216T042253Z`) stopped after ~45 min when the machine crashed (not caused by the probe). It saw one update, also exactly hourly.
+- **Every house updates exactly hourly.** Every endpoint changed 24 times in 24h. Gap between `Last-Modified` changes: median 1h0m0s, min 59m49s, max 1h0m6s, on every endpoint.
+- **All houses update together**, within ~30 s of each other: every `Last-Modified` in the run fell between :32:12 and :32:40 past the hour. Regular and commodities for a house update together. The minute isn't fixed for good, though: the 2026-12-14 `discover` run saw :29:38–:30:02. So derive the schedule from observed `Last-Modified` rather than hard-coding a minute.
+- **Updates are visible within ~2.5 min.** Each change was first seen on the next 5-min poll, never later.
+- **Conditional requests work.** 7,920 × 304 Not Modified, 750 × 200 (30 initial fetches + 720 real changes). There were 0 "200 unchanged" responses, 0 stale CDN copies (despite `max-age=86400`) and 0 errors.
+- **Recommended scraper poll interval:** one full fetch per house per hour. Schedule the next poll at the house's last `Last-Modified` + 60 min + ~2 min margin. If that poll returns 304, retry every 1–2 min (conditional, so cheap) until it changes. If a house hasn't changed for ~70 min, fall back to polling every 5 min and log a warning. That works out to 24 snapshots per house per day, ~720 full fetches/day for the whole US region.
 
 ## Static data (`probe static`, 2026-12-14)
 - **`static-forever-us` exists and has everything crafting needs.** → **Crafting is in scope.**
