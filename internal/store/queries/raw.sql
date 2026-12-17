@@ -1,0 +1,58 @@
+-- Queries the scraper (role ah_scraper) runs against the raw schema.
+
+-- name: UpsertRuleset :exec
+INSERT INTO raw.rulesets (region, ruleset_id, name, status, fetched_at)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (region, ruleset_id) DO UPDATE
+SET name = EXCLUDED.name, status = EXCLUDED.status, fetched_at = EXCLUDED.fetched_at;
+
+-- name: UpsertHouse :one
+INSERT INTO raw.houses (region, house_id, api_name, faction, first_seen, last_seen)
+VALUES (@region, @house_id, @api_name, @faction, @seen_at, @seen_at)
+ON CONFLICT (region, house_id) DO UPDATE
+SET api_name = EXCLUDED.api_name, faction = EXCLUDED.faction, last_seen = EXCLUDED.last_seen
+RETURNING house_key;
+
+-- name: OpenListings :many
+SELECT listing_id, item_id, bonus_lists, quantity, unit_price, buyout, bid, time_left, extra
+FROM raw.listing_versions
+WHERE house_key = $1 AND kind = $2 AND valid_to_snapshot IS NULL;
+
+-- name: RecentRowCounts :many
+-- Row counts of the latest ok snapshots, newest first, for the suspect check.
+SELECT row_count
+FROM raw.snapshots
+WHERE house_key = $1 AND kind = $2 AND status = 'ok'
+ORDER BY fetched_at DESC
+LIMIT $3;
+
+-- name: LatestLastModified :one
+-- The newest Last-Modified seen for a house and kind, to send
+-- If-Modified-Since after a restart.
+-- No rows (pgx.ErrNoRows) for a house never fetched.
+SELECT last_modified
+FROM raw.snapshots
+WHERE house_key = $1 AND kind = $2 AND last_modified IS NOT NULL
+ORDER BY last_modified DESC
+LIMIT 1;
+
+-- name: InsertSnapshot :one
+INSERT INTO raw.snapshots (house_key, kind, fetched_via_ruleset, fetched_at, last_modified, row_count, payload_sha256, status)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id;
+
+-- name: InsertListingVersions :copyfrom
+INSERT INTO raw.listing_versions (house_key, kind, listing_id, item_id, bonus_lists, quantity, unit_price, buyout, bid,
+                                  time_left, extra, valid_from_snapshot, observed_from)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13);
+
+-- name: CloseListingVersions :execrows
+UPDATE raw.listing_versions
+SET valid_to_snapshot = @snapshot_id::bigint, observed_to = @observed_at::timestamptz
+WHERE house_key = @house_key AND kind = @kind
+  AND listing_id = ANY(@listing_ids::bigint[])
+  AND valid_to_snapshot IS NULL;
+
+-- name: NotifySnapshotIngested :exec
+-- Delivered when the transaction commits.
+SELECT pg_notify('snapshot_ingested', @payload::text);

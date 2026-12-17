@@ -72,6 +72,24 @@ func New(t testing.TB) *pgxpool.Pool {
 	return pool
 }
 
+// AsRole returns a second pool to pool's database whose connections act as
+// role (a service role such as store.RoleScraper), so tests exercise that
+// role's real privileges. The owner may SET ROLE to every service role.
+func AsRole(t testing.TB, pool *pgxpool.Pool, role string) *pgxpool.Pool {
+	t.Helper()
+	cfg := pool.Config().Copy()
+	cfg.AfterConnect = func(ctx context.Context, c *pgx.Conn) error {
+		_, err := c.Exec(ctx, "SET ROLE "+pgx.Identifier{role}.Sanitize())
+		return err
+	}
+	rp, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(rp.Close)
+	return rp
+}
+
 func dropDatabase(t testing.TB, base, name string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
