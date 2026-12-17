@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+data/
+.git/
+web/node_modules/
+web/dist/
+*.test
+coverage.out
