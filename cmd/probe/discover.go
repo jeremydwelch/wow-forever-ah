@@ -18,7 +18,7 @@ import (
 
 type fetchResult struct {
 	house
-	Kind           string            `json:"kind"`
+	Kind           blizzard.Kind     `json:"kind"`
 	Status         int               `json:"status"`
 	Error          string            `json:"error,omitempty"`
 	WireBytes      int               `json:"wire_bytes"`
@@ -76,7 +76,7 @@ func runDiscover(ctx context.Context, args []string) error {
 
 	type job struct {
 		h    house
-		kind string
+		kind blizzard.Kind
 	}
 	var jobs []job
 	for _, h := range houses {
@@ -196,7 +196,7 @@ func printDiscover(r discoverReport) {
 	fields := map[string]int{}
 	for _, f := range r.Fetches {
 		for k, n := range f.AuctionFields {
-			fields[f.Kind+"."+k] += n
+			fields[f.Kind.String()+"."+k] += n
 		}
 	}
 	if len(fields) > 0 {

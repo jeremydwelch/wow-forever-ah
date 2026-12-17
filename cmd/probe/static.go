@@ -163,7 +163,7 @@ func sampleItems(ctx context.Context, c *blizzard.Client, ruleset int64, n int) 
 		return nil, err
 	}
 	for _, h := range houses {
-		for _, kind := range []string{"commodities", "regular"} {
+		for _, kind := range []blizzard.Kind{blizzard.KindCommodity, blizzard.KindRegular} {
 			res, err := c.Get(ctx, auctionsPath(h, kind), c.DynamicNamespace(), time.Time{})
 			if err != nil {
 				return nil, err

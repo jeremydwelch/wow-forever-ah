@@ -48,7 +48,7 @@ func runFind(ctx context.Context, args []string) error {
 
 	type row struct {
 		h        house
-		kind     string
+		kind     blizzard.Kind
 		err      string
 		listings []blizzard.Auction
 	}

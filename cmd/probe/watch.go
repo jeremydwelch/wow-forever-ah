@@ -18,10 +18,10 @@ import (
 type watchEvent struct {
 	At time.Time `json:"at"`
 	house
-	Kind         string     `json:"kind"`
-	Status       int        `json:"status"`
-	Error        string     `json:"error,omitempty"`
-	LastModified *time.Time `json:"last_modified,omitempty"`
+	Kind         blizzard.Kind `json:"kind"`
+	Status       int           `json:"status"`
+	Error        string        `json:"error,omitempty"`
+	LastModified *time.Time    `json:"last_modified,omitempty"`
 	// Changed is true when the data differs from the previous poll (by
 	// Last-Modified, or by content hash if there's no Last-Modified).
 	Changed bool `json:"changed"`
@@ -68,7 +68,7 @@ func runWatch(ctx context.Context, args []string) error {
 
 	type target struct {
 		h    house
-		kind string
+		kind blizzard.Kind
 	}
 	var targets []target
 	for _, h := range houses {
@@ -145,7 +145,7 @@ poll:
 	return nil
 }
 
-func pollOnce(ctx context.Context, c *blizzard.Client, h house, kind string, st *watchState) watchEvent {
+func pollOnce(ctx context.Context, c *blizzard.Client, h house, kind blizzard.Kind, st *watchState) watchEvent {
 	ev := watchEvent{At: time.Now().UTC(), house: h, Kind: kind}
 	res, err := c.Get(ctx, auctionsPath(h, kind), c.DynamicNamespace(), st.lastModified)
 	if err != nil {
