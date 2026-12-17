@@ -63,6 +63,17 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 - **Checked in game (2026-12-15, owner): vendors do *not* sell** Cerulean Dye 249409 (130 recipes), Magenta Dye 249430 (64), Viridian Dye 249431 (15), Sandpaper 249432 (27), Sulfuric Acid 249410 (45), Coal 3857 or Simple Flour 10284. They stay off the list and are priced from the AH.
 - Not checked, also off the list (low impact): Mote of Magic 247786, the EZ-Thro and SAF-T engineering parts (260784–260815), Golem Isospring 255007, Volatile Rum 9260. Fused Wiring 7191 has no purchase price in the API.
 
+## Blizzard Developer API terms (read 2026-12-15)
+Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizzard-developer-api-terms-of-use), "Last updated October 1, 2019" (newest found). Section letters are inferred from the page's list order. This is a reading of the text, not legal advice and not an official Blizzard ruling.
+- **Public website: allowed.** §2 licenses use with registered Applications, including "websites and web services", distributing Data "to end users for their personal use via Your Application". §2(e): Applications must benefit the player community. **Register the site as an Application on develop.battle.net before going public.**
+- **Retention: 30 days max.** §2(r): "You must implement a maximum 30-day TTL (time-to-live) policy for all Data obtained through our APIs" and "retain data … for no longer than 30 days." §9: Blizzard owns derivatives of the Data. **Decision (owner, 2026-12-15):** retention is a setting per layer; raw defaults to 30 days; no long-term archive; daily aggregates stay (configurable) as a flagged risk until Blizzard is asked whether aggregates count as Data.
+- **Attribution:** §2(l): clearly identify Blizzard as the source of the Data without implying endorsement or affiliation; **no Blizzard trademarks in the Application's title or URL**. §4: no public claims of a relationship with Blizzard. §2(o): a privacy policy is required.
+- **Money:** §2(b): no premium/paid features, no charging for services related to the Application, no donation interstitials or video ads before features. §2(g): Data can't be shown in or used to target advertising. A plain non-gating donation link isn't addressed.
+- **Redistribution:** §2(h): no selling, licensing or transferring the Data; §2(e): no distributing Data outside the authorized Application. **So no public data dumps and no public API for third parties.** The site's own `/api` serving its own web UI is fine.
+- **Rate limit:** §2(q): 36,000 calls/hour; no third-party services making extra requests on our behalf.
+- **Termination:** §1, §2(j): access can be revoked at any time without notice. §11.1: then stop using and delete all copies of the Data.
+- Other: keep the API key confidential (§2(k)); report data leaks within 24h (§2(n)); no under-13 targeting (§2(f)).
+- Forum threads ("Clarification on Section 2(b) No Premiums", "API data licensing") have no Blizzard staff answers; community opinions only.
+
 ## Other
-- Blizzard API terms on public display / caching / attribution:
 - AH cut %, deposit rules, Blackwater differences (in game): a deposit of **1s** seen when posting (2026-12-15; item and duration not recorded yet). Cut not checked yet.
