@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -25,6 +26,12 @@ type target struct {
 }
 
 func (t target) String() string { return t.house.String() + "/" + t.kind.String() }
+
+// LogValue makes slog print the target as {"house":114,"kind":"regular"};
+// its fields are unexported, so without it JSON logs show {}.
+func (t target) LogValue() slog.Value {
+	return slog.GroupValue(slog.Int64("house", t.house.HouseID), slog.String("kind", t.kind.String()))
+}
 
 // pollResult is what one poll found. changed is false for "not modified".
 type pollResult struct {
