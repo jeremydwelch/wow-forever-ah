@@ -65,7 +65,7 @@ Source: community post (r/wowaddons, "How to access the WoW: Forever Auction Hou
                          └───────────────────────────────────────────────────────────────────┘
 ```
 
-- **Raw vs derived is the core invariant.** The scraper only writes the `raw` schema; the catalog service only writes `catalog` (static game data); the analyzer only reads `raw` and only writes `derived`. Every derived row can be deleted and recomputed from raw. Enforced with Postgres schemas and roles (§5.2).
+- **Raw vs derived is the core invariant.** The scraper only writes the `raw` schema; the catalog job only writes `catalog` (static game data); the analyzer only reads `raw` and only writes `derived`. Every derived row can be deleted and recomputed from raw. Enforced with Postgres schemas and roles (§5.2).
 - **The database is the contract between services.** No service calls another directly. The scraper writes snapshots and sends `NOTIFY snapshot_ingested, '<snapshot_id>'`. The analyzer `LISTEN`s, processes, and writes results. The API reads.
 - **Missed notifications are safe:** on startup and every few minutes, the analyzer also scans `raw.snapshots` for ones not yet recorded in `app.snapshot_progress`. All processing is idempotent per snapshot ID.
 - **Admin commands** ("poll now", "reprocess house X for a date range", "refresh item catalog", "apply retention") are rows in a `commands` table plus a NOTIFY. The owning service claims each one with `SELECT ... FOR UPDATE SKIP LOCKED` and records the result. This gives an audit trail and needs no queue infrastructure.
@@ -83,7 +83,9 @@ wow-forever-ah/
     blizzard/   # API client: token cache, conditional GET, backoff, streaming JSON decode. Behind an interface.
     store/      # Postgres access (pgx + sqlc), COPY helpers, partition maintenance
     ingest/     # snapshot normalization, listing lifecycle
-    catalog/    # static game data: item/recipe fetching (cmd/catalog), vendor item list
+    scraper/    # the scraper's poll loop (cmd/scraper)
+    catalog/    # static game data types, vendor item list
+    catalogsync/ # the catalog job: build check, recipes, items (cmd/catalog)
     analysis/   # pure functions: stats, market value, sales inference, flips, crafts. Heavily unit-tested.
     httpapi/    # REST handlers, admin auth, caching headers
     config/
@@ -126,7 +128,7 @@ wow-forever-ah/
 | Schema | Written by | Read by | Contents | Rule |
 |---|---|---|---|---|
 | `raw` | scraper only | analyzer, admin tools | exactly what the API returned, normalized but uninterpreted | append-only (the only update is closing a listing version's validity range); **no inference, no stats** |
-| `catalog` | catalog service only | all | items, media, professions, recipes | re-fetchable from the API at any time |
+| `catalog` | catalog job only | all | items, media, professions, recipes | re-fetchable from the API at any time |
 | `derived` | analyzer only | api | sales inference, stats, rollups, market values, deals, crafts | **disposable**: can be truncated and rebuilt from `raw` + `catalog` + `app.settings` |
 | `app` | api (admin), services | all | settings, commands, house labels, analysis runs | small operational state |
 
@@ -179,11 +181,14 @@ Backups: nightly `pg_dump` (custom format) of `raw`, `catalog`, `app` and `deriv
 - `/healthz` endpoint and Prometheus-style metrics (last success per house, request counts, 429s).
 
 ### 5.4 Catalog (`cmd/catalog`)
-A separate service that owns **all static game data**, so the scraper only does auction snapshots. It's the only writer of the `catalog` schema (role `ah_catalog`), and other kinds of static data go here later (e.g. more static endpoints) without touching the scraper.
-- **Item metadata and media:** periodically finds item IDs in `raw.listing_versions` that are missing from `catalog.items` (its only access to `raw` is read-only on that table), then fetches item metadata and media, throttled and low priority. It tries `static-forever-us` first, then `static-classic1x-us`. After two 404s it stores a placeholder row and retries weekly.
-- **Professions and recipes:** walks professions → skill tiers → recipes.
-- **Game build changes:** watches the static build string in response links and does a full catalog refresh when it changes. A build change also raises an admin notice to re-check the vendor item list (`probe reagents` shows every reagent and flags list problems).
-- Claims the "refresh item catalog" admin command. `/healthz` and metrics like the other services.
+A **run-once job** (not a long-running service) that owns **all static game data**, so the scraper only does auction snapshots. It's the only writer of the `catalog` schema (role `ah_catalog`), and other kinds of static data go here later (e.g. more static endpoints) without touching the scraper. Static data barely changes, so a run does only what's needed and exits; `make catalog` runs it on demand, and scheduling (cron, systemd timer, k8s CronJob) is left to the deployment. A Postgres advisory lock makes an overlapping run exit at once. No metrics or `/healthz`: it prints a summary (build, recipes, items by namespace/missing/invalid, time taken) and exits non-zero on failure.
+
+Each run, in order:
+1. **Build:** reads the static build string from the profession index's links and records it in `catalog.builds`. A new build is a game update.
+2. **Professions and recipes:** walks professions → skill tiers → recipes, only if this build hasn't had a complete walk (`catalog.builds.recipes_synced_at`); a failed walk is retried by the next run.
+3. **Items:** fetches every item that is (a) on the AH (`raw.listing_versions`, read-only) or in a recipe but not in `catalog.items`, (b) found nowhere before and due its weekly retry, or (c) fetched before the current build. It tries `static-forever-us` first, then `static-classic1x-us`; found in neither, it's parked in `catalog.missing_items`. One item at a time with a 250 ms pause; the run continues until nothing is due. A run with nothing to do costs one API call.
+
+A 404 or out-of-range document is logged and skipped (an item like that is parked, so it can't block the queue); any other error stops the run, and the next run picks up from there. A build change also calls for re-checking the vendor item list (`probe reagents` shows every reagent and flags list problems): the summary says so, and once the admin area exists it becomes an admin notice, and the job claims the "refresh item catalog" admin command (Phase 3).
 
 ### 5.5 Analyzer (`cmd/analyzer`)
 Triggered per snapshot via `LISTEN` (plus a startup and periodic catch-up scan over `raw.snapshots` with no matching `app.snapshot_progress` row). Reads `raw` and `catalog` only; writes `derived` only. Also owns derived maintenance: create upcoming partitions, drop expired derived partitions, daily rollups (from raw). Supports `reprocess` (§5.2). Every function in `internal/analysis` is pure and unit-tested with golden fixtures.
@@ -210,7 +215,7 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
 - Dev: `npm run dev` (Vite dev server, proxies `/api` to the Go API in compose). Prod: `npm run build` → static files served by Caddy. Alternatively Cloudflare Pages (free); Caddy is the default because it's simpler.
 
 ### 5.8 Docker / compose
-- `compose.yaml` services: `db` (`postgres:17`, named volume, healthcheck), `migrate` (one-shot goose, `depends_on: db healthy`), `scraper`, `catalog`, `analyzer`, `api`, `web` (Caddy + static build).
+- `compose.yaml` services: `db` (`postgres:17`, named volume, healthcheck), `migrate` (one-shot goose, `depends_on: db healthy`), `scraper`, `catalog` (run-once job in the `jobs` profile: `make catalog`), `analyzer`, `api`, `web` (Caddy + static build).
 - Hosted DB: set `DATABASE_URL` to the provider's URL and disable the local `db` (a `localdb` compose profile that's on by default locally and off in a `compose.hosted.yaml` override).
 - Secrets and `DATABASE_URL` in `.env` (git-ignored), with a committed `.env.example`.
 - Local: `docker compose up` gives the site at `http://localhost:8080`. Hot reload for web dev with `npm run dev` outside compose.
@@ -253,7 +258,7 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
 1. **Skeleton + scraper + DB:** repo, compose, migrations, `raw`/`catalog`/`derived`/`app` schemas with per-service DB roles, partitioned tables, token handling, all US houses ingested as listing versions, payload files, partition maintenance, health and metrics. Store tests run against real Postgres (testcontainers-go). *Acceptance:* **round-trip test: every snapshot reconstructed from `raw.listing_versions` matches the original payload exactly**; the analyzer role can't write to `raw` (test it); 24h of consecutive snapshots with no duplicates; restarts resume cleanly; the stack runs against both the docker DB and a hosted free-tier DB (e.g. Neon) by changing only `DATABASE_URL`; projected 1-year storage is documented and fits in 40 GB.
 2. **Analyzer v1:** per-snapshot stats, sales inference, market value, flips; NOTIFY trigger + catch-up scan, rollup jobs; synthetic market generator; golden-fixture tests. `reprocess` command and versioned rebuild with pointer flip. *Acceptance:* deterministic outputs on fixtures; reprocessing a snapshot is idempotent; **truncating `derived` and running a full reprocess gives identical results** to the live run.
 3. **API + Web v1:** OpenAPI contract, generated TS client, house picker, item search/detail charts, deals table, status page, admin area with commands. *Acceptance:* runs fully under `docker compose up` locally.
-4. **Catalog + crafting:** the `cmd/catalog` service: item metadata and icons; professions, skill tiers and recipes from `static-forever-us` (confirmed available); craft profit, using the vendor item list.
+4. **Catalog + crafting:** the `cmd/catalog` job: item metadata and icons; professions, skill tiers and recipes from `static-forever-us` (confirmed available); craft profit, using the vendor item list.
 5. **Go public:** VPS, domain, Cloudflare, prod compose, CI image builds, backups with a tested restore, uptime monitoring, API rate limiting, attribution ("Data from the Blizzard API; not affiliated with or endorsed by Blizzard"), privacy policy, registered Application on develop.battle.net, and a site name/domain with no Blizzard trademarks.
 6. **Backtest + tuning:** replay history and check whether past flip signals realized their estimated profit; tune thresholds and confidence.
 7. **Later:** EU region, cross-house / Blackwater arbitrage views, alerts (Discord webhook), user accounts (watchlists, saved filters), disenchant/vendor-flip analysis.

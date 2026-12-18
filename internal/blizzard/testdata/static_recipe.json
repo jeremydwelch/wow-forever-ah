@@ -1,0 +1,37 @@
+{
+  "_links": {
+    "self": {
+      "href": "https://us.api.blizzard.com/data/wow/recipe/1838?namespace=static-1.60.1_70399-forever-us"
+    }
+  },
+  "crafted_item": {
+    "id": 1251,
+    "key": {
+      "href": "https://us.api.blizzard.com/data/wow/item/1251?namespace=static-1.60.1_70399-forever-us"
+    },
+    "name": "Linen Bandage"
+  },
+  "crafted_quantity": {
+    "value": 1.0
+  },
+  "id": 1838,
+  "media": {
+    "id": 1838,
+    "key": {
+      "href": "https://us.api.blizzard.com/data/wow/media/recipe/1838?namespace=static-1.60.1_70399-forever-us"
+    }
+  },
+  "name": "Linen Bandage",
+  "reagents": [
+    {
+      "quantity": 1,
+      "reagent": {
+        "id": 2589,
+        "key": {
+          "href": "https://us.api.blizzard.com/data/wow/item/2589?namespace=static-1.60.1_70399-forever-us"
+        },
+        "name": "Linen Cloth"
+      }
+    }
+  ]
+}

@@ -5,7 +5,7 @@ LOAD_ENV := set -a; . ./.env; set +a
 # sqlc, pinned; `go run` builds it on first use (needs a C compiler).
 SQLC := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0
 
-.PHONY: help up down db migrate psql logs sqlc test test-db check
+.PHONY: help up down db migrate catalog psql logs sqlc test test-db check
 
 help: ## Show targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -21,6 +21,9 @@ db: ## Start only Postgres
 
 migrate: ## Apply migrations and role passwords
 	$(COMPOSE) run --rm --build migrate
+
+catalog: ## Sync the item/recipe catalog once and print a summary
+	$(COMPOSE) run --rm --build catalog
 
 psql: ## Open psql as the owner
 	$(COMPOSE) exec db psql -U ah_owner -d ah
