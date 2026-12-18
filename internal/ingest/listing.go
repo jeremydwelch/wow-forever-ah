@@ -23,7 +23,7 @@ type Listing struct {
 	UnitPrice  *int64 // copper; commodities
 	Buyout     *int64 // copper; regular, whole listing; nil = bid-only
 	Bid        *int64 // copper
-	TimeLeft   int16  // 1 SHORT, 2 MEDIUM, 3 LONG, 4 VERY_LONG
+	TimeLeft   int16  // 1 SHORT, 2 MEDIUM, 3 LONG, 4 VERY_LONG; the band when the version started
 	Extra      []byte // JSON object of fields blizzard.Auction doesn't model; nil = none
 }
 
@@ -109,7 +109,8 @@ func extraJSON(extra map[string]json.RawMessage) ([]byte, error) {
 }
 
 // Same reports whether two versions of a listing are identical, so no new
-// version is needed.
+// version is needed. TimeLeft is ignored: the band only counts down, and a
+// new version for each step was over a third of all versions stored.
 func (l Listing) Same(o Listing) bool {
 	return l.ID == o.ID &&
 		l.ItemID == o.ItemID &&
@@ -119,7 +120,6 @@ func (l Listing) Same(o Listing) bool {
 		sameInt64(l.UnitPrice, o.UnitPrice) &&
 		sameInt64(l.Buyout, o.Buyout) &&
 		sameInt64(l.Bid, o.Bid) &&
-		l.TimeLeft == o.TimeLeft &&
 		sameJSON(l.Extra, o.Extra)
 }
 
