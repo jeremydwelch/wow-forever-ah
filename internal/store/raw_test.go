@@ -114,7 +114,7 @@ func TestSaveSnapshotRoundTrip(t *testing.T) {
 	b2 := b
 	b2.Quantity = 2
 	a2 := a
-	a2.TimeLeft = 3
+	a2.Bid = p64(400)
 
 	snapshots := []struct {
 		name     string
@@ -122,7 +122,7 @@ func TestSaveSnapshotRoundTrip(t *testing.T) {
 	}{
 		{"first", []ingest.Listing{a, b, c, d}},
 		{"b changed, e new", []ingest.Listing{a, b2, c, d, e}},
-		{"a band dropped, b gone", []ingest.Listing{a2, c, d, e}},
+		{"a bid on, b gone", []ingest.Listing{a2, c, d, e}},
 		{"house empty", nil},
 		{"a reappears", []ingest.Listing{a2}},
 	}

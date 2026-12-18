@@ -122,6 +122,11 @@ func TestSame(t *testing.T) {
 	if !base.Same(base) {
 		t.Fatal("listing not Same as itself")
 	}
+	shorter := base
+	shorter.TimeLeft = 2
+	if !base.Same(shorter) {
+		t.Error("a time_left change alone made a new version")
+	}
 	changes := map[string]func(l *Listing){
 		"item":         func(l *Listing) { l.ItemID = 9 },
 		"bonus value":  func(l *Listing) { l.BonusLists = []int32{4} },
@@ -132,7 +137,6 @@ func TestSame(t *testing.T) {
 		"buyout":       func(l *Listing) { l.Buyout = ptr(6) },
 		"buyout gone":  func(l *Listing) { l.Buyout = nil },
 		"bid":          func(l *Listing) { l.Bid = ptr(1) },
-		"time left":    func(l *Listing) { l.TimeLeft = 2 },
 		"extra":        func(l *Listing) { l.Extra = []byte(`{"a":2}`) },
 		"extra gone":   func(l *Listing) { l.Extra = nil },
 	}
