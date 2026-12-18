@@ -3,7 +3,7 @@ COMPOSE := docker compose --env-file .env -f deploy/compose.yaml
 # Loads .env into a recipe's shell without echoing it.
 LOAD_ENV := set -a; . ./.env; set +a
 # sqlc, pinned; `go run` builds it on first use (needs a C compiler).
-SQLC := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.30.0
+SQLC := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 
 .PHONY: help up down db migrate catalog psql logs sqlc test test-db check
 
