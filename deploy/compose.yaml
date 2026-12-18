@@ -61,21 +61,23 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  # A run-once job, not a long-running service: `make catalog` (or
+  # `docker compose run --rm catalog`) syncs the catalog and exits. The
+  # profile keeps `make up` from starting it.
   catalog:
     build:
       context: ..
     command: ["catalog"]
+    profiles: ["jobs"]
     environment:
       DATABASE_URL: postgres://ah_catalog:${AH_CATALOG_DB_PASSWORD}@db:5432/ah?sslmode=disable
       BLIZZARD_CLIENT_ID: ${BLIZZARD_CLIENT_ID:?set BLIZZARD_CLIENT_ID in .env}
       BLIZZARD_CLIENT_SECRET: ${BLIZZARD_CLIENT_SECRET:?set BLIZZARD_CLIENT_SECRET in .env}
       BLIZZARD_REGION: ${BLIZZARD_REGION:-us}
-    ports:
-      - "127.0.0.1:9102:9102" # /metrics and /healthz, local only
     depends_on:
       migrate:
         condition: service_completed_successfully
-    restart: unless-stopped
+    restart: "no"
 
 volumes:
   db-data:

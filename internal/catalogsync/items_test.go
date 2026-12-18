@@ -8,9 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/testutil"
-
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 	"github.com/jeremydwelch/wow-forever-ah/internal/catalog"
 )
@@ -25,7 +22,6 @@ func TestSyncItemsForeverThenClassic(t *testing.T) {
 	}
 	st := newFakeStore(10285, 4337, 99)
 	s := newTestSyncer(api, st, t0)
-	s.metrics = NewMetrics(prometheus.NewRegistry())
 
 	if err := s.syncItems(context.Background()); err != nil {
 		t.Fatal(err)
@@ -39,10 +35,8 @@ func TestSyncItemsForeverThenClassic(t *testing.T) {
 	if retry, ok := st.missing[99]; !ok || !retry.Equal(t0.Add(7*24*time.Hour)) {
 		t.Errorf("99 missing until %v (%v), want a week", retry, ok)
 	}
-	for result, want := range map[string]float64{forever: 1, classic: 1, resultMissing: 1} {
-		if got := testutil.ToFloat64(s.metrics.items.WithLabelValues(result)); got != want {
-			t.Errorf("items{%s} = %v, want %v", result, got, want)
-		}
+	if want := map[string]int{forever: 1, classic: 1}; !reflect.DeepEqual(s.sum.ItemsFound, want) || s.sum.ItemsMissing != 1 {
+		t.Errorf("summary = %+v", s.sum)
 	}
 }
 
@@ -74,15 +68,28 @@ func TestSyncItemsParksInvalidItem(t *testing.T) {
 	}
 }
 
-func TestSyncItemsStopsAtMaxPerRun(t *testing.T) {
+func TestSyncItemsDrainsEveryBatch(t *testing.T) {
 	st := newFakeStore(1, 2, 3, 4, 5)
 	s := newTestSyncer(&fakeAPI{}, st, t0)
-	s.cfg.Batch, s.cfg.MaxPerRun = 2, 3
+	s.cfg.Batch = 2
 	if err := s.syncItems(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(st.missing) != 4 { // batches of 2, stopping once 3 are done
-		t.Errorf("%d items fetched, want 4", len(st.missing))
+	if len(st.missing) != 5 || s.sum.ItemsFetched() != 5 {
+		t.Errorf("%d parked, %d counted; want all 5", len(st.missing), s.sum.ItemsFetched())
+	}
+}
+
+// stuckStore never forgets an unknown item, as if saves were lost.
+type stuckStore struct{ *fakeStore }
+
+func (stuckStore) UnknownItemIDs(context.Context, int) ([]int32, error) { return []int32{7}, nil }
+
+func TestSyncItemsStopsIfAnItemStaysDue(t *testing.T) {
+	s := newTestSyncer(&fakeAPI{}, newFakeStore(), t0)
+	s.db = stuckStore{newFakeStore()}
+	if err := s.syncItems(context.Background()); err == nil {
+		t.Error("want an error instead of fetching item 7 forever")
 	}
 }
 

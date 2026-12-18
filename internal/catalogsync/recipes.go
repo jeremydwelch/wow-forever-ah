@@ -8,9 +8,23 @@ import (
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 )
 
+// syncRecipesFor walks the recipes unless build already had a complete
+// walk, and marks it done when the walk completes.
+func (s *Syncer) syncRecipesFor(ctx context.Context, build string) error {
+	done, err := s.db.RecipesSynced(ctx, build)
+	if err != nil || done {
+		return err
+	}
+	s.sum.RecipesWalked = true
+	if err := s.syncRecipes(ctx); err != nil {
+		return err
+	}
+	return s.db.MarkRecipesSynced(ctx, build, s.now())
+}
+
 // syncRecipes walks professions -> skill tiers -> recipes and saves each,
 // parents first. A document that 404s or doesn't fit the catalog is logged
-// and skipped; any other error stops the walk, to be retried.
+// and skipped; any other error stops the walk.
 func (s *Syncer) syncRecipes(ctx context.Context) error {
 	idx, err := s.api.Professions(ctx)
 	if err != nil {
@@ -90,7 +104,7 @@ func (s *Syncer) syncRecipe(ctx context.Context, tierID int32, category string, 
 	if err := s.db.SaveRecipe(ctx, r, s.now()); err != nil {
 		return err
 	}
-	s.metrics.recipe()
+	s.sum.RecipesSaved++
 	if !s.pause(ctx, s.cfg.Pace) {
 		return ctx.Err()
 	}
@@ -102,6 +116,7 @@ func (s *Syncer) syncRecipe(ctx context.Context, tierID int32, category string, 
 func (s *Syncer) skip(err error, what string, id int64) error {
 	if blizzard.IsNotFound(err) || errors.Is(err, errOutOfRange) {
 		s.log.Warn("skipping", "what", what, "id", id, "err", err)
+		s.sum.RecipesSkipped++
 		return nil
 	}
 	return fmt.Errorf("%s %d: %w", what, id, err)

@@ -1,6 +1,11 @@
-// Command catalog keeps the catalog schema filled with static game data:
-// items and icons, professions and recipes, and the data build (PLAN.md
-// §5.4). It connects as ah_catalog, the only role that writes the catalog.
+// Command catalog brings the catalog schema up to date once and exits
+// (PLAN.md §5.4): it records the static data build, walks the recipes if
+// this build hasn't had a complete walk, and fetches every item that is
+// unknown, due a retry, or stale after a game update. It prints a summary
+// to stdout; warnings and errors go to stderr. Scheduling is left to
+// whatever runs it (`make catalog` runs it on demand). It connects as
+// ah_catalog, the only role that writes the catalog, and exits at once if
+// another run holds the catalog lock.
 //
 // Environment (real env vars win over the -env file):
 //
@@ -8,7 +13,6 @@
 //	BLIZZARD_CLIENT_ID      API credentials (required)
 //	BLIZZARD_CLIENT_SECRET
 //	BLIZZARD_REGION         us or eu
-//	METRICS_ADDR            address for /metrics and /healthz (default :9102)
 package main
 
 import (
@@ -17,15 +21,9 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
-
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/collectors"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 	"github.com/jeremydwelch/wow-forever-ah/internal/catalogsync"
@@ -36,18 +34,17 @@ import (
 func main() {
 	envFile := flag.String("env", ".env", "file to load settings from (real env vars take precedence)")
 	flag.Parse()
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, *envFile, log); err != nil {
-		log.Error("catalog failed", "err", err)
+		log.Error("catalog sync failed", "err", err)
 		os.Exit(1)
 	}
 }
 
-// run wires the syncer to the database, the API and the metrics server, and
-// runs until ctx is cancelled.
+// run syncs the catalog once and prints what it did.
 func run(ctx context.Context, envFile string, log *slog.Logger) error {
 	if warn, err := config.LoadDotEnv(envFile); err != nil {
 		return err
@@ -63,7 +60,7 @@ func run(ctx context.Context, envFile string, log *slog.Logger) error {
 		return err
 	}
 
-	pool, err := store.Open(ctx, dbURL, 4)
+	pool, err := store.Open(ctx, dbURL, 2)
 	if err != nil {
 		return err
 	}
@@ -72,51 +69,19 @@ func run(ctx context.Context, envFile string, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	cat := store.NewCatalog(pool)
 
-	reg := prometheus.NewRegistry()
-	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
-	s := catalogsync.New(api, store.NewCatalog(pool), catalogsync.Config{}, catalogsync.NewMetrics(reg), log)
-
-	srv := &http.Server{Addr: envOr("METRICS_ADDR", ":9102"), Handler: handler(reg, s), ReadHeaderTimeout: 5 * time.Second}
-	go serve(srv, log)
-	defer shutdown(srv)
-
-	log.Info("catalog starting", "region", creds.Region, "metrics", srv.Addr)
-	return s.Run(ctx)
-}
-
-// handler serves /metrics and /healthz.
-func handler(reg *prometheus.Registry, s *catalogsync.Syncer) http.Handler {
-	mux := http.NewServeMux()
-	mux.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		if !s.Healthy(time.Now()) {
-			http.Error(w, "no successful job run in the last 90 minutes", http.StatusServiceUnavailable)
-			return
-		}
-		fmt.Fprintln(w, "ok")
-	})
-	return mux
-}
-
-// serve runs the metrics server, logging if it stops unexpectedly.
-func serve(srv *http.Server, log *slog.Logger) {
-	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		log.Error("metrics server", "err", err)
+	unlock, err := cat.Lock(ctx)
+	if errors.Is(err, store.ErrLocked) {
+		fmt.Println("catalog sync skipped:", err)
+		return nil
 	}
-}
-
-// shutdown stops the metrics server, waiting briefly for open requests.
-func shutdown(srv *http.Server) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	_ = srv.Shutdown(ctx)
-}
-
-// envOr returns the environment variable key, or def when it's unset.
-func envOr(key, def string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
+	if err != nil {
+		return err
 	}
-	return def
+	defer unlock()
+
+	sum, err := catalogsync.New(api, cat, catalogsync.Config{}, log).Sync(ctx)
+	sum.Print(os.Stdout, api.StaticNamespace(), api.StaticClassicNamespace())
+	return err
 }

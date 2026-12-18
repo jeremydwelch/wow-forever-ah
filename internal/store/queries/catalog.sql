@@ -92,3 +92,17 @@ DELETE FROM catalog.recipe_reagents WHERE recipe_id = $1;
 
 -- name: InsertRecipeReagent :exec
 INSERT INTO catalog.recipe_reagents (recipe_id, item_id, quantity) VALUES ($1, $2, $3);
+
+-- name: RecipesSynced :one
+-- Whether build has had a complete recipe walk.
+SELECT (recipes_synced_at IS NOT NULL)::boolean AS synced FROM catalog.builds WHERE build = $1;
+
+-- name: MarkRecipesSynced :execrows
+UPDATE catalog.builds SET recipes_synced_at = $2 WHERE build = $1;
+
+-- name: TryLock :one
+-- Session-level advisory lock: held until unlocked or the connection closes.
+SELECT pg_try_advisory_lock(@key::bigint);
+
+-- name: Unlock :one
+SELECT pg_advisory_unlock(@key::bigint);

@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -80,6 +81,55 @@ func (c *Catalog) LatestBuild(ctx context.Context) (string, error) {
 		return "", nil
 	}
 	return b, err
+}
+
+// RecipesSynced reports whether build has had a complete recipe walk. An
+// unrecorded build hasn't.
+func (c *Catalog) RecipesSynced(ctx context.Context, build string) (bool, error) {
+	ok, err := c.q.RecipesSynced(ctx, build)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return ok, err
+}
+
+// MarkRecipesSynced records that build's recipe walk completed at time at.
+// The build must be recorded first.
+func (c *Catalog) MarkRecipesSynced(ctx context.Context, build string, at time.Time) error {
+	n, err := c.q.MarkRecipesSynced(ctx, db.MarkRecipesSyncedParams{Build: build, RecipesSyncedAt: &at})
+	if err == nil && n == 0 {
+		err = fmt.Errorf("build %q is not recorded", build)
+	}
+	return err
+}
+
+// ErrLocked means another catalog run holds the lock.
+var ErrLocked = errors.New("another catalog run is in progress")
+
+// catalogLock is the advisory lock key for catalog runs ("catalog" in ASCII).
+const catalogLock = 0x636174616c6f67
+
+// Lock takes the catalog-run lock, so only one run writes at a time, or
+// returns ErrLocked. The lock is held on one pooled connection until
+// unlock is called (or the connection drops).
+func (c *Catalog) Lock(ctx context.Context) (unlock func(), err error) {
+	conn, err := c.pool.Acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	q := db.New(conn)
+	ok, err := q.TryLock(ctx, catalogLock)
+	if err != nil || !ok {
+		conn.Release()
+		if err == nil {
+			err = ErrLocked
+		}
+		return nil, err
+	}
+	return func() {
+		_, _ = q.Unlock(context.Background(), catalogLock)
+		conn.Release()
+	}, nil
 }
 
 // SaveProfession stores a profession fetched at time at.

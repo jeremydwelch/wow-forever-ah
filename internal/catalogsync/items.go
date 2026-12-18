@@ -12,25 +12,30 @@ import (
 // errNotFound means an item is in no static namespace.
 var errNotFound = errors.New("item not found in any namespace")
 
-// syncItems fetches items that are due, a batch at a time, until none are
-// left or MaxPerRun items were fetched. It stops at the first API or
-// database error; the next run picks up where it left off.
+// syncItems fetches items a batch at a time until none are due. It stops
+// at the first API or database error; the next run picks up from there.
 func (s *Syncer) syncItems(ctx context.Context) error {
-	for done := 0; done < s.cfg.MaxPerRun; {
+	done := map[int32]bool{} // handled this run
+	for {
 		ids, err := s.itemsDue(ctx)
 		if err != nil || len(ids) == 0 {
 			return err
 		}
 		for _, id := range ids {
+			if done[id] {
+				// Saving or parking an item makes it not due, so this is a bug;
+				// stop rather than fetch it forever.
+				return fmt.Errorf("item %d is still due after it was fetched", id)
+			}
+			done[id] = true
 			if err := s.syncItem(ctx, id); err != nil {
 				return err
 			}
-			if done++; !s.pause(ctx, s.cfg.Pace) {
+			if !s.pause(ctx, s.cfg.Pace) {
 				return ctx.Err()
 			}
 		}
 	}
-	return nil
 }
 
 // itemsDue returns up to Batch item IDs to fetch: unknown items first, then
@@ -55,25 +60,35 @@ func (s *Syncer) itemsDue(ctx context.Context) ([]int32, error) {
 	return ids, nil
 }
 
-// syncItem fetches one item and saves it, or marks it missing.
+// syncItem fetches one item and saves it, or parks it as missing. Counts
+// go into the summary once the store accepted the result.
 func (s *Syncer) syncItem(ctx context.Context, id int32) error {
 	it, err := s.fetchItem(ctx, int64(id))
-	now := s.now()
 	switch {
 	case errors.Is(err, errNotFound):
-		s.metrics.item(resultMissing)
-		return s.db.MarkMissing(ctx, id, now, now.Add(s.cfg.MissingRetry))
+		return s.park(ctx, id, &s.sum.ItemsMissing)
 	case errors.Is(err, errOutOfRange):
 		// Parked like a missing item, so it can't block the queue.
 		s.log.Warn("skipping item", "id", id, "err", err)
-		s.metrics.item(resultInvalid)
-		return s.db.MarkMissing(ctx, id, now, now.Add(s.cfg.MissingRetry))
+		return s.park(ctx, id, &s.sum.ItemsInvalid)
 	case err != nil:
-		s.metrics.item(resultError)
 		return fmt.Errorf("item %d: %w", id, err)
 	}
-	s.metrics.item(it.Namespace)
-	return s.db.SaveItem(ctx, it, now)
+	if err := s.db.SaveItem(ctx, it, s.now()); err != nil {
+		return err
+	}
+	s.sum.itemFound(it.Namespace)
+	return nil
+}
+
+// park marks an item missing, to be retried after MissingRetry, and counts it.
+func (s *Syncer) park(ctx context.Context, id int32, count *int) error {
+	now := s.now()
+	if err := s.db.MarkMissing(ctx, id, now, now.Add(s.cfg.MissingRetry)); err != nil {
+		return err
+	}
+	*count++
+	return nil
 }
 
 // fetchItem looks an item up in static-forever, then static-classic.

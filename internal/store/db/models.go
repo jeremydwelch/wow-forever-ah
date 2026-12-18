@@ -28,8 +28,9 @@ type AppSetting struct {
 }
 
 type CatalogBuild struct {
-	Build     string
-	FirstSeen time.Time
+	Build           string
+	FirstSeen       time.Time
+	RecipesSyncedAt *time.Time
 }
 
 type CatalogItem struct {

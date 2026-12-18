@@ -83,6 +83,23 @@ func (q *Queries) LatestBuild(ctx context.Context) (string, error) {
 	return build, err
 }
 
+const markRecipesSynced = `-- name: MarkRecipesSynced :execrows
+UPDATE catalog.builds SET recipes_synced_at = $2 WHERE build = $1
+`
+
+type MarkRecipesSyncedParams struct {
+	Build           string
+	RecipesSyncedAt *time.Time
+}
+
+func (q *Queries) MarkRecipesSynced(ctx context.Context, arg MarkRecipesSyncedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markRecipesSynced, arg.Build, arg.RecipesSyncedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const missingItemsDue = `-- name: MissingItemsDue :many
 SELECT id FROM catalog.missing_items
 WHERE retry_after <= $1
@@ -116,6 +133,18 @@ func (q *Queries) MissingItemsDue(ctx context.Context, arg MissingItemsDueParams
 	return items, nil
 }
 
+const recipesSynced = `-- name: RecipesSynced :one
+SELECT (recipes_synced_at IS NOT NULL)::boolean AS synced FROM catalog.builds WHERE build = $1
+`
+
+// Whether build has had a complete recipe walk.
+func (q *Queries) RecipesSynced(ctx context.Context, build string) (bool, error) {
+	row := q.db.QueryRow(ctx, recipesSynced, build)
+	var synced bool
+	err := row.Scan(&synced)
+	return synced, err
+}
+
 const staleItemIDs = `-- name: StaleItemIDs :many
 SELECT id FROM catalog.items
 WHERE fetched_at < (SELECT max(first_seen) FROM catalog.builds)
@@ -143,6 +172,18 @@ func (q *Queries) StaleItemIDs(ctx context.Context, maxIds int32) ([]int32, erro
 		return nil, err
 	}
 	return items, nil
+}
+
+const tryLock = `-- name: TryLock :one
+SELECT pg_try_advisory_lock($1::bigint)
+`
+
+// Session-level advisory lock: held until unlocked or the connection closes.
+func (q *Queries) TryLock(ctx context.Context, key int64) (bool, error) {
+	row := q.db.QueryRow(ctx, tryLock, key)
+	var pg_try_advisory_lock bool
+	err := row.Scan(&pg_try_advisory_lock)
+	return pg_try_advisory_lock, err
 }
 
 const unknownItemIDs = `-- name: UnknownItemIDs :many
@@ -181,6 +222,17 @@ func (q *Queries) UnknownItemIDs(ctx context.Context, maxIds int32) ([]int32, er
 		return nil, err
 	}
 	return items, nil
+}
+
+const unlock = `-- name: Unlock :one
+SELECT pg_advisory_unlock($1::bigint)
+`
+
+func (q *Queries) Unlock(ctx context.Context, key int64) (bool, error) {
+	row := q.db.QueryRow(ctx, unlock, key)
+	var pg_advisory_unlock bool
+	err := row.Scan(&pg_advisory_unlock)
+	return pg_advisory_unlock, err
 }
 
 const upsertItem = `-- name: UpsertItem :exec

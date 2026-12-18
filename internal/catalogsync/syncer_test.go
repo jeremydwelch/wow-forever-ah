@@ -1,23 +1,19 @@
 package catalogsync
 
 import (
+	"bytes"
 	"context"
 	"errors"
-	"sync/atomic"
+	"strings"
 	"testing"
 	"time"
-
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/testutil"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 )
 
 func TestConfigDefaults(t *testing.T) {
-	c := Config{}.withDefaults()
-	want := Config{ItemsEvery: 10 * time.Minute, RecipesEvery: 24 * time.Hour, BuildEvery: time.Hour,
-		RetryAfter: 10 * time.Minute, MissingRetry: 7 * 24 * time.Hour, Batch: 1000, MaxPerRun: 4000, Pace: 250 * time.Millisecond}
-	if c != want {
+	want := Config{MissingRetry: 7 * 24 * time.Hour, Batch: 1000, Pace: 250 * time.Millisecond}
+	if c := (Config{}).withDefaults(); c != want {
 		t.Errorf("defaults = %+v", c)
 	}
 	if c := (Config{Batch: 5, Pace: time.Second}).withDefaults(); c.Batch != 5 || c.Pace != time.Second {
@@ -25,92 +21,60 @@ func TestConfigDefaults(t *testing.T) {
 	}
 }
 
-func TestHealthy(t *testing.T) {
-	s := newTestSyncer(&fakeAPI{}, newFakeStore(), t0)
-	s.started = t0
-	if !s.Healthy(t0.Add(80 * time.Minute)) {
-		t.Error("unhealthy soon after start")
-	}
-	if s.Healthy(t0.Add(100 * time.Minute)) {
-		t.Error("healthy with no good run for 100 minutes")
-	}
-	ctx := context.Background()
-	_ = s.runJob(ctx, job{name: "ok", run: func(context.Context) error { return nil }}) // at t0
-	_ = s.runJob(ctx, job{name: "bad", run: func(context.Context) error { return errors.New("x") }})
-	if !s.Healthy(t0.Add(89*time.Minute)) || s.Healthy(t0.Add(91*time.Minute)) {
-		t.Error("want healthy for 90 minutes after the last good run")
-	}
-}
-
-func TestRunJobMetrics(t *testing.T) {
-	s := newTestSyncer(&fakeAPI{}, newFakeStore(), t0)
-	s.metrics = NewMetrics(prometheus.NewRegistry())
-	ctx := context.Background()
-	_ = s.runJob(ctx, job{name: "items", run: func(context.Context) error { return nil }})
-	_ = s.runJob(ctx, job{name: "items", run: func(context.Context) error { return errors.New("x") }})
-	if got := testutil.ToFloat64(s.metrics.runs.WithLabelValues("items", "ok")); got != 1 {
-		t.Errorf("ok runs = %v", got)
-	}
-	if got := testutil.ToFloat64(s.metrics.runs.WithLabelValues("items", "error")); got != 1 {
-		t.Errorf("error runs = %v", got)
-	}
-	if got := testutil.ToFloat64(s.metrics.lastSuccess.WithLabelValues("items")); got != float64(t0.Unix()) {
-		t.Errorf("last success = %v", got)
-	}
-}
-
-// loop runs a job at once, again when kicked, and retries a failure after
-// RetryAfter rather than the full interval.
-func TestLoop(t *testing.T) {
-	s := newTestSyncer(&fakeAPI{}, newFakeStore(), t0)
-	s.cfg.RetryAfter = time.Millisecond
-	var runs atomic.Int32
-	kick := make(chan struct{}, 1)
-	j := job{name: "j", every: time.Hour, kick: kick, run: func(context.Context) error {
-		if runs.Add(1) == 1 {
-			return errors.New("first run fails")
-		}
-		return nil
-	}}
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { s.loop(ctx, j); close(done) }()
-
-	waitFor(t, func() bool { return runs.Load() == 2 }) // failed, then retried
-	kick <- struct{}{}
-	waitFor(t, func() bool { return runs.Load() == 3 })
-	cancel()
-	<-done
-}
-
-// Run end to end against fakes: the build is recorded, items fetched and
-// recipes saved.
-func TestRun(t *testing.T) {
+// Sync end to end against fakes: the build is recorded, recipes walked,
+// and items fetched, including the reagents the recipes brought in. A
+// second run on the same build has nothing to do.
+func TestSync(t *testing.T) {
 	api := firstAid()
 	api.items = map[string]*blizzard.ItemDoc{itemKey(forever, 2589): itemDoc(2589, "Linen Cloth")}
 	st := newFakeStore(2589)
+	clock := t0
 	s := newTestSyncer(api, st, t0)
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
-	defer cancel()
-	if err := s.Run(ctx); err != nil {
+	s.now = func() time.Time { clock = clock.Add(time.Second); return clock }
+
+	sum, err := s.Sync(context.Background())
+	if err != nil {
 		t.Fatal(err)
 	}
-	if len(st.builds) != 1 || len(st.recipes) != 2 {
-		t.Errorf("builds %v, %d recipes; want 1 build and 2 recipes", st.builds, len(st.recipes))
+	if sum.Build != build1 || !sum.NewBuild || !sum.RecipesWalked || sum.RecipesSaved != 2 {
+		t.Errorf("summary = %+v", sum)
 	}
-	if _, ok := st.items[2589]; !ok {
-		t.Error("item 2589 not fetched")
+	// 2589 is on the AH and a reagent; 1251 and 2581 are crafted (404 here).
+	if sum.ItemsFound[forever] != 1 || sum.ItemsMissing != 2 || sum.Took <= 0 {
+		t.Errorf("items in summary = %+v", sum)
+	}
+
+	again, err := s.Sync(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.NewBuild || again.RecipesWalked || again.ItemsFetched() != 0 {
+		t.Errorf("second run did work: %+v", again)
 	}
 }
 
-func waitFor(t *testing.T, cond func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(2 * time.Second)
-	for !cond() {
-		if time.Now().After(deadline) {
-			t.Fatal("timed out")
+func TestSyncReturnsSummaryOnError(t *testing.T) {
+	api := firstAid()
+	api.recipeErr = map[int64]error{1839: errors.New("down")}
+	sum, err := newTestSyncer(api, newFakeStore(), t0).Sync(context.Background())
+	if err == nil || sum.Build != build1 || sum.RecipesSaved != 1 {
+		t.Errorf("got %+v, %v; want the work done before the error", sum, err)
+	}
+}
+
+func TestSummaryPrint(t *testing.T) {
+	sum := Summary{Build: build2, PreviousBuild: build1, NewBuild: true, RecipesWalked: true, RecipesSaved: 228,
+		ItemsFound: map[string]int{forever: 10, classic: 3}, ItemsMissing: 2, Took: 90 * time.Second}
+	var b bytes.Buffer
+	sum.Print(&b, forever, classic)
+	for _, want := range []string{"took 1m30s", "NEW, was " + build1, "228 saved", "15 fetched: 10 from static-forever-us, 3 from static-classic1x-us, 2 missing"} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, b.String())
 		}
-		time.Sleep(time.Millisecond)
+	}
+	quiet := Summary{Build: build1}
+	if out := quiet.buildLine() + " / " + quiet.recipesLine(); out != build1+" (unchanged) / already synced for this build" {
+		t.Errorf("quiet run: %q", out)
 	}
 }
 

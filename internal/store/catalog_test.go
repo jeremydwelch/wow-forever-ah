@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -203,6 +204,47 @@ func TestBuilds(t *testing.T) {
 	if b, _ := c.LatestBuild(ctx); b != "1.61.0_71000" {
 		t.Errorf("latest = %q", b)
 	}
+}
+
+func TestRecipesSynced(t *testing.T) {
+	c, _, base := newCatalog(t)
+	ctx := context.Background()
+	if ok, err := c.RecipesSynced(ctx, "1.60.1_70399"); err != nil || ok {
+		t.Fatalf("unrecorded build: got %v, %v", ok, err)
+	}
+	if err := c.MarkRecipesSynced(ctx, "1.60.1_70399", base); err == nil {
+		t.Error("marking an unrecorded build: want error")
+	}
+	if _, err := c.RecordBuild(ctx, "1.60.1_70399", base); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := c.RecipesSynced(ctx, "1.60.1_70399"); ok {
+		t.Error("synced before marking")
+	}
+	if err := c.MarkRecipesSynced(ctx, "1.60.1_70399", base); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := c.RecipesSynced(ctx, "1.60.1_70399"); err != nil || !ok {
+		t.Errorf("after marking: got %v, %v", ok, err)
+	}
+}
+
+func TestLock(t *testing.T) {
+	c, _, _ := newCatalog(t)
+	ctx := context.Background()
+	unlock, err := c.Lock(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Lock(ctx); !errors.Is(err, store.ErrLocked) {
+		t.Errorf("second lock: err = %v, want ErrLocked", err)
+	}
+	unlock()
+	again, err := c.Lock(ctx)
+	if err != nil {
+		t.Fatalf("after unlock: %v", err)
+	}
+	again()
 }
 
 func TestSaveRecipeReplacesReagents(t *testing.T) {

@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"slices"
 	"sync"
-	"testing"
 	"time"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
@@ -128,12 +127,13 @@ func found[T any](d *T) (*T, error) {
 // fakeStore keeps the catalog in memory, with store.Catalog's semantics.
 type fakeStore struct {
 	mu          sync.Mutex
-	seen        []int32 // item IDs on the AH or in recipes
+	seen        []int32 // item IDs on the AH
 	items       map[int32]catalog.Item
 	fetchedAt   map[int32]time.Time
 	missing     map[int32]time.Time // retry after
 	builds      []string
 	buildAt     []time.Time
+	synced      map[string]bool // builds whose recipes were walked
 	professions map[int32]catalog.Profession
 	tiers       map[int32]catalog.SkillTier
 	recipes     map[int32]catalog.Recipe
@@ -142,7 +142,7 @@ type fakeStore struct {
 
 func newFakeStore(seen ...int32) *fakeStore {
 	return &fakeStore{seen: seen, items: map[int32]catalog.Item{}, fetchedAt: map[int32]time.Time{},
-		missing: map[int32]time.Time{}, professions: map[int32]catalog.Profession{},
+		missing: map[int32]time.Time{}, synced: map[string]bool{}, professions: map[int32]catalog.Profession{},
 		tiers: map[int32]catalog.SkillTier{}, recipes: map[int32]catalog.Recipe{}}
 }
 
@@ -155,8 +155,17 @@ func firstN(ids []int32, n int) []int32 {
 func (f *fakeStore) UnknownItemIDs(_ context.Context, max int) ([]int32, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	candidates := slices.Clone(f.seen) // the AH, plus every recipe's items
+	for _, r := range f.recipes {
+		if r.Crafted != nil {
+			candidates = append(candidates, r.Crafted.ItemID)
+		}
+		for _, rg := range r.Reagents {
+			candidates = append(candidates, rg.ItemID)
+		}
+	}
 	var out []int32
-	for _, id := range f.seen {
+	for _, id := range candidates {
 		_, stored := f.items[id]
 		_, missing := f.missing[id]
 		if !stored && !missing && !slices.Contains(out, id) {
@@ -239,6 +248,22 @@ func (f *fakeStore) LatestBuild(context.Context) (string, error) {
 	return f.builds[len(f.builds)-1], nil
 }
 
+func (f *fakeStore) RecipesSynced(_ context.Context, build string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.synced[build], nil
+}
+
+func (f *fakeStore) MarkRecipesSynced(_ context.Context, build string, _ time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if !slices.Contains(f.builds, build) {
+		return fmt.Errorf("build %q is not recorded", build)
+	}
+	f.synced[build] = true
+	return f.err
+}
+
 func (f *fakeStore) SaveProfession(_ context.Context, p catalog.Profession, _ time.Time) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -269,7 +294,7 @@ func (f *fakeStore) SaveRecipe(_ context.Context, r catalog.Recipe, _ time.Time)
 // newTestSyncer wires a syncer to fakes, with the clock fixed at now and no
 // pauses.
 func newTestSyncer(api *fakeAPI, st *fakeStore, now time.Time) *Syncer {
-	s := New(api, st, Config{}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	s := New(api, st, Config{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	s.now = func() time.Time { return now }
 	s.pause = func(ctx context.Context, _ time.Duration) bool { return ctx.Err() == nil }
 	return s
@@ -305,9 +330,15 @@ func firstAid() *fakeAPI {
 	}
 }
 
-func (f *fakeAPI) called(t *testing.T, want string) bool {
-	t.Helper()
+// count is how many times call was made.
+func (f *fakeAPI) count(call string) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return slices.Contains(f.calls, want)
+	n := 0
+	for _, c := range f.calls {
+		if c == call {
+			n++
+		}
+	}
+	return n
 }
