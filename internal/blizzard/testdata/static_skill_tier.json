@@ -1,0 +1,51 @@
+{
+  "_links": {
+    "self": {
+      "href": "https://us.api.blizzard.com/data/wow/profession/129/skill-tier/2942?namespace=static-1.60.1_70399-forever-us"
+    }
+  },
+  "categories": [
+    {
+      "name": "Bandages",
+      "recipes": [
+        {
+          "id": 1838,
+          "key": {
+            "href": "https://us.api.blizzard.com/data/wow/recipe/1838?namespace=static-1.60.1_70399-forever-us"
+          },
+          "name": "Linen Bandage"
+        },
+        {
+          "id": 1839,
+          "key": {
+            "href": "https://us.api.blizzard.com/data/wow/recipe/1839?namespace=static-1.60.1_70399-forever-us"
+          },
+          "name": "Heavy Linen Bandage"
+        }
+      ]
+    },
+    {
+      "name": "Curatives",
+      "recipes": [
+        {
+          "id": 4417,
+          "key": {
+            "href": "https://us.api.blizzard.com/data/wow/recipe/4417?namespace=static-1.60.1_70399-forever-us"
+          },
+          "name": "Anti-Venom"
+        },
+        {
+          "id": 4418,
+          "key": {
+            "href": "https://us.api.blizzard.com/data/wow/recipe/4418?namespace=static-1.60.1_70399-forever-us"
+          },
+          "name": "Strong Anti-Venom"
+        }
+      ]
+    }
+  ],
+  "id": 2942,
+  "maximum_skill_level": 75,
+  "minimum_skill_level": 1,
+  "name": "First Aid"
+}

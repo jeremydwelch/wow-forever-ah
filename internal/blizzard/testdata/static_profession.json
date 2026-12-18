@@ -1,0 +1,28 @@
+{
+  "_links": {
+    "self": {
+      "href": "https://us.api.blizzard.com/data/wow/profession/129?namespace=static-1.60.1_70399-forever-us"
+    }
+  },
+  "id": 129,
+  "media": {
+    "id": 129,
+    "key": {
+      "href": "https://us.api.blizzard.com/data/wow/media/profession/129?namespace=static-1.60.1_70399-forever-us"
+    }
+  },
+  "name": "First Aid",
+  "skill_tiers": [
+    {
+      "id": 2942,
+      "key": {
+        "href": "https://us.api.blizzard.com/data/wow/profession/129/skill-tier/2942?namespace=static-1.60.1_70399-forever-us"
+      },
+      "name": "First Aid"
+    }
+  ],
+  "type": {
+    "name": "Secondary",
+    "type": "SECONDARY"
+  }
+}

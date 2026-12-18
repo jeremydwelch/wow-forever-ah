@@ -1,0 +1,23 @@
+{
+  "_links": {
+    "self": {
+      "href": "https://us.api.blizzard.com/data/wow/profession/?namespace=static-1.60.1_70399-forever-us"
+    }
+  },
+  "professions": [
+    {
+      "id": 129,
+      "key": {
+        "href": "https://us.api.blizzard.com/data/wow/profession/129?namespace=static-1.60.1_70399-forever-us"
+      },
+      "name": "First Aid"
+    },
+    {
+      "id": 2933,
+      "key": {
+        "href": "https://us.api.blizzard.com/data/wow/profession/2933?namespace=static-1.60.1_70399-forever-us"
+      },
+      "name": "Test Profession [DNT]"
+    }
+  ]
+}

@@ -22,6 +22,14 @@ WHERE retry_after <= @now
 ORDER BY retry_after, id
 LIMIT @max_ids;
 
+-- name: StaleItemIDs :many
+-- Stored items fetched before the newest build was first seen: after a game
+-- update, every item is fetched again. Lowest IDs first.
+SELECT id FROM catalog.items
+WHERE fetched_at < (SELECT max(first_seen) FROM catalog.builds)
+ORDER BY id
+LIMIT @max_ids;
+
 -- name: UpsertItem :exec
 INSERT INTO catalog.items (id, name, quality, item_class_id, item_class, item_subclass_id, item_subclass, item_level,
                            required_level, is_stackable, sell_price, purchase_price, purchase_quantity, icon_url,
@@ -39,6 +47,9 @@ ON CONFLICT (id) DO UPDATE SET
 
 -- name: DeleteMissingItem :exec
 DELETE FROM catalog.missing_items WHERE id = $1;
+
+-- name: DeleteItem :exec
+DELETE FROM catalog.items WHERE id = $1;
 
 -- name: UpsertMissingItem :exec
 INSERT INTO catalog.missing_items (id, checked_at, retry_after)

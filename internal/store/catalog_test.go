@@ -122,6 +122,49 @@ func TestSaveItemUpsertsAndClearsMissing(t *testing.T) {
 	}
 }
 
+func TestMarkMissingDeletesStoredItem(t *testing.T) {
+	c, owner, base := newCatalog(t)
+	ctx := context.Background()
+	if err := c.SaveItem(ctx, item(2589), base); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.MarkMissing(ctx, 2589, base, base.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, owner, `SELECT count(*) FROM catalog.items`); n != 0 {
+		t.Errorf("%d items left, want 0", n)
+	}
+	if n := count(t, owner, `SELECT count(*) FROM catalog.missing_items WHERE id = 2589`); n != 1 {
+		t.Errorf("item not marked missing")
+	}
+}
+
+func TestStaleItemIDs(t *testing.T) {
+	c, _, base := newCatalog(t)
+	ctx := context.Background()
+	for id, at := range map[int32]time.Time{3: base, 1: base, 2: base.Add(2 * time.Hour)} {
+		if err := c.SaveItem(ctx, item(id), at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := c.StaleItemIDs(ctx, 10); err != nil || len(got) != 0 {
+		t.Fatalf("no builds: got %v, %v; want none", got, err)
+	}
+	if _, err := c.RecordBuild(ctx, "1.61.0_71000", base.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.StaleItemIDs(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int32{1, 3}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v (fetched before the build, lowest first)", got, want)
+	}
+	if got, _ := c.StaleItemIDs(ctx, 1); !reflect.DeepEqual(got, []int32{1}) {
+		t.Errorf("max 1: got %v", got)
+	}
+}
+
 func TestMissingItemsDue(t *testing.T) {
 	c, _, base := newCatalog(t)
 	ctx := context.Background()

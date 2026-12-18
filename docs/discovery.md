@@ -49,7 +49,7 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 - **Icons** `/data/wow/media/item/{id}`: `https://render.worldofwarcraft.com/forever-us/icons/56/<id>.jpg`.
 - **Item classes:** 13 (classic set).
 - **Professions** `/data/wow/profession/index`: Tailoring, Cooking, Leatherworking, Skinning, Enchanting, Mining, Blacksmithing, Engineering, Fishing, Alchemy, Herbalism, First Aid, plus **"Test Profession [DNT]" (filter it out)**.
-- **Skill tiers → recipes:** e.g. First Aid has 1 tier (skill 1–75) with 4 categories and 32 recipes. A recipe has `reagents[{reagent{id,name}, quantity}]`, `crafted_item{id,name}` and `crafted_quantity{value}`.
+- **Skill tiers → recipes:** e.g. First Aid has 1 tier (skill 1–75) with 4 categories and 32 recipes. A recipe has `reagents[{reagent{id,name}, quantity}]`, `crafted_item{id,name}` and `crafted_quantity{value}`. **`crafted_quantity.value` is a decimal on the wire (`1.0`)**, so decode it as a float (found 2026-12-17 by the catalog service's live smoke test; First Aid + Alchemy = 228 recipes, 18 make more than one item, none a range).
 - **The static namespace is versioned by build:** links point at `static-1.60.1_70399-forever-us`. The catalog must record this build string and refresh everything when it changes (a new patch).
 - Other namespaces: `static-classic1x-us` / `static-classic-us` have the classic items but no professions and no Forever-only items. `static-us` is retail (wrong recipes). **Use `static-forever-us` first and fall back to `static-classic1x-us` for items it doesn't have.** Recipes and professions come only from `static-forever-us`. Items found nowhere get a placeholder name ("Item #287028") but are still priced.
 

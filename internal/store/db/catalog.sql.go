@@ -10,6 +10,15 @@ import (
 	"time"
 )
 
+const deleteItem = `-- name: DeleteItem :exec
+DELETE FROM catalog.items WHERE id = $1
+`
+
+func (q *Queries) DeleteItem(ctx context.Context, id int32) error {
+	_, err := q.db.Exec(ctx, deleteItem, id)
+	return err
+}
+
 const deleteMissingItem = `-- name: DeleteMissingItem :exec
 DELETE FROM catalog.missing_items WHERE id = $1
 `
@@ -89,6 +98,35 @@ type MissingItemsDueParams struct {
 // Missing items whose retry time has come, oldest retry first.
 func (q *Queries) MissingItemsDue(ctx context.Context, arg MissingItemsDueParams) ([]int32, error) {
 	rows, err := q.db.Query(ctx, missingItemsDue, arg.Now, arg.MaxIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int32
+	for rows.Next() {
+		var id int32
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const staleItemIDs = `-- name: StaleItemIDs :many
+SELECT id FROM catalog.items
+WHERE fetched_at < (SELECT max(first_seen) FROM catalog.builds)
+ORDER BY id
+LIMIT $1
+`
+
+// Stored items fetched before the newest build was first seen: after a game
+// update, every item is fetched again. Lowest IDs first.
+func (q *Queries) StaleItemIDs(ctx context.Context, maxIds int32) ([]int32, error) {
+	rows, err := q.db.Query(ctx, staleItemIDs, maxIds)
 	if err != nil {
 		return nil, err
 	}

@@ -83,7 +83,9 @@ wow-forever-ah/
     blizzard/   # API client: token cache, conditional GET, backoff, streaming JSON decode. Behind an interface.
     store/      # Postgres access (pgx + sqlc), COPY helpers, partition maintenance
     ingest/     # snapshot normalization, listing lifecycle
-    catalog/    # static game data: item/recipe fetching (cmd/catalog), vendor item list
+    scraper/    # the scraper's poll loop (cmd/scraper)
+    catalog/    # static game data types, vendor item list
+    catalogsync/ # the catalog service's jobs: items, recipes, build watch (cmd/catalog)
     analysis/   # pure functions: stats, market value, sales inference, flips, crafts. Heavily unit-tested.
     httpapi/    # REST handlers, admin auth, caching headers
     config/
@@ -182,8 +184,9 @@ Backups: nightly `pg_dump` (custom format) of `raw`, `catalog`, `app` and `deriv
 A separate service that owns **all static game data**, so the scraper only does auction snapshots. It's the only writer of the `catalog` schema (role `ah_catalog`), and other kinds of static data go here later (e.g. more static endpoints) without touching the scraper.
 - **Item metadata and media:** periodically finds item IDs in `raw.listing_versions` that are missing from `catalog.items` (its only access to `raw` is read-only on that table), then fetches item metadata and media, throttled and low priority. It tries `static-forever-us` first, then `static-classic1x-us`. After two 404s it stores a placeholder row and retries weekly.
 - **Professions and recipes:** walks professions → skill tiers → recipes.
-- **Game build changes:** watches the static build string in response links and does a full catalog refresh when it changes. A build change also raises an admin notice to re-check the vendor item list (`probe reagents` shows every reagent and flags list problems).
-- Claims the "refresh item catalog" admin command. `/healthz` and metrics like the other services.
+- **Game build changes:** watches the static build string in response links (hourly, from the profession index) and does a full catalog refresh when it changes: every item fetched before the new build is re-fetched, and recipes are walked again at once. A build change also raises an admin notice to re-check the vendor item list (`probe reagents` shows every reagent and flags list problems). Until the admin area exists, the notice is a warning in the log plus the `ah_catalog_build_changes_total` metric.
+- Claims the "refresh item catalog" admin command (once the `commands` table exists, Phase 3). `/healthz` and metrics like the other services, on `:9102`.
+- Jobs (`internal/catalogsync`): items every 10 min (up to ~4,000 a run, one at a time with a 250 ms pause), recipes daily, build check hourly. A failed job is retried after 10 min. A 404 or out-of-range document is logged and skipped; an item like that is parked in `catalog.missing_items` so it can't block the queue.
 
 ### 5.5 Analyzer (`cmd/analyzer`)
 Triggered per snapshot via `LISTEN` (plus a startup and periodic catch-up scan over `raw.snapshots` with no matching `app.snapshot_progress` row). Reads `raw` and `catalog` only; writes `derived` only. Also owns derived maintenance: create upcoming partitions, drop expired derived partitions, daily rollups (from raw). Supports `reprocess` (§5.2). Every function in `internal/analysis` is pure and unit-tested with golden fixtures.

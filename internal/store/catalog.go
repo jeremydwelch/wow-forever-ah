@@ -36,6 +36,12 @@ func (c *Catalog) MissingItemsDue(ctx context.Context, now time.Time, max int) (
 	return c.q.MissingItemsDue(ctx, db.MissingItemsDueParams{Now: now, MaxIds: clampInt32(max)})
 }
 
+// StaleItemIDs returns up to max stored item IDs fetched before the newest
+// build was first seen, lowest first.
+func (c *Catalog) StaleItemIDs(ctx context.Context, max int) ([]int32, error) {
+	return c.q.StaleItemIDs(ctx, clampInt32(max))
+}
+
 // SaveItem stores an item fetched at time at, and forgets that it was missing.
 func (c *Catalog) SaveItem(ctx context.Context, it catalog.Item, at time.Time) error {
 	return pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
@@ -48,9 +54,16 @@ func (c *Catalog) SaveItem(ctx context.Context, it catalog.Item, at time.Time) e
 }
 
 // MarkMissing records that item id was found in no namespace at time at, to
-// be tried again after retryAfter.
+// be tried again after retryAfter. A stored copy of the item is deleted, in
+// the same transaction: it no longer exists upstream.
 func (c *Catalog) MarkMissing(ctx context.Context, id int32, at, retryAfter time.Time) error {
-	return c.q.UpsertMissingItem(ctx, db.UpsertMissingItemParams{ID: id, CheckedAt: at, RetryAfter: retryAfter})
+	return pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
+		q := c.q.WithTx(tx)
+		if err := q.DeleteItem(ctx, id); err != nil {
+			return err
+		}
+		return q.UpsertMissingItem(ctx, db.UpsertMissingItemParams{ID: id, CheckedAt: at, RetryAfter: retryAfter})
+	})
 }
 
 // RecordBuild stores a static data build seen at time at. isNew is true the
