@@ -1,6 +1,6 @@
 module github.com/jeremydwelch/wow-forever-ah
 
-go 1.24.5
+go 1.26.12
 
 require (
 	github.com/jackc/pgx/v5 v5.7.6
