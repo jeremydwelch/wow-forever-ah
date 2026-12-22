@@ -1,0 +1,93 @@
+# CLAUDE.md
+
+Guidance for Claude Code sessions in this repo, on the laptop or in the cloud
+(claude.ai/code, the mobile app). PLAN.md is the full design and
+docs/discovery.md has the API findings. Read the relevant section before
+changing a component.
+
+## What this is
+
+A public website that analyzes WoW Forever auction houses: a Go scraper polls
+Blizzard's Game Data API hourly, Postgres keeps price history, an analyzer
+precomputes results, and a Go API + React/Vite/TS web app serve them. US first;
+`region` is on every record.
+
+Layout: `cmd/` (scraper, catalog, migrate, probe), `internal/` (blizzard,
+ingest, scraper, catalog, catalogsync, store, money, config), `migrations/`
+(goose SQL, embedded), `deploy/compose.yaml`.
+
+## How we work
+
+- **Small PRs, one concern each.** The owner squash-merges, so for stacked PRs
+  rebase with `git rebase --onto origin/main <old-base>` after the base merges.
+  Never merge PRs yourself; open them and stop.
+- **One job per service.** E.g. the catalog is split from the scraper, and the
+  catalog is a run-once job (`make catalog`), not a service: no metrics, no
+  healthz, it prints a summary.
+- **Short, single-purpose functions, each tested, composed together.** Prefer
+  pure functions (see `internal/ingest`) with thin I/O around them.
+- **No trivial tests.** Skip tests for log formats and cosmetic changes.
+- The owner is comfortable with Go, Postgres and Kubernetes but new to frontend:
+  explain frontend choices (React, Vite, TS tooling) more than backend ones.
+
+## Code conventions
+
+- **SQL goes through sqlc** (`internal/store/queries` -> `internal/store/db`,
+  one store file per schema). Don't hand-write pgx query code. Run `make sqlc`
+  after changing queries; CI fails if generated code is stale.
+- **Migrations: goose**, embedded SQL in `migrations/`. `cmd/migrate` also sets
+  role passwords. Don't propose switching migration tools.
+- **PostgreSQL 17, no extensions.** Plain Postgres so any host works.
+- Raw layer (scraper-owned, append-only) stays strictly separate from derived
+  data (analyzer-owned, rebuildable from raw). Each layer has its own schema
+  and role.
+- Metrics via `prometheus/client_golang`. Logs via `slog`.
+- Pinned versions, bump only in their own PR: Go 1.26.12 (go.mod), sqlc
+  v1.31.1 (Makefile and ci.yml).
+
+## Domain facts (don't re-derive)
+
+- WoW Forever has **no realms**, only rulesets; auction houses are
+  region-wide. The API doesn't map houses to rulesets. The owner plays
+  Normal Horde, house 114 (111/114/117 are Normal).
+- Every house's data updates **hourly at ~:32 UTC**; the scraper polls at
+  ~:33-:35 with `If-Modified-Since` (304 when unchanged).
+- About half of AH gear IDs 404 in `static-forever-us`; fall back to
+  `static-classic1x-us`.
+- Vendor reagents are a hand-kept list: `internal/catalog/vendor_items.json`.
+  Unit vendor price = `purchase_price / purchase_quantity`.
+- Still open: the AH cut/deposit formula.
+
+## API terms (must hold)
+
+- Blizzard API terms §2(r): **at most 30 days** of API data. Retention is a
+  per-layer setting, raw defaults to 30 days, no long-term raw archive.
+- No public data dumps or third-party API. No Blizzard trademarks in the site
+  name or URL.
+
+## Secrets
+
+- Credentials live only in the git-ignored `.env` (mode 0600, see
+  `.env.example`). Never commit, print or paste them.
+- **Cloud sessions have no Blizzard credentials and no production database.**
+  Don't run the scraper, catalog or probe there. Tests never call Blizzard;
+  they use recorded payloads.
+
+## Build and test
+
+```sh
+go test ./...        # unit tests; database tests skip without TEST_DATABASE_URL
+make check           # what CI runs, minus golangci-lint (laptop: needs .env and `make db`)
+```
+
+CI (`.github/workflows/ci.yml`): gofmt, go vet, `sqlc diff`, golangci-lint,
+`go test -race` against a `postgres:17` service.
+
+**Cloud sessions:** a SessionStart hook (`.claude/settings.json`) runs
+`scripts/cloud-test-db.sh`, which starts a throwaway `postgres:17` container
+and exports `TEST_DATABASE_URL`, so `go test -race ./...` runs the database
+tests too. If it failed, run the script by hand and read its output.
+
+**Laptop:** containers run under **colima** (`colima start`), not system
+Docker. Never use `sudo` or `systemctl` for Docker. `make up`, `make db` and
+`make test-db` work as-is.
