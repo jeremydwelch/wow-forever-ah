@@ -30,6 +30,13 @@ ingest, scraper, catalog, catalogsync, store, money, config), `migrations/`
 - The owner is comfortable with Go, Postgres and Kubernetes but new to frontend:
   explain frontend choices (React, Vite, TS tooling) more than backend ones.
 
+## Tracking work
+
+`TASKS.md` lists what to do next: **Tasks** (one PR each) and **Plans**
+(features and ideas). Keep every entry to one line, no background. A PR that
+finishes a task deletes its line. When asked to plan a feature, add its tasks
+there, in order. Edit only the lines you mean to, to keep merges clean.
+
 ## Code conventions
 
 - **SQL goes through sqlc** (`internal/store/queries` -> `internal/store/db`,
