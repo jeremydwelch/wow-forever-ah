@@ -14,7 +14,7 @@ precomputes results, and a Go API + React/Vite/TS web app serve them. US first;
 
 Layout: `cmd/` (scraper, catalog, migrate, probe), `internal/` (blizzard,
 ingest, scraper, catalog, catalogsync, store, money, config), `migrations/`
-(goose SQL, embedded), `deploy/compose.yaml`.
+(goose SQL, embedded), `deploy/compose.yaml`, `deploy/terraform/` (Google Cloud).
 
 ## How we work
 
@@ -50,7 +50,10 @@ there, in order. Edit only the lines you mean to, to keep merges clean.
   and role.
 - Metrics via `prometheus/client_golang`. Logs via `slog`.
 - Pinned versions, bump only in their own PR: Go 1.26.12 (go.mod), sqlc
-  v1.31.1 (Makefile and ci.yml).
+  v1.31.1 (Makefile and ci.yml), Terraform 1.17.3 (terraform.yml).
+- **Terraform:** `bootstrap` is applied by hand, `prod` only by the Terraform
+  workflow after approval (`docs/google-cloud-setup.md`). Plans are public:
+  pass secrets only through ephemeral values and `_wo` arguments.
 
 ## Domain facts (don't re-derive)
 

@@ -1,0 +1,153 @@
+name: Terraform
+
+# Pull request: check, then plan deploy/terraform/prod.
+# main:         plan again, wait for approval, apply exactly that plan.
+# Setup: docs/google-cloud-setup.md. Until the GCP_* variables exist, only the
+# checks run. deploy/terraform/bootstrap is applied by hand, never from here.
+
+on:
+  pull_request:
+    paths: &paths
+      - deploy/terraform/**
+      - .github/workflows/terraform.yml
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time on main, so applies never overlap.
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TERRAFORM_VERSION: 1.17.3
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
+  TF_VAR_region: ${{ vars.GCP_REGION }}
+
+# Actions are pinned to commits because these jobs hold cloud credentials: a
+# tag can be moved. Dependabot updates the pins.
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        root: [bootstrap, prod]
+    defaults:
+      run:
+        working-directory: deploy/terraform/${{ matrix.root }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - run: terraform fmt -check -diff
+      - run: terraform init -backend=false -lockfile=readonly
+      - run: terraform validate
+
+  plan:
+    needs: check
+    # GitHub gives fork and Dependabot pull requests no sign-in token.
+    if: >-
+      vars.GCP_PROJECT_ID != '' &&
+      (github.event_name == 'pull_request'
+        && github.event.pull_request.head.repo.full_name == github.repository
+        && github.event.pull_request.user.login != 'dependabot[bot]'
+        || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # sign in to Google Cloud
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+    defaults:
+      run:
+        working-directory: deploy/terraform/prod
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_PLAN_SA }} # read-only
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - run: terraform init -lockfile=readonly -backend-config="bucket=$STATE_BUCKET"
+        env:
+          STATE_BUCKET: ${{ vars.GCP_TF_STATE_BUCKET }}
+      - name: terraform plan
+        id: plan
+        # -detailed-exitcode: 0 = no changes, 1 = error, 2 = changes.
+        # No lock: this account can't write to the state bucket.
+        run: |
+          code=0
+          terraform plan -lock=false -detailed-exitcode -out=tfplan || code=$?
+          case "$code" in
+            0) echo "changes=false" >> "$GITHUB_OUTPUT" ;;
+            2) echo "changes=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+      - name: Show the plan on the run's summary page
+        run: |
+          {
+            echo '### Terraform plan: prod'
+            echo '```'
+            terraform show -no-color tfplan
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      # Anyone can download this from a public repository. It's safe only
+      # because secrets are ephemeral (deploy/terraform/prod/secrets.tf).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.ref == 'refs/heads/main' && steps.plan.outputs.changes == 'true'
+        with:
+          name: tfplan
+          path: deploy/terraform/prod/tfplan
+          retention-days: 5
+          if-no-files-found: error
+
+  apply:
+    needs: plan
+    if: github.ref == 'refs/heads/main' && needs.plan.outputs.changes == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60 # creating a Cloud SQL instance takes 10-20 minutes
+    environment: production # waits for approval
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: deploy/terraform/prod
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_APPLY_SA }}
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tfplan
+          path: deploy/terraform/prod
+      - run: terraform init -lockfile=readonly -backend-config="bucket=$STATE_BUCKET"
+        env:
+          STATE_BUCKET: ${{ vars.GCP_TF_STATE_BUCKET }}
+      # Fails if the state changed since the plan: re-run the workflow.
+      - run: terraform apply tfplan
