@@ -8,5 +8,6 @@ output "github_variables" {
     GCP_APPLY_SA        = google_service_account.github["terraform-apply"].email
     GCP_DEPLOY_SA       = google_service_account.github["github-deploy"].email
     GCP_TF_STATE_BUCKET = google_storage_bucket.tfstate.name
+    GCP_ALERT_CHANNEL   = google_monitoring_notification_channel.email.name
   }
 }

@@ -1,0 +1,103 @@
+# Email alerts and a dashboard for the jobs and the database. The email address
+# is only in bootstrap: plans here are public, so this uses the channel's ID.
+
+locals {
+  job_runs  = "metric.type=\"run.googleapis.com/job/completed_execution_count\" resource.type=\"cloud_run_job\""
+  disk_used = "metric.type=\"cloudsql.googleapis.com/database/disk/bytes_used\" resource.type=\"cloudsql_database\""
+
+  disk_limit_bytes = var.db_disk_limit_gb * 1024 * 1024 * 1024
+}
+
+# How long each scraper run took, from the summary it logs.
+resource "google_logging_metric" "scrape_seconds" {
+  name            = "scraper/run_seconds"
+  filter          = "resource.type=\"cloud_run_job\" resource.labels.job_name=\"${google_cloud_run_v2_job.scraper.name}\" jsonPayload.msg=\"run finished\""
+  value_extractor = "EXTRACT(jsonPayload.endpoints.took_seconds)"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "DISTRIBUTION"
+    unit        = "s"
+  }
+}
+
+resource "google_monitoring_alert_policy" "job_failed" {
+  display_name          = "Job failed"
+  combiner              = "OR"
+  notification_channels = [var.alert_channel]
+
+  conditions {
+    display_name = "A Cloud Run job failed, retries included"
+    condition_threshold {
+      filter          = "${local.job_runs} metric.labels.result=\"failed\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
+      duration        = "0s"
+      aggregations {
+        alignment_period   = "300s"
+        per_series_aligner = "ALIGN_SUM"
+      }
+    }
+  }
+
+  documentation {
+    content = "Job $${resource.label.job_name} failed. Its logs are in the Cloud Run console, under Jobs. The scraper runs again on the hour."
+  }
+}
+
+# Catches what a failure alert can't: runs that never start or never end.
+resource "google_monitoring_alert_policy" "scraper_silent" {
+  display_name          = "No successful scrape for 2.5 hours"
+  combiner              = "OR"
+  notification_channels = [var.alert_channel]
+
+  conditions {
+    display_name = "No scraper run succeeded"
+    condition_absent {
+      filter   = "${local.job_runs} resource.labels.job_name=\"${google_cloud_run_v2_job.scraper.name}\" metric.labels.result=\"succeeded\""
+      duration = "9000s" # two missed runs
+      aggregations {
+        alignment_period   = "300s"
+        per_series_aligner = "ALIGN_SUM"
+      }
+    }
+  }
+
+  documentation {
+    content = "Prices are going stale. Check that the scraper's Cloud Scheduler job isn't paused, then the Cloud Run job's logs."
+  }
+}
+
+resource "google_monitoring_alert_policy" "disk_filling" {
+  display_name          = "Database disk is 80% of its limit"
+  combiner              = "OR"
+  notification_channels = [var.alert_channel]
+
+  conditions {
+    display_name = "Disk used"
+    condition_threshold {
+      filter          = local.disk_used
+      comparison      = "COMPARISON_GT"
+      threshold_value = local.disk_limit_bytes * 0.8
+      duration        = "0s"
+      aggregations {
+        alignment_period   = "300s"
+        per_series_aligner = "ALIGN_MAX"
+      }
+    }
+  }
+
+  documentation {
+    content = "At the limit, database writes fail. Shorten raw retention, or raise db_disk_limit_gb (storage can never shrink)."
+  }
+}
+
+resource "google_monitoring_dashboard" "overview" {
+  dashboard_json = templatefile("${path.module}/dashboard.json.tftpl", {
+    job_runs         = local.job_runs
+    disk_used        = local.disk_used
+    disk_limit_bytes = local.disk_limit_bytes
+    scrape_seconds   = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.scrape_seconds.name}\" resource.type=\"cloud_run_job\""
+    scraper          = "resource.labels.job_name=\"${google_cloud_run_v2_job.scraper.name}\""
+  })
+}

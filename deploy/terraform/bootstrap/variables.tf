@@ -15,3 +15,9 @@ variable "github_repository_id" {
   type        = string
   default     = "1496965272" # jeremydwelch/wow-forever-ah
 }
+
+variable "alert_email" {
+  description = "Where alerts are sent. Kept here, not in prod, whose plans are public."
+  type        = string
+  sensitive   = true
+}

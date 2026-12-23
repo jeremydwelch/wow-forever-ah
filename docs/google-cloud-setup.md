@@ -10,7 +10,7 @@ token for each workflow job, and Google exchanges it for temporary credentials
 
 | | `deploy/terraform/bootstrap` | `deploy/terraform/prod` |
 |---|---|---|
-| Creates | APIs, state bucket, GitHub sign-in, three service accounts | private network, Cloud SQL, database passwords, image registry, migrate and scraper jobs, hourly schedule |
+| Creates | APIs, state bucket, GitHub sign-in, three service accounts, alert email | private network, Cloud SQL, database passwords, image registry, migrate and scraper jobs, hourly schedule, alerts, dashboard |
 | Applied by | you, from your PC | the Terraform workflow, after you approve |
 
 The service accounts are `terraform-plan` (read-only, used by pull requests),
@@ -83,6 +83,7 @@ gcloud storage buckets create "gs://$PROJECT_ID-tfstate" \
   --location="$REGION" --uniform-bucket-level-access --public-access-prevention
 
 export TF_VAR_project_id="$PROJECT_ID" TF_VAR_region="$REGION"
+export TF_VAR_alert_email=you@example.com   # where alerts go; never commit it
 terraform -chdir=deploy/terraform/bootstrap init -backend-config="bucket=$PROJECT_ID-tfstate"
 terraform -chdir=deploy/terraform/bootstrap apply
 ```
@@ -129,7 +130,7 @@ terraform -chdir=deploy/terraform/bootstrap output -json github_variables |
   while read -r name value; do
     gh variable set "$name" --repo "$REPO" --body "$value" </dev/null
   done
-gh variable list --repo "$REPO"       # seven GCP_* variables
+gh variable list --repo "$REPO"       # eight GCP_* variables
 ```
 
 These are repository **variables**, not secrets. The workflows are now live.
@@ -143,7 +144,7 @@ gh workflow run terraform.yml --repo "$REPO" --ref main
 ```
 
 1. Open the run in the **Actions** tab. When `plan` finishes, read the plan on
-   the run's summary page. The first one should be **41 to add, 0 to change,
+   the run's summary page. The first one should be **46 to add, 0 to change,
    0 to destroy**.
 2. Choose **Review deployments → production → Approve**.
 3. `apply` takes 10–20 minutes. **Billing for the database starts here.**
@@ -195,6 +196,9 @@ before the houses update may wait up to 15 minutes for it.
 
 ## From now on
 
+- **Dashboard:** <https://console.cloud.google.com/monitoring/dashboards>, named
+  "WoW Forever AH". Alerts are emailed when a job fails, when no scrape has
+  succeeded for 2.5 hours, and when the database disk nears its limit.
 - **Deploy:** merging a change to the Go code or migrations starts the deploy
   workflow, which waits for your approval. If the same merge also changes
   `deploy/terraform/prod`, approve Terraform first.
