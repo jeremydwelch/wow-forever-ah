@@ -41,8 +41,14 @@ func houseKey(t *testing.T, raw *store.Raw, houseID int64, at time.Time) int16 {
 // versions, diff, save. It returns the snapshot ID.
 func ingestSnapshot(t *testing.T, raw *store.Raw, key int16, at time.Time, current []ingest.Listing) int64 {
 	t.Helper()
+	return ingestKind(t, raw, key, blizzard.KindRegular, at, current)
+}
+
+// ingestKind is ingestSnapshot for either kind of listing.
+func ingestKind(t *testing.T, raw *store.Raw, key int16, kind blizzard.Kind, at time.Time, current []ingest.Listing) int64 {
+	t.Helper()
 	ctx := context.Background()
-	open, err := raw.OpenListings(ctx, key, blizzard.KindRegular)
+	open, err := raw.OpenListings(ctx, key, kind)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +57,7 @@ func ingestSnapshot(t *testing.T, raw *store.Raw, key int16, at time.Time, curre
 		t.Fatal(err)
 	}
 	id, err := raw.SaveSnapshot(ctx, store.SnapshotWrite{
-		HouseKey: key, Kind: blizzard.KindRegular, ViaRuleset: 2, FetchedAt: at, LastModified: at.Add(-2 * time.Minute),
+		HouseKey: key, Kind: kind, ViaRuleset: 2, FetchedAt: at, LastModified: at.Add(-2 * time.Minute),
 		RowCount: len(current), SHA256: []byte{1}, Status: ingest.StatusOK, Changes: ch,
 	})
 	if err != nil {
@@ -60,14 +66,20 @@ func ingestSnapshot(t *testing.T, raw *store.Raw, key int16, at time.Time, curre
 	return id
 }
 
-// rebuild reconstructs snapshot id from listing versions alone.
+// rebuild reconstructs regular snapshot id from listing versions alone.
 func rebuild(t *testing.T, pool *pgxpool.Pool, key int16, id int64) map[int64]ingest.Listing {
+	t.Helper()
+	return rebuildKind(t, pool, key, blizzard.KindRegular, id)
+}
+
+// rebuildKind is rebuild for either kind of listing.
+func rebuildKind(t *testing.T, pool *pgxpool.Pool, key int16, kind blizzard.Kind, id int64) map[int64]ingest.Listing {
 	t.Helper()
 	rows, err := pool.Query(context.Background(), `
 		SELECT listing_id, item_id, bonus_lists, quantity, unit_price, buyout, bid, time_left, extra
 		FROM raw.listing_versions
-		WHERE house_key = $1 AND kind = 'r' AND valid_from_snapshot <= $2
-		  AND (valid_to_snapshot IS NULL OR valid_to_snapshot > $2)`, key, id)
+		WHERE house_key = $1 AND kind = $3 AND valid_from_snapshot <= $2
+		  AND (valid_to_snapshot IS NULL OR valid_to_snapshot > $2)`, key, id, kind)
 	if err != nil {
 		t.Fatal(err)
 	}

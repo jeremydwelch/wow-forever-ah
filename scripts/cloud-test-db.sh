@@ -10,8 +10,17 @@ set -euo pipefail
 name=ah-test-db
 url="postgres://ah:ah@localhost:5432/ah_test?sslmode=disable"
 
+# Cloud containers ship Docker but don't always start the daemon.
+if ! docker info >/dev/null 2>&1 && command -v dockerd >/dev/null; then
+  setsid nohup dockerd >/tmp/dockerd.log 2>&1 </dev/null &
+  for _ in $(seq 1 30); do
+    docker info >/dev/null 2>&1 && break
+    sleep 0.5
+  done
+fi
+
 if ! docker info >/dev/null 2>&1; then
-  echo "cloud-test-db: docker is not available; database tests will skip" >&2
+  echo "cloud-test-db: docker is not available (see /tmp/dockerd.log); database tests will skip" >&2
   exit 0
 fi
 
