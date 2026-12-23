@@ -3,18 +3,17 @@ package scraper
 import (
 	"context"
 	"errors"
+	"net/http"
+	"os"
 	"testing"
 	"time"
-
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/testutil"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 )
 
 func TestConfigDefaults(t *testing.T) {
 	c := Config{}.withDefaults()
-	if c.RulesetID != 2 || c.Concurrency != 3 || c.Rediscover != 24*time.Hour || c.Maintenance != time.Hour || c.Payloads.Keep != 7*24*time.Hour {
+	if c.RulesetID != 2 || c.Concurrency != 3 || c.Patience != 15*time.Minute || c.Payloads.Keep != 7*24*time.Hour {
 		t.Errorf("defaults = %+v", c)
 	}
 	if c := (Config{RulesetID: 3, Concurrency: 1}).withDefaults(); c.RulesetID != 3 || c.Concurrency != 1 {
@@ -50,106 +49,116 @@ func TestDiscoverErrors(t *testing.T) {
 	}
 }
 
-func TestNextPoll(t *testing.T) {
-	now := t0.Add(62 * time.Minute)
-	s := newTestScraper(t, &fakeAPI{}, newFakeStore(), now)
+func TestUpdate(t *testing.T) {
+	hour := func(n int) time.Time { return t0.Add(time.Duration(n) * time.Hour) }
 	tests := []struct {
-		name string
-		r    pollResult
-		err  error
-		want time.Time
+		name      string
+		stored    time.Time // newest update already stored; zero = none
+		now       time.Time
+		responses []*blizzard.Response // the last one repeats
+		want      outcome
+		polls     int
+		snapshots int
 	}{
-		{"changed", pollResult{changed: true, lastModified: now.Add(-2 * time.Minute)}, nil, now.Add(60 * time.Minute)},
-		{"changed, no stamp", pollResult{changed: true}, nil, now.Add(5 * time.Minute)},
-		{"not modified, a little late", pollResult{}, nil, now.Add(time.Minute)},
-		{"error", pollResult{}, errors.New("x"), now.Add(5 * time.Minute)},
+		{"new update", t0, hour(1).Add(time.Minute), []*blizzard.Response{ok(docTwo, hour(1))}, updated, 1, 1},
+		{"first run ever", time.Time{}, t0.Add(20 * time.Minute), []*blizzard.Response{ok(docTwo, t0)}, updated, 1, 1},
+		{"a second run in the same hour", t0, t0.Add(5 * time.Minute), []*blizzard.Response{notModified()}, upToDate, 1, 0},
+		{"a little late", t0, hour(1), []*blizzard.Response{notModified(), notModified(), ok(docTwo, hour(1).Add(90*time.Second))}, updated, 3, 1},
+		{"never arrives", t0, hour(1), []*blizzard.Response{notModified()}, late, 16, 0},
+		// The run before was missed, and this hour's update isn't out yet.
+		{"catches up, then waits", t0, hour(2), []*blizzard.Response{ok(docTwo, hour(1)), notModified(), ok(docOne, hour(2))}, updated, 3, 2},
+		{"error, then fine", t0, hour(1), []*blizzard.Response{{Status: http.StatusBadGateway}, ok(docTwo, hour(1))}, updated, 2, 1},
+		{"keeps failing", t0, hour(1), []*blizzard.Response{{Status: http.StatusBadGateway}}, failed, 4, 0},
+		{"no Last-Modified header", time.Time{}, t0, []*blizzard.Response{ok(docTwo, time.Time{})}, updated, 1, 1},
 	}
 	for _, tt := range tests {
-		if got := s.nextPoll(tt.r, tt.err, t0); !got.Equal(tt.want) {
-			t.Errorf("%s: got +%v, want +%v", tt.name, got.Sub(now), tt.want.Sub(now))
-		}
+		t.Run(tt.name, func(t *testing.T) {
+			api := &fakeAPI{responses: map[string][]*blizzard.Response{path114: tt.responses}}
+			st := newFakeStore()
+			if !tt.stored.IsZero() {
+				st.snapshots = append(st.snapshots, snapshotAt(regular114, tt.stored))
+			}
+			before := st.snapshotCount()
+			s := newTestScraper(t, api, st, tt.now)
+			if got := s.update(context.Background(), regular114, tt.now.Add(15*time.Minute)); got != tt.want {
+				t.Errorf("outcome %d, want %d", got, tt.want)
+			}
+			if len(api.gets) != tt.polls || !api.gets[0].Equal(tt.stored) {
+				t.Errorf("polled %d times, first since %v; want %d, since %v", len(api.gets), api.gets[0], tt.polls, tt.stored)
+			}
+			if n := st.snapshotCount() - before; n != tt.snapshots {
+				t.Errorf("stored %d snapshots, want %d", n, tt.snapshots)
+			}
+		})
 	}
 }
 
-func TestHealthy(t *testing.T) {
-	s := newTestScraper(t, &fakeAPI{}, newFakeStore(), t0)
-	s.started = t0
-	if !s.Healthy(t0.Add(10 * time.Minute)) {
-		t.Error("unhealthy right after start")
-	}
-	if s.Healthy(t0.Add(20 * time.Minute)) {
-		t.Error("healthy with no successful poll for 20 minutes")
-	}
-	s.record(regular114, pollResult{}, nil) // a successful 304 at t0
-	s.now = func() time.Time { return t0.Add(20 * time.Minute) }
-	s.record(regular114, pollResult{}, errors.New("x")) // failures don't count
-	if !s.Healthy(t0.Add(14 * time.Minute)) {
-		t.Error("unhealthy 14 minutes after a good poll")
-	}
-	if s.Healthy(t0.Add(16 * time.Minute)) {
-		t.Error("healthy 16 minutes after the last good poll")
+func TestUpdateStopsWhenCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	s := newTestScraper(t, &fakeAPI{responses: map[string][]*blizzard.Response{path114: {notModified()}}}, newFakeStore(), t0)
+	if got := s.update(ctx, regular114, t0.Add(time.Hour)); got != failed {
+		t.Errorf("outcome %d after cancel, want failed", got)
 	}
 }
 
-func TestMetricsObserve(t *testing.T) {
-	m := NewMetrics(prometheus.NewRegistry())
-	m.observe(regular114, pollResult{changed: true, status: "ok", inserted: 5, closed: 2}, nil, t0)
-	m.observe(regular114, pollResult{}, nil, t0)
-	m.observe(regular114, pollResult{}, errors.New("x"), t0)
-	for name, tt := range map[string]struct {
-		c    prometheus.Collector
-		want float64
-	}{
-		"changed":      {m.polls.WithLabelValues("regular", resultChanged), 1},
-		"not modified": {m.polls.WithLabelValues("regular", resultNotModified), 1},
-		"error":        {m.polls.WithLabelValues("regular", resultError), 1},
-		"snapshots":    {m.snapshots.WithLabelValues("regular", "ok"), 1},
-		"inserted":     {m.versions.WithLabelValues("regular", "inserted"), 5},
-		"closed":       {m.versions.WithLabelValues("regular", "closed"), 2},
-		"last success": {m.lastSuccess.WithLabelValues("114", "regular"), float64(t0.Unix())},
-	} {
-		if got := testutil.ToFloat64(tt.c); got != tt.want {
-			t.Errorf("%s = %v, want %v", name, got, tt.want)
-		}
-	}
-}
-
-// Run end to end against fakes: both endpoints of a house get one snapshot,
-// the next poll is an hour away, and maintenance ran.
+// Run end to end against fakes: a second run in the same hour stores nothing.
 func TestRun(t *testing.T) {
+	commodities := blizzard.AuctionsPath(2, 114, blizzard.KindCommodity)
 	api := &fakeAPI{
 		houses: []blizzard.House{house114},
 		responses: map[string][]*blizzard.Response{
-			blizzard.AuctionsPath(2, 114, blizzard.KindRegular):   {ok(docTwo, t0)},
-			blizzard.AuctionsPath(2, 114, blizzard.KindCommodity): {ok(docOne, t0)},
+			path114:     {ok(docTwo, t0), notModified()},
+			commodities: {ok(docOne, t0), notModified()},
 		},
 	}
 	st := newFakeStore()
-	s := newTestScraper(t, api, st, t0.Add(2*time.Minute))
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
-	defer cancel()
-	if err := s.Run(ctx); err != nil {
-		t.Fatal(err)
+	s := newTestScraper(t, api, st, t0.Add(time.Minute))
+	sum, err := s.Run(context.Background())
+	if err != nil || sum != (Summary{Updated: 2}) {
+		t.Fatalf("first run: %+v, %v", sum, err)
 	}
-	if n := st.snapshotCount(); n != 2 {
-		t.Errorf("%d snapshots, want 2", n)
+	if st.partitions != 1 || st.retention != 1 {
+		t.Errorf("partitions ensured %d times, retention applied %d; want 1 and 1", st.partitions, st.retention)
 	}
-	if st.partitions == 0 || st.retention == 0 {
-		t.Error("maintenance didn't run")
+	sum, err = s.Run(context.Background())
+	if err != nil || sum != (Summary{UpToDate: 2}) || st.snapshotCount() != 2 {
+		t.Errorf("second run: %+v, %v, %d snapshots", sum, err, st.snapshotCount())
 	}
 }
 
-// After a restart, the first poll is conditional on the newest stored update.
-func TestWatchResumesFromStoredLastModified(t *testing.T) {
-	api := &fakeAPI{responses: map[string][]*blizzard.Response{path114: {notModified()}}}
+// One failing endpoint fails the run, but the other is stored and cleanup runs.
+func TestRunReportsFailures(t *testing.T) {
+	api := &fakeAPI{houses: []blizzard.House{house114}, responses: map[string][]*blizzard.Response{path114: {ok(docTwo, t0)}}}
 	st := newFakeStore()
-	st.snapshots = append(st.snapshots, snapshotAt(regular114, t0))
-	s := newTestScraper(t, api, st, t0.Add(time.Hour))
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	defer cancel()
-	s.watch(ctx, regular114)
-	if len(api.gets) == 0 || !api.gets[0].Equal(t0) {
-		t.Errorf("first If-Modified-Since = %v, want %v", api.gets, t0)
+	sum, err := newTestScraper(t, api, st, t0).Run(context.Background())
+	if err == nil || sum.Updated != 1 || sum.Failed != 1 || st.snapshotCount() != 1 || st.retention != 1 {
+		t.Errorf("%+v, err %v, %d snapshots, retention %d", sum, err, st.snapshotCount(), st.retention)
+	}
+}
+
+func TestCleanUp(t *testing.T) {
+	st := newFakeStore()
+	st.retainErr = errors.New("db down")
+	s := newTestScraper(t, &fakeAPI{}, st, t0)
+	old := s.cfg.Payloads.Path("us", 114, blizzard.KindRegular, t0)
+	if err := s.cfg.Payloads.Save(old, []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(old, t0, t0.Add(-8*24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	s.cfg.Payloads.NoPrune = true
+	if err := s.cleanUp(context.Background()); err == nil {
+		t.Error("want the retention error")
+	}
+	if _, err := os.Stat(old); err != nil {
+		t.Errorf("NoPrune: %v", err)
+	}
+	s.cfg.Payloads.NoPrune = false
+	_ = s.cleanUp(context.Background())
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Errorf("old payload kept after a retention error: %v", err)
 	}
 }
 

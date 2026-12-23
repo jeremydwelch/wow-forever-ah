@@ -10,7 +10,7 @@ token for each workflow job, and Google exchanges it for temporary credentials
 
 | | `deploy/terraform/bootstrap` | `deploy/terraform/prod` |
 |---|---|---|
-| Creates | APIs, state bucket, GitHub sign-in, three service accounts | private network, Cloud SQL, database passwords, image registry, migrate job |
+| Creates | APIs, state bucket, GitHub sign-in, three service accounts | private network, Cloud SQL, database passwords, image registry, migrate and scraper jobs, hourly schedule |
 | Applied by | you, from your PC | the Terraform workflow, after you approve |
 
 The service accounts are `terraform-plan` (read-only, used by pull requests),
@@ -136,15 +136,32 @@ gh workflow run terraform.yml --repo "$REPO" --ref main
 ```
 
 1. Open the run in the **Actions** tab. When `plan` finishes, read the plan on
-   the run's summary page. The first one should be **26 to add, 0 to change,
+   the run's summary page. The first one should be **41 to add, 0 to change,
    0 to destroy**.
 2. Choose **Review deployments → production → Approve**.
 3. `apply` takes 10–20 minutes. **Billing for the database starts here.**
 
-## 7. Run the migrations
+The scraper's schedule starts now too. Its runs fail until step 8 is done;
+that's harmless.
+
+## 7. Add the Blizzard credentials
+
+Terraform created both secrets with a placeholder. Add the real values from your
+`.env`; jobs use the newest version:
+
+```sh
+for name in BLIZZARD_CLIENT_ID BLIZZARD_CLIENT_SECRET; do
+  secret=$(echo "$name" | tr 'A-Z_' 'a-z-')
+  (set -a; . ./.env; printenv "$name") | tr -d '\n' |
+    gcloud secrets versions add "$secret" --data-file=- --project="$PROJECT_ID"
+done
+```
+
+## 8. Deploy
 
 The database has only a private address, so your PC can't reach it. The deploy
-workflow builds the image and runs `cmd/migrate` as a Cloud Run job:
+workflow builds the image, runs `cmd/migrate` as a Cloud Run job, then gives the
+scraper the same image:
 
 ```sh
 gh workflow run deploy.yml --repo "$REPO" --ref main
@@ -158,11 +175,24 @@ gcloud logging read 'resource.type="cloud_run_job" resource.labels.job_name="mig
   --limit 30 --format 'value(textPayload)'
 ```
 
+Then run the scraper once instead of waiting for :33:
+
+```sh
+gcloud run jobs execute scraper --region "$REGION" --project "$PROJECT_ID" --wait
+gcloud logging read 'resource.type="cloud_run_job" resource.labels.job_name="scraper"' \
+  --limit 5 --format json --project "$PROJECT_ID" | jq -c '.[].jsonPayload'
+```
+
+The newest line should say `run finished` with `failed: 0`. A run started before
+~:32 may wait for the update.
+
 ## From now on
 
 - **Deploy:** merging a change to the Go code or migrations starts the deploy
   workflow, which waits for your approval. If the same merge also changes
   `deploy/terraform/prod`, approve Terraform first.
+- **Pause the scraper:** `gcloud scheduler jobs pause scraper --location "$REGION"`,
+  and `resume` to restart it.
 - **Change infrastructure:** open a pull request that edits
   `deploy/terraform/prod`, read the plan on the run's summary page, merge,
   approve. Never run `terraform apply` on `prod` by hand.

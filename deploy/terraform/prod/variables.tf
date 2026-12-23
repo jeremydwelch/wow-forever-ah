@@ -25,3 +25,9 @@ variable "db_password_version" {
   type        = string
   default     = "1"
 }
+
+variable "scraper_schedule" {
+  description = "When the scraper runs (cron, UTC): just after every auction house updates. The minute has drifted before."
+  type        = string
+  default     = "33 * * * *"
+}

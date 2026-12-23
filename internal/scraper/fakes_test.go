@@ -65,6 +65,7 @@ type fakeStore struct {
 	partitions int
 	retention  int
 	saveErr    error
+	retainErr  error
 }
 
 func newFakeStore() *fakeStore {
@@ -151,7 +152,7 @@ func (f *fakeStore) ApplyRetention(context.Context) ([]string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.retention++
-	return nil, nil
+	return nil, f.retainErr
 }
 
 func (f *fakeStore) snapshotCount() int {
@@ -160,11 +161,23 @@ func (f *fakeStore) snapshotCount() int {
 	return len(f.snapshots)
 }
 
-// newTestScraper wires a scraper to fakes, with the clock fixed at now.
+// newTestScraper wires a scraper to fakes. The clock starts at now and moves
+// only when the scraper sleeps.
 func newTestScraper(t *testing.T, api *fakeAPI, st *fakeStore, now time.Time) *Scraper {
 	t.Helper()
-	s := New(api, st, Config{Payloads: Payloads{Dir: t.TempDir()}}, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	s.now = func() time.Time { return now }
+	s := New(api, st, Config{Payloads: Payloads{Dir: t.TempDir()}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	var mu sync.Mutex
+	s.now = func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		return now
+	}
+	s.sleep = func(ctx context.Context, d time.Duration) bool {
+		mu.Lock()
+		defer mu.Unlock()
+		now = now.Add(d)
+		return ctx.Err() == nil
+	}
 	return s
 }
 

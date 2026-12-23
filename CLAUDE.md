@@ -21,9 +21,9 @@ ingest, scraper, catalog, catalogsync, store, money, config), `migrations/`
 - **Small PRs, one concern each.** The owner squash-merges, so for stacked PRs
   rebase with `git rebase --onto origin/main <old-base>` after the base merges.
   Never merge PRs yourself; open them and stop.
-- **One job per service.** E.g. the catalog is split from the scraper, and the
-  catalog is a run-once job (`make catalog`), not a service: no metrics, no
-  healthz, it prints a summary.
+- **One job per service.** E.g. the catalog is split from the scraper. Both are
+  run-once jobs (`make scrape`, `make catalog`), not services: no metrics, no
+  healthz, they log a summary. Cloud Scheduler runs them in production.
 - **Short, single-purpose functions, each tested, composed together.** Prefer
   pure functions (see `internal/ingest`) with thin I/O around them.
 - **No trivial tests.** Skip tests for log formats and cosmetic changes.
@@ -48,7 +48,8 @@ there, in order. Edit only the lines you mean to, to keep merges clean.
 - Raw layer (scraper-owned, append-only) stays strictly separate from derived
   data (analyzer-owned, rebuildable from raw). Each layer has its own schema
   and role.
-- Metrics via `prometheus/client_golang`. Logs via `slog`.
+- Logs via `slog`. Metrics, for long-running services only, via
+  `prometheus/client_golang`.
 - Pinned versions, bump only in their own PR: Go 1.26.12 (go.mod), sqlc
   v1.31.1 (Makefile and ci.yml), Terraform 1.17.3 (terraform.yml).
 - **Terraform:** `bootstrap` is applied by hand, `prod` only by the Terraform
@@ -60,8 +61,8 @@ there, in order. Edit only the lines you mean to, to keep merges clean.
 - WoW Forever has **no realms**, only rulesets; auction houses are
   region-wide. The API doesn't map houses to rulesets. The owner plays
   Normal Horde, house 114 (111/114/117 are Normal).
-- Every house's data updates **hourly at ~:32 UTC**; the scraper polls at
-  ~:33-:35 with `If-Modified-Since` (304 when unchanged).
+- Every house's data updates **hourly at ~:32 UTC**; the scraper runs at
+  ~:33 with `If-Modified-Since` (304 when unchanged).
 - About half of AH gear IDs 404 in `static-forever-us`; fall back to
   `static-classic1x-us`.
 - Vendor reagents are a hand-kept list: `internal/catalog/vendor_items.json`.

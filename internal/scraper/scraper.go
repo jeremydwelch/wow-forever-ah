@@ -1,5 +1,5 @@
-// Package scraper polls every auction house hourly and stores what changed
-// in the raw schema (PLAN.md §5.3). It records facts only: no inference.
+// Package scraper polls every auction house once and stores what changed in
+// the raw schema (PLAN.md §5.3). It records facts only: no inference.
 package scraper
 
 import (
@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
@@ -40,8 +39,7 @@ type Store interface {
 type Config struct {
 	RulesetID   int64         // ruleset to list houses and fetch through; default 2 (Normal)
 	Concurrency int           // fetches at once; default 3
-	Rediscover  time.Duration // how often to re-read the house list; default 24h
-	Maintenance time.Duration // partitions, retention, payload pruning; default 1h
+	Patience    time.Duration // how long a run waits for late updates; default 15m
 	Payloads    Payloads      // where payload files go; Keep defaults to 7 days
 }
 
@@ -52,11 +50,8 @@ func (c Config) withDefaults() Config {
 	if c.Concurrency <= 0 {
 		c.Concurrency = 3
 	}
-	if c.Rediscover <= 0 {
-		c.Rediscover = 24 * time.Hour
-	}
-	if c.Maintenance <= 0 {
-		c.Maintenance = time.Hour
+	if c.Patience <= 0 {
+		c.Patience = 15 * time.Minute
 	}
 	if c.Payloads.Keep <= 0 {
 		c.Payloads.Keep = 7 * 24 * time.Hour
@@ -66,52 +61,39 @@ func (c Config) withDefaults() Config {
 
 // Scraper polls auction houses and stores snapshots.
 type Scraper struct {
-	api     API
-	store   Store
-	cfg     Config
-	metrics *Metrics
-	log     *slog.Logger
-	now     func() time.Time
-	sem     chan struct{} // limits concurrent fetches
-
-	started     time.Time
-	lastSuccess atomic.Int64 // unix nanoseconds of the last good poll
+	api   API
+	store Store
+	cfg   Config
+	log   *slog.Logger
+	now   func() time.Time
+	sleep func(ctx context.Context, d time.Duration) bool // false once ctx is done
+	sem   chan struct{}                                   // limits concurrent fetches
 }
 
-// New returns a scraper. metrics may be nil.
-func New(api API, st Store, cfg Config, metrics *Metrics, log *slog.Logger) *Scraper {
+// New returns a scraper.
+func New(api API, st Store, cfg Config, log *slog.Logger) *Scraper {
 	cfg = cfg.withDefaults()
-	return &Scraper{api: api, store: st, cfg: cfg, metrics: metrics, log: log, now: time.Now,
+	return &Scraper{api: api, store: st, cfg: cfg, log: log, now: time.Now, sleep: sleep,
 		sem: make(chan struct{}, cfg.Concurrency)}
 }
 
-// healthyWithin: the scraper is unhealthy if no poll succeeded for this long.
-const healthyWithin = 15 * time.Minute
-
-// Healthy reports whether a poll succeeded recently, or the scraper only
-// just started.
-func (s *Scraper) Healthy(now time.Time) bool {
-	last := time.Unix(0, s.lastSuccess.Load())
-	return now.Sub(s.started) < healthyWithin || now.Sub(last) < healthyWithin
-}
-
-// Run polls until ctx is cancelled. It re-reads the house list every
-// Rediscover interval, restarting the watchers.
-func (s *Scraper) Run(ctx context.Context) error {
-	s.started = s.now()
-	for ctx.Err() == nil {
-		targets, err := s.discover(ctx)
-		if err != nil {
-			s.log.Error("discovering houses", "err", err)
-			sleep(ctx, fallbackEvery)
-			continue
-		}
-		s.log.Info("watching", "endpoints", len(targets))
-		cycle, cancel := context.WithTimeout(ctx, s.cfg.Rediscover)
-		s.watchAll(cycle, targets)
-		cancel()
+// Run makes one pass: it gets this hour's update of every house, waiting up
+// to Patience for late ones, then cleans up old data. It fails if any
+// endpoint or any cleanup step did; what succeeded is stored either way.
+func (s *Scraper) Run(ctx context.Context) (Summary, error) {
+	start := s.now()
+	// First, because listings can't be stored without today's partition.
+	if err := s.ensurePartitions(ctx, start); err != nil {
+		return Summary{}, err
 	}
-	return nil
+	targets, err := s.discover(ctx)
+	if err != nil {
+		return Summary{}, fmt.Errorf("discovering houses: %w", err)
+	}
+	sum := s.updateAll(ctx, targets, start.Add(s.cfg.Patience))
+	err = errors.Join(sum.err(), s.cleanUp(ctx))
+	sum.Took = s.now().Sub(start)
+	return sum, err
 }
 
 // discover lists the ruleset's houses, records them and returns one target
@@ -142,33 +124,59 @@ func (s *Scraper) discover(ctx context.Context) ([]target, error) {
 	return targets, nil
 }
 
-// watchAll runs maintenance and one watcher per target until ctx ends.
-func (s *Scraper) watchAll(ctx context.Context, targets []target) {
+// updateAll updates every target, waiting for late ones until deadline.
+func (s *Scraper) updateAll(ctx context.Context, targets []target, deadline time.Time) Summary {
+	outcomes := make([]outcome, len(targets))
 	var wg sync.WaitGroup
-	wg.Add(1 + len(targets))
-	go func() { defer wg.Done(); s.maintain(ctx) }()
-	for _, t := range targets {
-		go func() { defer wg.Done(); s.watch(ctx, t) }()
+	for i, t := range targets {
+		wg.Go(func() { outcomes[i] = s.update(ctx, t, deadline) })
 	}
 	wg.Wait()
+	var sum Summary
+	for _, o := range outcomes {
+		sum.add(o)
+	}
+	return sum
 }
 
-// watch polls one target whenever it's due, until ctx ends. The first poll
-// is immediate and conditional on the newest update already stored.
-func (s *Scraper) watch(ctx context.Context, t target) {
+// update polls one target until it has the current hour's update, or
+// deadline is too close to try again. Polls are conditional on the newest
+// update already stored, so running again never stores one twice.
+func (s *Scraper) update(ctx context.Context, t target, deadline time.Time) outcome {
 	lastModified, err := s.store.LatestLastModified(ctx, t.key, t.kind)
 	if err != nil {
 		s.log.Error("loading last update", "target", t, "err", err)
+		return failed
 	}
-	next := s.now()
-	for sleep(ctx, next.Sub(s.now())) {
+	result := upToDate
+	for {
 		r, err := s.pollLimited(ctx, t, lastModified)
-		s.record(t, r, err)
-		next = s.nextPoll(r, err, lastModified)
-		if err == nil {
-			lastModified = r.lastModified
+		s.logPoll(t, r, err)
+		if r.changed {
+			result, lastModified = updated, r.lastModified
+		}
+		noStamp := r.changed && lastModified.IsZero() // can't tell which hour it was
+		if err == nil && (noStamp || !updateDue(s.now(), lastModified)) {
+			return result
+		}
+		wait := retryWait(err)
+		if s.now().Add(wait).After(deadline) {
+			return s.giveUp(t, lastModified, err)
+		}
+		if !s.sleep(ctx, wait) {
+			return s.giveUp(t, lastModified, ctx.Err())
 		}
 	}
+}
+
+// giveUp logs a target whose update never arrived. err is the last attempt's.
+func (s *Scraper) giveUp(t target, lastModified time.Time, err error) outcome {
+	if err != nil {
+		s.log.Error("giving up", "target", t, "err", err)
+		return failed
+	}
+	s.log.Warn("update is late", "target", t, "last_modified", lastModified, "age", s.now().Sub(lastModified).Round(time.Second).String())
+	return late
 }
 
 // pollLimited polls once the concurrency limit allows.
@@ -182,68 +190,51 @@ func (s *Scraper) pollLimited(ctx context.Context, t target, lastModified time.T
 	return s.poll(ctx, t, lastModified)
 }
 
-// nextPoll is when to poll a target again after a poll's outcome.
-func (s *Scraper) nextPoll(r pollResult, err error, lastModified time.Time) time.Time {
-	now := s.now()
+// logPoll logs a poll that failed or stored a snapshot.
+func (s *Scraper) logPoll(t target, r pollResult, err error) {
 	switch {
-	case err != nil:
-		return nextAfterError(now)
-	case r.changed && !r.lastModified.IsZero():
-		return nextAfterChange(r.lastModified)
-	case r.changed: // no Last-Modified header: nothing to anchor the hour to
-		return now.Add(fallbackEvery)
-	}
-	return nextAfterNotModified(now, lastModified)
-}
-
-// record logs and counts one poll's outcome.
-func (s *Scraper) record(t target, r pollResult, err error) {
-	now := s.now()
-	if s.metrics != nil {
-		s.metrics.observe(t, r, err, now)
-	}
-	switch {
-	case errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded):
-		return
 	case err != nil:
 		s.log.Warn("poll failed", "target", t, "err", err)
-		return
 	case r.changed:
 		s.log.Info("snapshot", "target", t, "id", r.snapshotID, "rows", r.rows, "status", r.status,
 			"inserted", r.inserted, "closed", r.closed, "last_modified", r.lastModified)
 	}
-	s.lastSuccess.Store(now.UnixNano())
 }
 
-// maintain keeps partitions ahead, applies retention and prunes payload
-// files, now and then every Maintenance interval, until ctx ends.
-func (s *Scraper) maintain(ctx context.Context) {
-	for {
-		s.maintainOnce(ctx)
-		if !sleep(ctx, s.cfg.Maintenance) {
-			return
-		}
+// ensurePartitions creates the partitions for today and the next two days.
+func (s *Scraper) ensurePartitions(ctx context.Context, now time.Time) error {
+	created, err := s.store.EnsurePartitions(ctx, now, 3)
+	if err != nil {
+		return fmt.Errorf("ensuring partitions: %w", err)
 	}
-}
-
-// maintainOnce runs each maintenance step, logging failures.
-func (s *Scraper) maintainOnce(ctx context.Context) {
-	now := s.now()
-	if created, err := s.store.EnsurePartitions(ctx, now, 3); err != nil {
-		s.log.Error("ensuring partitions", "err", err)
-	} else if len(created) > 0 {
+	if len(created) > 0 {
 		s.log.Info("created partitions", "partitions", created)
 	}
-	if dropped, err := s.store.ApplyRetention(ctx); err != nil {
-		s.log.Error("applying retention", "err", err)
+	return nil
+}
+
+// cleanUp applies retention and prunes payload files. Each step runs even if
+// the other fails.
+func (s *Scraper) cleanUp(ctx context.Context) error {
+	dropped, err := s.store.ApplyRetention(ctx)
+	if err != nil {
+		err = fmt.Errorf("applying retention: %w", err)
 	} else if len(dropped) > 0 {
 		s.log.Info("dropped partitions", "partitions", dropped)
 	}
-	if n, err := s.cfg.Payloads.Prune(now); err != nil {
-		s.log.Error("pruning payloads", "err", err)
-	} else if n > 0 {
+	return errors.Join(err, s.prunePayloads())
+}
+
+// prunePayloads deletes old payload files, unless something else does.
+func (s *Scraper) prunePayloads() error {
+	if s.cfg.Payloads.NoPrune {
+		return nil
+	}
+	n, err := s.cfg.Payloads.Prune(s.now())
+	if n > 0 {
 		s.log.Info("pruned payload files", "files", n)
 	}
+	return err
 }
 
 // sleep waits for d (returning at once if d <= 0) and reports whether ctx is

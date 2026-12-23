@@ -35,20 +35,25 @@ locals {
   github_roles = {
     terraform-plan = [
       "roles/artifactregistry.reader",
+      "roles/cloudscheduler.viewer",
       "roles/cloudsql.viewer",
       "roles/compute.networkViewer",
+      "roles/iam.securityReviewer", # read who has access to each resource
       "roles/iam.serviceAccountViewer",
       "roles/run.viewer",
       "roles/secretmanager.viewer", # metadata only, not secret values
+      "roles/storage.bucketViewer",
     ]
     terraform-apply = [
       "roles/artifactregistry.admin",
+      "roles/cloudscheduler.admin",
       "roles/cloudsql.admin",
       "roles/compute.networkAdmin",    # includes the Service Networking connection
       "roles/iam.serviceAccountAdmin", # create one account per job
       "roles/iam.serviceAccountUser",  # create jobs that run as those accounts
       "roles/run.admin",
       "roles/secretmanager.admin",
+      "roles/storage.admin",
     ]
     github-deploy = [
       "roles/artifactregistry.writer",

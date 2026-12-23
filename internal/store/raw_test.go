@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"testing"
 	"time"
@@ -313,4 +314,23 @@ func TestRawMaintenanceAsScraper(t *testing.T) {
 	if _, err := raw.ApplyRetention(context.Background()); err != nil {
 		t.Errorf("ApplyRetention as scraper: %v", err)
 	}
+}
+
+func TestRawLockIsPerRegion(t *testing.T) {
+	us, owner, _ := newRaw(t)
+	eu := store.NewRaw(storetest.AsRole(t, owner, store.RoleScraper), "eu")
+	ctx := context.Background()
+	unlock, err := us.Lock(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	if _, err := us.Lock(ctx); !errors.Is(err, store.ErrLocked) {
+		t.Errorf("second us lock: err = %v, want ErrLocked", err)
+	}
+	unlockEU, err := eu.Lock(ctx)
+	if err != nil {
+		t.Fatalf("eu lock while us is held: %v", err)
+	}
+	unlockEU()
 }

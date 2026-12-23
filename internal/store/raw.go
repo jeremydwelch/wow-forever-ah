@@ -27,6 +27,12 @@ func NewRaw(pool *pgxpool.Pool, region string) *Raw {
 	return &Raw{pool: pool, q: db.New(pool), region: region}
 }
 
+// Lock takes the scraper-run lock for this region, or returns ErrLocked. Two
+// runs at once would each store the same new listings.
+func (r *Raw) Lock(ctx context.Context) (unlock func(), err error) {
+	return takeLock(ctx, r.pool, scraperLock+int64(r.region[0]))
+}
+
 // SnapshotWrite is everything stored for one fetch of one house and kind.
 type SnapshotWrite struct {
 	HouseKey     int16

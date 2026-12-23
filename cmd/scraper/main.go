@@ -1,5 +1,9 @@
-// Command scraper polls every WoW Forever auction house hourly and stores
-// what changed in the raw schema (PLAN.md §5.3). It connects as ah_scraper.
+// Command scraper gets the current hour's update of every WoW Forever auction
+// house, stores what changed in the raw schema, and exits (PLAN.md §5.3).
+// Scheduling is left to whatever runs it: hourly, just after the houses
+// update at ~:32 UTC. It waits up to 15 minutes for late updates, exits
+// non-zero if any house failed, and exits at once if another run holds the
+// lock. It connects as ah_scraper.
 //
 // Environment (real env vars win over the -env file):
 //
@@ -8,24 +12,17 @@
 //	BLIZZARD_CLIENT_SECRET
 //	BLIZZARD_REGION         us or eu
 //	PAYLOAD_DIR             where payload files go (default data/payloads)
-//	METRICS_ADDR            address for /metrics and /healthz (default :9101)
+//	PAYLOAD_PRUNE           "false" if something else deletes old payload files
 package main
 
 import (
 	"context"
 	"errors"
 	"flag"
-	"fmt"
 	"log/slog"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
-
-	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/collectors"
-	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 	"github.com/jeremydwelch/wow-forever-ah/internal/config"
@@ -46,8 +43,7 @@ func main() {
 	}
 }
 
-// run wires the scraper to the database, the API and the metrics server, and
-// runs until ctx is cancelled.
+// run makes one pass over every house and logs what it did.
 func run(ctx context.Context, envFile string, log *slog.Logger) error {
 	if warn, err := config.LoadDotEnv(envFile); err != nil {
 		return err
@@ -63,7 +59,7 @@ func run(ctx context.Context, envFile string, log *slog.Logger) error {
 		return err
 	}
 
-	pool, err := store.Open(ctx, dbURL, 4)
+	pool, err := store.Open(ctx, dbURL, 4) // 3 fetches at once, and the lock
 	if err != nil {
 		return err
 	}
@@ -72,52 +68,28 @@ func run(ctx context.Context, envFile string, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	raw := store.NewRaw(pool, creds.Region)
 
-	reg := prometheus.NewRegistry()
-	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
-	cfg := scraper.Config{Payloads: scraper.Payloads{Dir: envOr("PAYLOAD_DIR", "data/payloads")}}
-	s := scraper.New(api, store.NewRaw(pool, creds.Region), cfg, scraper.NewMetrics(reg), log)
-
-	srv := &http.Server{Addr: envOr("METRICS_ADDR", ":9101"), Handler: handler(reg, s), ReadHeaderTimeout: 5 * time.Second}
-	go serve(srv, log)
-	defer shutdown(srv)
-
-	log.Info("scraper starting", "region", creds.Region, "metrics", srv.Addr)
-	return s.Run(ctx)
-}
-
-// handler serves /metrics and /healthz.
-func handler(reg *prometheus.Registry, s *scraper.Scraper) http.Handler {
-	mux := http.NewServeMux()
-	mux.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		if !s.Healthy(time.Now()) {
-			http.Error(w, "no successful poll in the last 15 minutes", http.StatusServiceUnavailable)
-			return
-		}
-		fmt.Fprintln(w, "ok")
-	})
-	return mux
-}
-
-// serve runs the metrics server, logging if it stops unexpectedly.
-func serve(srv *http.Server, log *slog.Logger) {
-	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		log.Error("metrics server", "err", err)
+	unlock, err := raw.Lock(ctx)
+	if errors.Is(err, store.ErrLocked) {
+		log.Warn("skipped", "reason", err)
+		return nil
 	}
-}
-
-// shutdown stops the metrics server, waiting briefly for open requests.
-func shutdown(srv *http.Server) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	_ = srv.Shutdown(ctx)
-}
-
-// envOr returns the environment variable key, or def when it's unset.
-func envOr(key, def string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
+	if err != nil {
+		return err
 	}
-	return def
+	defer unlock()
+
+	sum, err := scraper.New(api, raw, scraper.Config{Payloads: payloads()}, log).Run(ctx)
+	log.Info("run finished", "region", creds.Region, "endpoints", sum)
+	return err
+}
+
+// payloads is where payload files go, from the environment.
+func payloads() scraper.Payloads {
+	dir := os.Getenv("PAYLOAD_DIR")
+	if dir == "" {
+		dir = "data/payloads"
+	}
+	return scraper.Payloads{Dir: dir, NoPrune: os.Getenv("PAYLOAD_PRUNE") == "false"}
 }
