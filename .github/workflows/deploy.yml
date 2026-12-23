@@ -1,0 +1,60 @@
+name: Deploy
+
+# Builds the image, points the Cloud Run jobs at it and runs the migrations,
+# after approval. Infrastructure comes from terraform.yml, which must have
+# been applied first. Does nothing until GCP_DEPLOY_SA is set
+# (docs/google-cloud-setup.md).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - cmd/**
+      - internal/**
+      - migrations/**
+      - go.mod
+      - go.sum
+      - Dockerfile
+      - .github/workflows/deploy.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+
+jobs:
+  deploy:
+    if: vars.GCP_DEPLOY_SA != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production # waits for approval
+    permissions:
+      contents: read
+      id-token: write # sign in to Google Cloud
+    env:
+      REGION: ${{ vars.GCP_REGION }}
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/ah/app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Before signing in, so the build can't see the credentials file.
+      - run: docker build --tag "$IMAGE:$GITHUB_SHA" .
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Push the image
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker push "$IMAGE:$GITHUB_SHA"
+          # Deploy by digest, which can't be moved to another image.
+          echo "DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")" >> "$GITHUB_ENV"
+      - name: Run migrations
+        run: |
+          gcloud run jobs update migrate --region "$REGION" --image "$DIGEST"
+          gcloud run jobs execute migrate --region "$REGION" --wait

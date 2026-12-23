@@ -32,55 +32,73 @@ resource "google_iam_workload_identity_pool_provider" "github" {
 
 locals {
   # Project roles per service account. Add to these as prod grows.
-  terraform_roles = {
-    plan = [
+  github_roles = {
+    terraform-plan = [
+      "roles/artifactregistry.reader",
       "roles/cloudsql.viewer",
       "roles/compute.networkViewer",
+      "roles/iam.serviceAccountViewer",
+      "roles/run.viewer",
       "roles/secretmanager.viewer", # metadata only, not secret values
     ]
-    apply = [
+    terraform-apply = [
+      "roles/artifactregistry.admin",
       "roles/cloudsql.admin",
-      "roles/compute.networkAdmin", # includes the Service Networking connection
+      "roles/compute.networkAdmin",    # includes the Service Networking connection
+      "roles/iam.serviceAccountAdmin", # create one account per job
+      "roles/iam.serviceAccountUser",  # create jobs that run as those accounts
+      "roles/run.admin",
       "roles/secretmanager.admin",
+    ]
+    github-deploy = [
+      "roles/artifactregistry.writer",
+      "roles/run.developer",
     ]
   }
 
   project_role_bindings = merge([
-    for name, roles in local.terraform_roles : {
+    for name, roles in local.github_roles : {
       for role in roles : "${name} ${role}" => { name = name, role = role }
     }
   ]...)
 
   # Plans run with -lock=false, so they never write to the state bucket.
   state_bucket_roles = {
-    plan  = "roles/storage.objectViewer"
-    apply = "roles/storage.objectUser"
+    terraform-plan  = "roles/storage.objectViewer"
+    terraform-apply = "roles/storage.objectUser"
+  }
+
+  # Which tf_role may act as each account.
+  account_tf_role = {
+    terraform-plan  = "plan"
+    terraform-apply = "apply"
+    github-deploy   = "apply" # also an approved job on main
   }
 }
 
-resource "google_service_account" "terraform" {
-  for_each = local.terraform_roles
+resource "google_service_account" "github" {
+  for_each = local.github_roles
 
-  account_id   = "terraform-${each.key}"
-  display_name = "Terraform ${each.key} (GitHub Actions)"
+  account_id   = each.key
+  display_name = "GitHub Actions: ${each.key}"
 
   depends_on = [google_project_service.this]
 }
 
 resource "google_service_account_iam_member" "github" {
-  for_each = google_service_account.terraform
+  for_each = google_service_account.github
 
   service_account_id = each.value.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.tf_role/${each.key}"
+  member             = "principalSet://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/attribute.tf_role/${local.account_tf_role[each.key]}"
 }
 
-resource "google_project_iam_member" "terraform" {
+resource "google_project_iam_member" "github" {
   for_each = local.project_role_bindings
 
   project = var.project_id
   role    = each.value.role
-  member  = google_service_account.terraform[each.value.name].member
+  member  = google_service_account.github[each.value.name].member
 }
 
 resource "google_storage_bucket_iam_member" "terraform" {
@@ -88,5 +106,5 @@ resource "google_storage_bucket_iam_member" "terraform" {
 
   bucket = google_storage_bucket.tfstate.name
   role   = each.value
-  member = google_service_account.terraform[each.key].member
+  member = google_service_account.github[each.key].member
 }

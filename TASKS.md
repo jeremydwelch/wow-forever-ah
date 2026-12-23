@@ -8,7 +8,6 @@ One PR each. The PR that finishes a task deletes its line.
 
 - deps: merge Dependabot #22 (pgx 5.13) and #23 (client_golang 1.25)
 - storage: re-measure hourly raw growth after #20, update the 30-day estimate
-- gcp: Artifact Registry, Cloud Run subnet, and migrate as a Cloud Run job (nothing else can reach the private database)
 - scraper: run as a job: one pass over every house, then exit (PLAN.md §5.3)
 - scraper: payload storage behind an interface: local dir or Cloud Storage
 

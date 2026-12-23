@@ -21,7 +21,7 @@ variable "db_disk_limit_gb" {
 }
 
 variable "db_password_version" {
-  description = "Change to generate new database passwords. Run the migrate job afterwards to set them on the service roles."
+  description = "Change to generate new database passwords. Run the deploy workflow afterwards to set them on the service roles."
   type        = string
   default     = "1"
 }
