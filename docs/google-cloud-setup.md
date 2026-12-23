@@ -35,7 +35,7 @@ workflow logs. Pick one without a Blizzard trademark or your name in it.
 
 ```sh
 export PROJECT_ID=change-me
-export REGION=us-central1
+export REGION=us-west1
 
 gcloud auth login
 gcloud projects create "$PROJECT_ID"
