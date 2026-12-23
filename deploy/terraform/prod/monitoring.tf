@@ -19,6 +19,15 @@ resource "google_logging_metric" "scrape_seconds" {
     value_type  = "DISTRIBUTION"
     unit        = "s"
   }
+
+  # Required by the API. The dashboard shows the mean, which buckets don't affect.
+  bucket_options {
+    exponential_buckets {
+      num_finite_buckets = 12 # 1 s to about an hour
+      growth_factor      = 2
+      scale              = 1
+    }
+  }
 }
 
 resource "google_monitoring_alert_policy" "job_failed" {
