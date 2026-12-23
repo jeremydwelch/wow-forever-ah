@@ -49,5 +49,5 @@ func (s Summary) err() error {
 // LogValue logs the summary as a group.
 func (s Summary) LogValue() slog.Value {
 	return slog.GroupValue(slog.Int("updated", s.Updated), slog.Int("up_to_date", s.UpToDate),
-		slog.Int("late", s.Late), slog.Int("failed", s.Failed), slog.String("took", s.Took.Round(time.Second).String()))
+		slog.Int("late", s.Late), slog.Int("failed", s.Failed), slog.Int("took_seconds", int(s.Took.Round(time.Second).Seconds())))
 }

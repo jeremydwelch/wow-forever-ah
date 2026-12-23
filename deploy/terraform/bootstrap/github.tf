@@ -40,6 +40,9 @@ locals {
       "roles/compute.networkViewer",
       "roles/iam.securityReviewer", # read who has access to each resource
       "roles/iam.serviceAccountViewer",
+      "roles/logging.viewer",
+      "roles/monitoring.alertPolicyViewer",
+      "roles/monitoring.dashboardViewer",
       "roles/run.viewer",
       "roles/secretmanager.viewer", # metadata only, not secret values
       "roles/storage.bucketViewer",
@@ -51,6 +54,9 @@ locals {
       "roles/compute.networkAdmin",    # includes the Service Networking connection
       "roles/iam.serviceAccountAdmin", # create one account per job
       "roles/iam.serviceAccountUser",  # create jobs that run as those accounts
+      "roles/logging.configWriter",    # log-based metrics
+      "roles/monitoring.alertPolicyEditor",
+      "roles/monitoring.dashboardEditor",
       "roles/run.admin",
       "roles/secretmanager.admin",
       "roles/storage.admin",

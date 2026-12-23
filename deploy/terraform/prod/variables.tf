@@ -8,6 +8,16 @@ variable "region" {
   type        = string
 }
 
+variable "alert_channel" {
+  description = "Notification channel for alerts, from bootstrap."
+  type        = string
+
+  validation {
+    condition     = can(regex("^projects/.+/notificationChannels/[0-9]+$", var.alert_channel))
+    error_message = "Set the GCP_ALERT_CHANNEL repository variable: apply bootstrap, then repeat step 5 of docs/google-cloud-setup.md."
+  }
+}
+
 variable "db_tier" {
   description = "Cloud SQL machine type. db-f1-micro (0.6 GB RAM) is the smallest; db-g1-small (1.7 GB) is next."
   type        = string
