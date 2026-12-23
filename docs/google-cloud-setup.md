@@ -10,11 +10,12 @@ token for each workflow job, and Google exchanges it for temporary credentials
 
 | | `deploy/terraform/bootstrap` | `deploy/terraform/prod` |
 |---|---|---|
-| Creates | APIs, state bucket, GitHub sign-in, two service accounts | private network, Cloud SQL, database passwords |
+| Creates | APIs, state bucket, GitHub sign-in, three service accounts | private network, Cloud SQL, database passwords, image registry, migrate job |
 | Applied by | you, from your PC | the Terraform workflow, after you approve |
 
-The two service accounts are `terraform-plan` (read-only, used by pull
-requests) and `terraform-apply` (used only by an approved job on `main`).
+The service accounts are `terraform-plan` (read-only, used by pull requests),
+`terraform-apply` and `github-deploy` (both used only by an approved job on
+`main`).
 
 ## Before you start
 
@@ -121,39 +122,54 @@ terraform -chdir=deploy/terraform/bootstrap output -json github_variables |
   while read -r name value; do
     gh variable set "$name" --repo "$REPO" --body "$value" </dev/null
   done
-gh variable list --repo "$REPO"       # six GCP_* variables
+gh variable list --repo "$REPO"       # seven GCP_* variables
 ```
 
-These are repository **variables**, not secrets. The workflow is now live.
+These are repository **variables**, not secrets. The workflows are now live.
 
 ## 6. Create the database
 
-**Hold off on this step until the migrate job is merged** (`TASKS.md`), or you
-pay for an empty database. The database has only a private address, so your PC
-can't reach it: migrations run as a Cloud Run job. If a merge asks for approval
-before then, reject it.
-
-Then, with the pull request merged:
+With the pull request merged:
 
 ```sh
 gh workflow run terraform.yml --repo "$REPO" --ref main
 ```
 
 1. Open the run in the **Actions** tab. When `plan` finishes, read the plan on
-   the run's summary page. The first one should be **16 to add, 0 to change,
+   the run's summary page. The first one should be **26 to add, 0 to change,
    0 to destroy**.
 2. Choose **Review deployments → production → Approve**.
 3. `apply` takes 10–20 minutes. **Billing for the database starts here.**
 
+## 7. Run the migrations
+
+The database has only a private address, so your PC can't reach it. The deploy
+workflow builds the image and runs `cmd/migrate` as a Cloud Run job:
+
+```sh
+gh workflow run deploy.yml --repo "$REPO" --ref main
+```
+
+Approve it like step 6. The job's log should show every migration applied and
+login enabled for four roles:
+
+```sh
+gcloud logging read 'resource.type="cloud_run_job" resource.labels.job_name="migrate"' \
+  --limit 30 --format 'value(textPayload)'
+```
+
 ## From now on
 
+- **Deploy:** merging a change to the Go code or migrations starts the deploy
+  workflow, which waits for your approval. If the same merge also changes
+  `deploy/terraform/prod`, approve Terraform first.
 - **Change infrastructure:** open a pull request that edits
   `deploy/terraform/prod`, read the plan on the run's summary page, merge,
   approve. Never run `terraform apply` on `prod` by hand.
 - **Terraform needs a new permission or API:** add it to
   `deploy/terraform/bootstrap` and repeat the `init` and `apply` from step 3.
 - **Rotate database passwords:** change `db_password_version` in `prod`, apply,
-  then run the migrate job, which sets them on the service roles.
+  then run the deploy workflow, which sets them on the service roles.
 - **Database access from your PC:** none, on purpose. If you need it later, add a
   small VM without a public address, reached through an IAP tunnel, and delete it
   when you're done.
