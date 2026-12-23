@@ -1,0 +1,88 @@
+name: Release
+
+# On main: applies infrastructure changes, then deploys the app, each after
+# its own approval. The app goes second because it may need the new
+# infrastructure, so it's held back if Terraform fails or is rejected.
+# To run just one half by hand, start terraform.yml or deploy.yml.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      # Keep in step with the lists in the changes job.
+      - deploy/terraform/**
+      - cmd/**
+      - internal/**
+      - migrations/**
+      - go.mod
+      - go.sum
+      - Dockerfile
+      - .github/workflows/release.yml
+      - .github/workflows/terraform.yml
+      - .github/workflows/deploy.yml
+
+permissions:
+  contents: read
+
+# One at a time. A newer merge replaces a release that hasn't started, which
+# loses nothing: see the changes job.
+concurrency:
+  group: release
+
+jobs:
+  # What changed since the last successful release, not just in this push, so
+  # whatever a failed, rejected or replaced release left out is included.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # find the last release
+      contents: read
+    outputs:
+      terraform: ${{ steps.diff.outputs.terraform }}
+      app: ${{ steps.diff.outputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh run list --workflow release.yml --branch main --status success \
+            --limit 1 --json headSha --jq '.[0].headSha // ""')
+          echo "Last successful release: ${last:-none}"
+
+          # Without an earlier release, everything counts as changed.
+          changed() {
+            if [ -n "$last" ] && git diff --quiet "$last" HEAD -- "$@"; then
+              echo false
+            else
+              echo true
+            fi
+          }
+          {
+            echo "terraform=$(changed deploy/terraform .github/workflows/terraform.yml)"
+            echo "app=$(changed cmd internal migrations go.mod go.sum Dockerfile .github/workflows/deploy.yml)"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  terraform:
+    needs: changes
+    if: needs.changes.outputs.terraform == 'true'
+    permissions:
+      contents: read
+      id-token: write # sign in to Google Cloud
+    uses: ./.github/workflows/terraform.yml
+
+  deploy:
+    needs: [changes, terraform]
+    # Skipped means there was no infrastructure to change.
+    if: >-
+      !cancelled() &&
+      needs.changes.outputs.app == 'true' &&
+      (needs.terraform.result == 'success' || needs.terraform.result == 'skipped')
+    permissions:
+      contents: read
+      id-token: write # sign in to Google Cloud
+    uses: ./.github/workflows/deploy.yml

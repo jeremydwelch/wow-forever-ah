@@ -1,21 +1,11 @@
 name: Deploy
 
 # Builds the image, runs the migrations with it and points the other Cloud Run
-# jobs at it, after approval. Infrastructure comes from terraform.yml, which must have
-# been applied first. Does nothing until GCP_DEPLOY_SA is set
-# (docs/google-cloud-setup.md).
+# jobs at it, after approval. Started by release.yml once Terraform is done, or
+# by hand. Does nothing until GCP_DEPLOY_SA is set (docs/google-cloud-setup.md).
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - cmd/**
-      - internal/**
-      - migrations/**
-      - go.mod
-      - go.sum
-      - Dockerfile
-      - .github/workflows/deploy.yml
+  workflow_call:
   workflow_dispatch:
 
 permissions:

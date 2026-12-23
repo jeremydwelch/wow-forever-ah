@@ -199,9 +199,12 @@ before the houses update may wait up to 15 minutes for it.
 - **Dashboard:** <https://console.cloud.google.com/monitoring/dashboards>, named
   "WoW Forever AH". Alerts are emailed when a job fails, when no scrape has
   succeeded for 2.5 hours, and when the database disk nears its limit.
-- **Deploy:** merging a change to the Go code or migrations starts the deploy
-  workflow, which waits for your approval. If the same merge also changes
-  `deploy/terraform/prod`, approve Terraform first.
+- **Release:** merging a change to Terraform, the Go code or migrations starts
+  the Release workflow. It applies Terraform, then deploys, asking for your
+  approval before each and skipping what hasn't changed. If Terraform fails or
+  you reject it, nothing is deployed. Whatever a release left out is included in
+  the next one.
+- **Deploy anyway:** `gh workflow run deploy.yml --ref main` skips Terraform.
 - **Pause the scraper:** `gcloud scheduler jobs pause scraper --location "$REGION"`,
   and `resume` to restart it.
 - **Change infrastructure:** open a pull request that edits
