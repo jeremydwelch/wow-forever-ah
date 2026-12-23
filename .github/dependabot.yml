@@ -6,4 +6,7 @@ updates:
   - package-ecosystem: gomod
     directory: /
     schedule: { interval: weekly }
+  - package-ecosystem: terraform
+    directories: [/deploy/terraform/bootstrap, /deploy/terraform/prod]
+    schedule: { interval: weekly }
   # Add npm (/web) and docker (/) entries once those manifests exist.

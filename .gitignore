@@ -15,6 +15,13 @@ coverage.out
 web/node_modules/
 web/dist/
 
+# Terraform (.terraform.lock.hcl is committed)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+tfplan
+
 # Editors / OS
 .idea/
 .vscode/
