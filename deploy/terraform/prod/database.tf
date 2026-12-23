@@ -9,6 +9,9 @@ resource "google_sql_database_instance" "main" {
   # stops the console and gcloud too.
   deletion_protection = true
 
+  # Not implied by private_network: the peering must exist first.
+  depends_on = [google_service_networking_connection.managed_services]
+
   settings {
     edition           = "ENTERPRISE" # Postgres 16+ defaults to Enterprise Plus, which has no shared-core tiers
     tier              = var.db_tier
@@ -33,15 +36,13 @@ resource "google_sql_database_instance" "main" {
       }
     }
 
-    # Public address, but no authorized networks, and direct connections are
-    # refused: the only way in is a Cloud SQL connector, which checks IAM
-    # (roles/cloudsql.client) and encrypts. A private address would need a VPC,
-    # and a bastion to reach it from a laptop.
+    # Private address only (network.tf), and connections must use TLS. The
+    # private network can't be removed from an instance once it's set.
     ip_configuration {
-      ipv4_enabled = true
-      ssl_mode     = "ENCRYPTED_ONLY"
+      ipv4_enabled    = false
+      private_network = google_compute_network.main.id
+      ssl_mode        = "ENCRYPTED_ONLY"
     }
-    connector_enforcement = "REQUIRED"
   }
 
   lifecycle {

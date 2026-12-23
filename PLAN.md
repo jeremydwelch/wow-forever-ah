@@ -102,7 +102,7 @@ wow-forever-ah/
 
 ### 5.2 Database: PostgreSQL (docker locally, Cloud SQL in production)
 
-**Selection is config only:** every service reads `DATABASE_URL`. Docker: `postgres://ah:...@db:5432/ah?sslmode=disable`. Cloud SQL from Cloud Run: the instance's Unix socket, `host=/cloudsql/<project>:<region>:<instance>`. No code changes to switch.
+**Selection is config only:** every service reads `DATABASE_URL`. Docker: `postgres://ah:...@db:5432/ah?sslmode=disable`. Cloud SQL from Cloud Run: the instance's private address, `sslmode=require`. No code changes to switch.
 
 **Why Postgres only (SQLite dropped):** the design relies on Postgres features SQLite lacks, and supporting both would mean two storage implementations, two migration sets and a conformance suite:
 - `FOR UPDATE SKIP LOCKED`: safe command and work claiming across services.
@@ -243,7 +243,7 @@ Decided 2026-12-22: everything on Google Cloud, one region (e.g. `us-central1`),
 | API | **Cloud Run** service, scales to zero |
 | Scraper, analyzer, catalog, migrate | **Cloud Run Jobs** |
 | Schedules | **Cloud Scheduler**: scraper hourly ~:33, analyzer every ~15 min, catalog weekly |
-| Database | **Cloud SQL for PostgreSQL 17**, smallest shared-core, single zone, automated backups (7 days). Reached through the Cloud SQL connector; no authorized networks |
+| Database | **Cloud SQL for PostgreSQL 17**, smallest shared-core, single zone, automated backups (7 days). Private address only, reached from Cloud Run through Direct VPC egress |
 | Payload files | **Cloud Storage**, private bucket, 7-day lifecycle delete |
 | Secrets | **Secret Manager**: Blizzard credentials, DB role passwords, admin token |
 | Images | **Artifact Registry** |
@@ -254,7 +254,8 @@ Decided 2026-12-22: everything on Google Cloud, one region (e.g. `us-central1`),
 
 - **No load balancer.** Firebase Hosting serves the site and forwards `/api/*` to Cloud Run. Add the global load balancer (~$18/month) only for Cloud Armor, multi-region, or IAP in front of `/admin`.
 - **Cloudflare:** registrar and DNS only. Records are **DNS only (grey cloud)**: Firebase issues and renews its own certificates, and the Cloudflare proxy can break that. Domain ~$10/year.
-- **No NAT gateway:** Cloud Run jobs reach the Blizzard API directly and Cloud SQL through the connector.
+- **No NAT gateway:** Cloud Run sends only private addresses through the VPC (`private-ranges-only`), so jobs still reach the Blizzard API directly.
+- **No bastion:** migrations run as a Cloud Run job. Add one (IAP tunnel, no public address) only if access from a laptop turns out to be needed.
 - **Rough cost:** Cloud SQL ~$20/month (instance + ~60 GB storage); everything else ~$0–5 within free tiers. Storage is the variable: size it from the Phase 1 measurement.
 - New accounts get $300 of credit for 90 days: use it to measure real cost before the bill starts.
 

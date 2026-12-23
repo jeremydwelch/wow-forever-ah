@@ -10,7 +10,7 @@ token for each workflow job, and Google exchanges it for temporary credentials
 
 | | `deploy/terraform/bootstrap` | `deploy/terraform/prod` |
 |---|---|---|
-| Creates | APIs, state bucket, GitHub sign-in, two service accounts | Cloud SQL, database passwords |
+| Creates | APIs, state bucket, GitHub sign-in, two service accounts | private network, Cloud SQL, database passwords |
 | Applied by | you, from your PC | the Terraform workflow, after you approve |
 
 The two service accounts are `terraform-plan` (read-only, used by pull
@@ -128,45 +128,22 @@ These are repository **variables**, not secrets. The workflow is now live.
 
 ## 6. Create the database
 
-Merge the pull request if you haven't, then:
+**Hold off on this step until the migrate job is merged** (`TASKS.md`), or you
+pay for an empty database. The database has only a private address, so your PC
+can't reach it: migrations run as a Cloud Run job. If a merge asks for approval
+before then, reject it.
+
+Then, with the pull request merged:
 
 ```sh
 gh workflow run terraform.yml --repo "$REPO" --ref main
 ```
 
 1. Open the run in the **Actions** tab. When `plan` finishes, read the plan on
-   the run's summary page. The first one should be **13 to add, 0 to change,
+   the run's summary page. The first one should be **16 to add, 0 to change,
    0 to destroy**.
 2. Choose **Review deployments → production → Approve**.
 3. `apply` takes 10–20 minutes. **Billing for the database starts here.**
-
-## 7. Run the migrations
-
-The database only accepts connections through a Cloud SQL connector. On your PC
-that's the Cloud SQL Auth Proxy, which uses your login from step 3.
-[Install it](https://cloud.google.com/sql/docs/postgres/sql-proxy#install),
-then start it in a second terminal:
-
-```sh
-cloud-sql-proxy --port 5434 "PROJECT_ID:us-central1:ah-prod"   # your project and region
-```
-
-In the first terminal:
-
-```sh
-secret() { gcloud secrets versions access latest --secret="$1-db-password" --project="$PROJECT_ID"; }
-
-DATABASE_URL="postgres://ah_owner:$(secret ah-owner)@localhost:5434/ah?sslmode=disable" \
-AH_SCRAPER_DB_PASSWORD="$(secret ah-scraper)" \
-AH_CATALOG_DB_PASSWORD="$(secret ah-catalog)" \
-AH_ANALYZER_DB_PASSWORD="$(secret ah-analyzer)" \
-AH_API_DB_PASSWORD="$(secret ah-api)" \
-  go run ./cmd/migrate up
-```
-
-It should apply every migration and enable login for four roles.
-`sslmode=disable` covers only the hop to the proxy on your own PC; the proxy
-encrypts the rest.
 
 ## From now on
 
@@ -176,7 +153,10 @@ encrypts the rest.
 - **Terraform needs a new permission or API:** add it to
   `deploy/terraform/bootstrap` and repeat the `init` and `apply` from step 3.
 - **Rotate database passwords:** change `db_password_version` in `prod`, apply,
-  then repeat step 7.
+  then run the migrate job, which sets them on the service roles.
+- **Database access from your PC:** none, on purpose. If you need it later, add a
+  small VM without a public address, reached through an IAP tunnel, and delete it
+  when you're done.
 - **Disk:** starts at 20 GB and grows up to 100 GB (`db_disk_limit_gb`). At the
   limit, writes fail. It can never shrink.
 

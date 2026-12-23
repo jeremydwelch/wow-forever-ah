@@ -35,10 +35,12 @@ locals {
   terraform_roles = {
     plan = [
       "roles/cloudsql.viewer",
+      "roles/compute.networkViewer",
       "roles/secretmanager.viewer", # metadata only, not secret values
     ]
     apply = [
       "roles/cloudsql.admin",
+      "roles/compute.networkAdmin", # includes the Service Networking connection
       "roles/secretmanager.admin",
     ]
   }
