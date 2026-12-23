@@ -228,7 +228,7 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
   - To add: a migration up/down check, and an "OpenAPI → generated TS client is up to date" check (regenerate and fail on `git diff`).
 - **Tests never call Blizzard.** They use the scrubbed recorded payloads in `testdata/` and the synthetic market generator. Optional later: a nightly scheduled "API smoke test" workflow that uses repo secrets to confirm the endpoints still answer (secrets aren't exposed to fork PRs).
 - **`images.yml`** (Phase 3+): on push to `main` and on version tags, build the Go image (`linux/amd64`, what Cloud Run runs) and push it to Artifact Registry, tagged with the commit SHA.
-- **`deploy.yml`** (Phase 5): manually triggered, or on tags through a GitHub `production` environment with required approval. Runs the `migrate` job, updates the Cloud Run service and jobs to the new image, deploys the web build with `firebase deploy`, then checks `/api/v1/status`.
+- **`release.yml`:** on push to `main`, applies Terraform (`terraform.yml`), then deploys (`deploy.yml`), each after approval in the GitHub `production` environment and only if something changed. By Phase 5, `deploy.yml` runs the `migrate` job, updates the Cloud Run service and jobs to the new image, deploys the web build with `firebase deploy`, then checks `/api/v1/status`.
 - **Dependabot:** GitHub Actions now; add `gomod`, `npm` (`/web`) and `docker` once those manifests exist. **CodeQL** (free on public repos) for Go and TypeScript once there's code.
 - **Branch protection on `main`** once CI has real jobs: require PRs and passing CI; no force pushes.
 - License: not chosen yet (open question §9).

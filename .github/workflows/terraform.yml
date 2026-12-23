@@ -1,18 +1,17 @@
 name: Terraform
 
 # Pull request: check, then plan deploy/terraform/prod.
-# main:         plan again, wait for approval, apply exactly that plan.
+# main:         plan again, wait for approval, apply exactly that plan. Started
+#               by release.yml, or by hand.
 # Setup: docs/google-cloud-setup.md. Until the GCP_* variables exist, only the
 # checks run. deploy/terraform/bootstrap is applied by hand, never from here.
 
 on:
   pull_request:
-    paths: &paths
+    paths:
       - deploy/terraform/**
       - .github/workflows/terraform.yml
-  push:
-    branches: [main]
-    paths: *paths
+  workflow_call:
   workflow_dispatch:
 
 permissions:
