@@ -1,7 +1,7 @@
 // Command scraper gets the current hour's update of every WoW Forever auction
 // house, stores what changed in the raw schema, and exits (PLAN.md §5.3).
-// Scheduling is left to whatever runs it: hourly, just after the houses
-// update at ~:32 UTC. It waits up to 15 minutes for late updates, exits
+// Scheduling is left to whatever runs it, hourly; the minute doesn't matter.
+// It waits up to 15 minutes for an update that is due, exits
 // non-zero if any house failed, and exits at once if another run holds the
 // lock. It connects as ah_scraper.
 //

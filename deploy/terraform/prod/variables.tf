@@ -27,7 +27,7 @@ variable "db_password_version" {
 }
 
 variable "scraper_schedule" {
-  description = "When the scraper runs (cron, UTC): just after every auction house updates. The minute has drifted before."
+  description = "When the scraper runs (cron, UTC). On the hour: the minute the auction houses update drifts, so it is not worth following."
   type        = string
-  default     = "33 * * * *"
+  default     = "0 * * * *"
 }
