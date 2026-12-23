@@ -17,8 +17,9 @@ import (
 // so ingest can be replayed after a parsing bug is fixed (PLAN.md, "Raw
 // payload files"). They're never copied off the machine (API terms §2(r)).
 type Payloads struct {
-	Dir  string        // e.g. data/payloads
-	Keep time.Duration // files older than this are deleted by Prune
+	Dir     string        // e.g. data/payloads
+	Keep    time.Duration // files older than this are deleted by Prune
+	NoPrune bool          // something else deletes old files (a bucket's lifecycle rule)
 }
 
 // Path is where the document for one fetch is stored:

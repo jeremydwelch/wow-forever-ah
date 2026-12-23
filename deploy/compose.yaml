@@ -42,10 +42,13 @@ services:
         condition: service_healthy
     restart: "no"
 
+  # A run-once job: `make scrape` gets the current hour's listings and exits.
+  # In production Cloud Scheduler runs it hourly.
   scraper:
     build:
       context: ..
     command: ["scraper"]
+    profiles: ["jobs"]
     environment:
       DATABASE_URL: postgres://ah_scraper:${AH_SCRAPER_DB_PASSWORD}@db:5432/ah?sslmode=disable
       BLIZZARD_CLIENT_ID: ${BLIZZARD_CLIENT_ID:?set BLIZZARD_CLIENT_ID in .env}
@@ -54,12 +57,10 @@ services:
       PAYLOAD_DIR: /data/payloads
     volumes:
       - payloads:/data/payloads
-    ports:
-      - "127.0.0.1:9101:9101" # /metrics and /healthz, local only
     depends_on:
       migrate:
         condition: service_completed_successfully
-    restart: unless-stopped
+    restart: "no"
 
   # A run-once job, not a long-running service: `make catalog` (or
   # `docker compose run --rm catalog`) syncs the catalog and exits. The

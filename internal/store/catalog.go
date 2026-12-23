@@ -103,33 +103,10 @@ func (c *Catalog) MarkRecipesSynced(ctx context.Context, build string, at time.T
 	return err
 }
 
-// ErrLocked means another catalog run holds the lock.
-var ErrLocked = errors.New("another catalog run is in progress")
-
-// catalogLock is the advisory lock key for catalog runs ("catalog" in ASCII).
-const catalogLock = 0x636174616c6f67
-
 // Lock takes the catalog-run lock, so only one run writes at a time, or
-// returns ErrLocked. The lock is held on one pooled connection until
-// unlock is called (or the connection drops).
+// returns ErrLocked.
 func (c *Catalog) Lock(ctx context.Context) (unlock func(), err error) {
-	conn, err := c.pool.Acquire(ctx)
-	if err != nil {
-		return nil, err
-	}
-	q := db.New(conn)
-	ok, err := q.TryLock(ctx, catalogLock)
-	if err != nil || !ok {
-		conn.Release()
-		if err == nil {
-			err = ErrLocked
-		}
-		return nil, err
-	}
-	return func() {
-		_, _ = q.Unlock(context.Background(), catalogLock)
-		conn.Release()
-	}, nil
+	return takeLock(ctx, c.pool, catalogLock)
 }
 
 // SaveProfession stores a profession fetched at time at.

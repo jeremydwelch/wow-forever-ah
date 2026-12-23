@@ -1,7 +1,7 @@
 name: Deploy
 
-# Builds the image, points the Cloud Run jobs at it and runs the migrations,
-# after approval. Infrastructure comes from terraform.yml, which must have
+# Builds the image, runs the migrations with it and points the other Cloud Run
+# jobs at it, after approval. Infrastructure comes from terraform.yml, which must have
 # been applied first. Does nothing until GCP_DEPLOY_SA is set
 # (docs/google-cloud-setup.md).
 
@@ -58,3 +58,6 @@ jobs:
         run: |
           gcloud run jobs update migrate --region "$REGION" --image "$DIGEST"
           gcloud run jobs execute migrate --region "$REGION" --wait
+      # After the migrations, so new code never runs on an old schema.
+      - name: Update the scraper
+        run: gcloud run jobs update scraper --region "$REGION" --image "$DIGEST"
