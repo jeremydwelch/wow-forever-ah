@@ -2,7 +2,7 @@
 
 Handoff doc for Claude Code. "VERIFY" marks unconfirmed facts to check before building on them.
 
-**What changed from v2:** the Lua addon, the SavedVariables file watcher and the Proton path work are **dropped**. The project is now a set of containerized services (scraper, database, analyzer, API, React web UI) that starts on the owner's Linux desktop under docker compose and later becomes a **public website covering every auction house**, hosted for $0–5/month.
+**What changed from v2:** the Lua addon, the SavedVariables file watcher and the Proton path work are **dropped**. The project is now a set of containerized services (scraper, database, analyzer, API, React web UI) that starts on the owner's Linux desktop under docker compose and later becomes a **public website covering every auction house**, hosted on Google Cloud (§6).
 
 ## 1. Goal
 
@@ -23,14 +23,14 @@ Out of scope (dropped with the addon): per-character inventory, known recipes, o
 | Audience | Public, all rulesets/houses, no user accounts in v1 (design so accounts can be added later) |
 | Regions | US first; `region` is on every record and config so EU is a config change |
 | Services | `scraper`, `analyzer`, `api` (Go) + `web` (React) + Postgres. Separate containers sharing one DB |
-| Database | **PostgreSQL 17 only.** Docker container (free, default) or a hosted provider, chosen by `DATABASE_URL` alone. Plain Postgres plus native features only, so any hosted provider works (§5.2) |
-| Processing | Analyzer runs **when new data arrives** (Postgres `LISTEN/NOTIFY`, with a catch-up scan as a safety net) and stores precomputed results; the web reads only |
+| Database | **PostgreSQL 17 only.** Docker locally, Cloud SQL in production, chosen by `DATABASE_URL` alone. Plain Postgres plus native features only, so any hosted provider works (§5.2) |
+| Processing | Analyzer is a **run-once job** that processes every snapshot not yet analyzed, then exits; it runs every ~15 min. Stores precomputed results; the web reads only |
 | Frontend | **React + Vite + TypeScript**. Node is only used at build time; the output is static files |
 | Data layers | **Raw (scraper-owned, append-only) is strictly separate from derived (analyzer-owned, disposable).** Any analyzer bug is fixed by rerunning over raw data (§5.2) |
 | History | Raw data stored losslessly but compactly as listing versions. **Retention is a setting per layer**, because the Blizzard API terms §2(r) set a 30-day maximum on API data (docs/discovery.md). Defaults: raw **30 days**, hourly stats 30 days, daily stats kept (flagged risk, see §9 Q4) until Blizzard clarifies. No long-term raw archive. Derived data within the raw window can be rebuilt from raw |
 | Admin | Public pages are read-only; a separate admin area (token-protected) runs commands and changes settings |
-| Deploy | **docker compose everywhere** (laptop and VPS), with Caddy for TLS |
-| Budget | Free if possible, max ~$5/month |
+| Deploy | **docker compose locally; Google Cloud in production** (Cloud Run, Cloud SQL, Firebase Hosting; §6). Domain and DNS on Cloudflare |
+| Budget | ~$20–30/month accepted (2026-12-22) for managed Google Cloud hosting; billing budget alerts on |
 | Crafting data | **Confirmed available** in `static-forever-us` (items, vendor sell prices, icons, professions, recipes with reagent quantities). Crafting is in scope (Phase 0, see docs/discovery.md) |
 
 ## 3. Blizzard Game Data API for Forever
@@ -56,20 +56,22 @@ Source: community post (r/wowaddons, "How to access the WoW: Forever Auction Hou
 
 ## 4. Architecture
 
+Production (Google Cloud, one region; all jobs and the API run the same image):
 ```
-                         ┌──────────────── docker compose ──────────────────────────────┐
-[Blizzard API] ◄──poll── │ scraper ──COPY/upsert──► Postgres (docker | hosted) ◄──read── api │ ◄── Caddy ◄── browser
-                         │    │  NOTIFY 'snapshot'      ▲      │                  ▲       │      │  (TLS, static
-                         │    └───────────────────────► analyzer ──writes stats/deals┘      │      │   React build,
-                         │          commands table ◄──────────── admin endpoints            │      │   /api proxy)
-                         └───────────────────────────────────────────────────────────────────┘
+Cloud Scheduler ── hourly ~:33 ──► scraper job ──► Blizzard API
+                                        ├────────► Cloud Storage (payloads, 7 days)
+                                        └─ write ─► Cloud SQL (Postgres 17)
+                ── every ~15 min ─► analyzer job ── raw → derived ─► Cloud SQL
+
+browser ─► Firebase Hosting (React build) ── /api/* ─► api (Cloud Run) ── read ─► Cloud SQL
+           (domain and DNS on Cloudflare)
 ```
+Locally, docker compose runs the same image: `db`, `migrate`, `scraper`, `analyzer`, `api`, `web`.
 
 - **Raw vs derived is the core invariant.** The scraper only writes the `raw` schema; the catalog job only writes `catalog` (static game data); the analyzer only reads `raw` and only writes `derived`. Every derived row can be deleted and recomputed from raw. Enforced with Postgres schemas and roles (§5.2).
-- **The database is the contract between services.** No service calls another directly. The scraper writes snapshots and sends `NOTIFY snapshot_ingested, '<snapshot_id>'`. The analyzer `LISTEN`s, processes, and writes results. The API reads.
-- **Missed notifications are safe:** on startup and every few minutes, the analyzer also scans `raw.snapshots` for ones not yet recorded in `app.snapshot_progress`. All processing is idempotent per snapshot ID.
-- **Admin commands** ("poll now", "reprocess house X for a date range", "refresh item catalog", "apply retention") are rows in a `commands` table plus a NOTIFY. The owning service claims each one with `SELECT ... FOR UPDATE SKIP LOCKED` and records the result. This gives an audit trail and needs no queue infrastructure.
-- **One Go module, one Docker image** containing all Go binaries; compose picks the binary per service with `command:`. The `web` image is a multi-stage build (node build → static files copied into the Caddy image).
+- **The database is the contract between services.** No service calls another directly. The scraper writes snapshots. Each analyzer run processes the `raw.snapshots` not yet recorded in `app.snapshot_progress`, and writes results. The API reads. All processing is idempotent per snapshot ID.
+- **Admin commands** ("poll now", "reprocess house X for a date range", "refresh item catalog", "apply retention") are rows in a `commands` table. The owning job claims each one on its next run with `SELECT ... FOR UPDATE SKIP LOCKED` and records the result. This gives an audit trail and needs no queue infrastructure.
+- **One Go module, one Docker image** containing all Go binaries; compose and Cloud Run pick the binary with the container command. The web build is static files: served by Firebase Hosting in production, by the `web` container locally.
 
 ## 5. Components
 
@@ -94,17 +96,15 @@ wow-forever-ah/
   web/          # Vite + React + TS
   deploy/
     compose.yaml        # local dev
-    compose.prod.yaml   # overrides for the VPS
-    Caddyfile
+    firebase.json       # Hosting config, /api/* rewrite to Cloud Run (or at the repo root)
   testdata/     # golden fixtures, recorded API payloads (scrubbed)
 ```
 
-### 5.2 Database: PostgreSQL (docker or hosted)
+### 5.2 Database: PostgreSQL (docker locally, Cloud SQL in production)
 
-**Selection is config only:** every service reads `DATABASE_URL`. Docker: `postgres://ah:...@db:5432/ah?sslmode=disable`. Hosted: the provider's URL with `sslmode=require`. No code changes to switch.
+**Selection is config only:** every service reads `DATABASE_URL`. Docker: `postgres://ah:...@db:5432/ah?sslmode=disable`. Cloud SQL from Cloud Run: the instance's Unix socket, `host=/cloudsql/<project>:<region>:<instance>`. No code changes to switch.
 
 **Why Postgres only (SQLite dropped):** the design relies on Postgres features SQLite lacks, and supporting both would mean two storage implementations, two migration sets and a conformance suite:
-- `LISTEN/NOTIFY`: analyzer wake-ups and admin commands without a message queue.
 - `FOR UPDATE SKIP LOCKED`: safe command and work claiming across services.
 - `COPY`: fast bulk ingest of hundreds of thousands of listings per cycle.
 - **Native declarative partitioning:** daily partitions on the time-series tables, so retention is a cheap `DROP TABLE partition` instead of huge `DELETE`s and vacuum churn.
@@ -114,12 +114,11 @@ wow-forever-ah/
 
 **Portability rule: plain Postgres + built-in features only.** No extensions on the critical path (no TimescaleDB, pg_partman or pg_cron), because hosted providers differ in which extensions they offer (e.g. Supabase has deprecated TimescaleDB on PG17; Neon only offers its Apache-licensed subset). Partition creation and dropping, rollups and retention run as Go jobs in the analyzer. Target **Postgres 17**, and make sure the hosted choice supports it.
 
-**Hosting path (pay only when needed):**
+**Where it runs:**
 1. **Docker, local** (default): the `db` service in compose, data on a named volume. Free.
-2. **Docker, on the VPS:** the same compose file. Going public doesn't force paying for a database: Postgres on the €4.50 box costs nothing extra.
-3. **Hosted Postgres:** only to stop running the database yourself. Free tiers (Neon, Supabase) cap at ~0.5 GB, probably too small for all houses but fine for a dev/staging copy. Paid options start around $5–19/month. Point `DATABASE_URL` at it and leave out the `db` service.
+2. **Cloud SQL for PostgreSQL 17, production:** smallest shared-core instance, single zone, storage sized from the Phase 1 measurement (§6). Migrations create the per-service roles as the Cloud SQL admin user (`cloudsqlsuperuser`, which may create roles).
 
-**Tuning for a small box:** `shared_buffers` ~1 GB, `work_mem` modest, `max_connections` ~50. pgxpool per service with small pool sizes. Autovacuum defaults are fine because partitions are dropped, not deleted from.
+**Tuning:** `work_mem` modest, small pgxpool per service. On a shared-core Cloud SQL instance, keep total connections low. Autovacuum defaults are fine because partitions are dropped, not deleted from.
 
 **Storage note:** plain Postgres doesn't compress table data (TOAST aside), so retention and rollups carry the storage budget. If Phase 1 measurement shows "hourly for 90 days" doesn't fit comfortably, reduce it (e.g. 30 days) rather than adding infrastructure.
 
@@ -166,22 +165,21 @@ Catalog and app:
 
 **Storage sanity check (do in Phase 1):** measure real rows per snapshot and the poll cadence, project 1-year size, and tune retention before going public.
 
-Backups: nightly `pg_dump` (custom format) of `raw`, `catalog`, `app` and `derived.item_stats_daily` to Cloudflare R2 or Backblaze B2 (free tiers around 10 GB), with **a 30-day lifecycle rule** on the bucket so backups don't outlive the retention limit. **The rest of `derived` is skipped**: it's rebuildable, which keeps backups small. Hosted providers include their own backups. Test a restore once, including a full derived rebuild.
-
-**Moving docker → hosted:** `pg_dump` / `pg_restore` (or the provider's import tool), then change `DATABASE_URL`.
+Backups: Cloud SQL automated daily backups, kept **7 days** (inside the 30-day limit). Test a restore once, to a scratch instance, including a full derived rebuild.
 
 ### 5.3 Scraper (`cmd/scraper`)
 - Token manager (refresh before expiry; one shared token).
 - Every cycle: fetch `ruleset/2/auctions/index` → upsert `houses` (re-check the other rulesets daily in case that ever changes). Then, for each house, GET regular + commodities **once** through ruleset 2, with `If-Modified-Since`. Skip on 304.
-- Stream-decode the JSON (never hold the full payload as maps), diff against the house's open listing versions, then `COPY` new versions and close changed or vanished ones in one transaction. Set snapshot status, then `NOTIFY`. The scraper records facts only: no sold/expired guesses, no stats.
-- Save the gzipped payload to the local payload directory before parsing.
+- Stream-decode the JSON (never hold the full payload as maps), diff against the house's open listing versions, then `COPY` new versions and close changed or vanished ones in one transaction. Set snapshot status. The scraper records facts only: no sold/expired guesses, no stats.
+- Save the gzipped payload before parsing: a local directory in compose, a private Cloud Storage bucket in production (lifecycle rule deletes after 7 days).
+- **Runs as a job:** one pass over every house, then exit. Cloud Scheduler starts it hourly at ~:33. `Last-Modified` per house comes from `raw.snapshots`, so nothing is lost between runs. Partition maintenance and retention run at the end of each pass.
 - Validation: flag a snapshot as `suspect` if its row count drops sharply vs that house's recent median. The analyzer ignores suspect snapshots.
 - Backoff on 429/5xx with jitter. Bounded concurrency (e.g. 3 houses at once).
-- Cadence (measured, see [discovery](docs/discovery.md#update-cadence-probe-watch-24h)): every house updates exactly hourly, all within ~30 s. Schedule each house's next poll at its last `Last-Modified` + 60 min + ~2 min margin. On 304, retry every 1–2 min until it changes. After ~70 min with no change, fall back to 5-min polling and raise a warning (metric + log). Don't hard-code the minute; it has drifted (:30 → :32). Keep logging `Last-Modified` deltas so a cadence change is noticed.
-- `/healthz` endpoint and Prometheus-style metrics (last success per house, request counts, 429s).
+- Cadence (measured, see [discovery](docs/discovery.md#update-cadence-probe-watch-24h)): every house updates exactly hourly, all within ~30 s. Within a run, a house that answers 304 is retried every 1–2 min; after ~15 min the run logs a warning for it and exits. The schedule minute is a setting, not code; it has drifted (:30 → :32). Keep logging `Last-Modified` deltas so a cadence change is noticed.
+- Health: the job's exit status and structured logs (per house: changed, 304, rows, errors). Cloud Monitoring alerts on a failed run and on stale data (`/status`).
 
 ### 5.4 Catalog (`cmd/catalog`)
-A **run-once job** (not a long-running service) that owns **all static game data**, so the scraper only does auction snapshots. It's the only writer of the `catalog` schema (role `ah_catalog`), and other kinds of static data go here later (e.g. more static endpoints) without touching the scraper. Static data barely changes, so a run does only what's needed and exits; `make catalog` runs it on demand, and scheduling (cron, systemd timer, k8s CronJob) is left to the deployment. A Postgres advisory lock makes an overlapping run exit at once. No metrics or `/healthz`: it prints a summary (build, recipes, items by namespace/missing/invalid, time taken) and exits non-zero on failure.
+A **run-once job** (not a long-running service) that owns **all static game data**, so the scraper only does auction snapshots. It's the only writer of the `catalog` schema (role `ah_catalog`), and other kinds of static data go here later (e.g. more static endpoints) without touching the scraper. Static data barely changes, so a run does only what's needed and exits; `make catalog` runs it on demand, and scheduling (cron, systemd timer, k8s CronJob) is left to the deployment. A Postgres advisory lock makes an overlapping run exit at once. In production it's a Cloud Run Job, started by hand or by a weekly Cloud Scheduler trigger. No metrics or `/healthz`: it prints a summary (build, recipes, items by namespace/missing/invalid, time taken) and exits non-zero on failure.
 
 Each run, in order:
 1. **Build:** reads the static build string from the profession index's links and records it in `catalog.builds`. A new build is a game update.
@@ -191,7 +189,7 @@ Each run, in order:
 A 404 or out-of-range document is logged and skipped (an item like that is parked, so it can't block the queue); any other error stops the run, and the next run picks up from there. A build change also calls for re-checking the vendor item list (`probe reagents` shows every reagent and flags list problems): the summary says so, and once the admin area exists it becomes an admin notice, and the job claims the "refresh item catalog" admin command (Phase 3).
 
 ### 5.5 Analyzer (`cmd/analyzer`)
-Triggered per snapshot via `LISTEN` (plus a startup and periodic catch-up scan over `raw.snapshots` with no matching `app.snapshot_progress` row). Reads `raw` and `catalog` only; writes `derived` only. Also owns derived maintenance: create upcoming partitions, drop expired derived partitions, daily rollups (from raw). Supports `reprocess` (§5.2). Every function in `internal/analysis` is pure and unit-tested with golden fixtures.
+A run-once job: processes every `raw.snapshots` row with no matching `app.snapshot_progress` row, oldest first, then exits. Cloud Scheduler runs it every ~15 min; locally, compose or `make analyze`. Reads `raw` and `catalog` only; writes `derived` only. Also owns derived maintenance: create upcoming partitions, drop expired derived partitions, daily rollups (from raw). Supports `reprocess` (§5.2). Every function in `internal/analysis` is pure and unit-tested with golden fixtures.
 - **Per-snapshot stats:** price percentiles and depth per item/variant per house.
 - **Sales inference:** diff against the previous snapshot. A listing that vanished while LONG/VERY_LONG was likely sold or cancelled; one that vanished while SHORT probably expired. A partial quantity drop on a commodity was probably a partial buy. Write `inferred_outcome` and `est_sold_qty`, and always show confidence. (No own-sales data now, so the backtest in Phase 6 is the only calibration.)
 - **Market value:** trimmed median of recent lows plus 7/14/30-day baselines, volatility, and confidence (thin markets or few snapshots mean low confidence).
@@ -203,8 +201,9 @@ Triggered per snapshot via `LISTEN` (plus a startup and periodic catch-up scan o
 ### 5.6 API (`cmd/api`)
 - Go `net/http` (1.22+ pattern routing) or `chi`. JSON only. Contract in `api/openapi.yaml`, with the TypeScript client generated by `openapi-typescript` so frontend types can't drift.
 - Public read endpoints (examples): `GET /api/v1/{region}/houses`, `/houses/{id}/items?search=`, `/houses/{id}/items/{itemId}/history?range=`, `/houses/{id}/deals?minProfit=&minConfidence=&maxCapital=`, `/houses/{id}/crafts?profession=`, `/status` (data freshness per house).
-- Admin endpoints `/api/v1/admin/*`: commands, settings, house labels. Protected by a bearer token from env. In production, optionally also put Cloudflare Access (free for small teams) in front of `/admin`.
-- `Cache-Control` headers keyed to the snapshot cadence, so Cloudflare can cache public responses. Add per-IP rate limiting.
+- Admin endpoints `/api/v1/admin/*`: commands, settings, house labels. Protected by a bearer token from Secret Manager.
+- Runs on Cloud Run behind a Firebase Hosting rewrite, so site and API share one domain (no CORS).
+- `Cache-Control` headers keyed to the snapshot cadence, so Firebase Hosting's CDN caches public responses. Add per-IP rate limiting.
 
 ### 5.7 Web (`web/`, React + Vite + TypeScript)
 Recommended stack, chosen for someone new to frontend work: lots of documentation, few moving parts.
@@ -212,37 +211,52 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
 - **Tailwind CSS + shadcn/ui** for decent-looking components without writing much CSS.
 - **Apache ECharts** (`echarts-for-react`) for price/quantity history, zoomable over time.
 - Pages: house picker (remembered in localStorage) → **Item search + item detail** (price/qty charts, current listing depth, market value with explanation) → **Deals** (filters: min profit, confidence, capital, item class) → **Crafting** (by profession, with cost breakdown) → **Status** (freshness per house) → **Admin** (token login, commands, settings, house labels).
-- Dev: `npm run dev` (Vite dev server, proxies `/api` to the Go API in compose). Prod: `npm run build` → static files served by Caddy. Alternatively Cloudflare Pages (free); Caddy is the default because it's simpler.
+- Dev: `npm run dev` (Vite dev server, proxies `/api` to the Go API in compose). Prod: `npm run build` → static files deployed to Firebase Hosting, which also forwards `/api/*` to the Cloud Run API.
 
-### 5.8 Docker / compose
-- `compose.yaml` services: `db` (`postgres:17`, named volume, healthcheck), `migrate` (one-shot goose, `depends_on: db healthy`), `scraper`, `catalog` (run-once job in the `jobs` profile: `make catalog`), `analyzer`, `api`, `web` (Caddy + static build).
-- Hosted DB: set `DATABASE_URL` to the provider's URL and disable the local `db` (a `localdb` compose profile that's on by default locally and off in a `compose.hosted.yaml` override).
+### 5.8 Docker / compose (local)
+- `compose.yaml` services: `db` (`postgres:17`, named volume, healthcheck), `migrate` (one-shot goose, `depends_on: db healthy`), `scraper`, `catalog` (run-once job in the `jobs` profile: `make catalog`), `analyzer`, `api`, `web` (static build served locally).
 - Secrets and `DATABASE_URL` in `.env` (git-ignored), with a committed `.env.example`.
 - Local: `docker compose up` gives the site at `http://localhost:8080`. Hot reload for web dev with `npm run dev` outside compose.
-- `compose.prod.yaml`: Caddy with the real domain (automatic Let's Encrypt), restart policies, memory limits, the backup cron container.
-- Images built by GitHub Actions and pushed to GHCR (free). The VPS pulls them; deploy = `docker compose pull && docker compose up -d`.
+- Production doesn't use compose: see §6.
 
 ### 5.9 Source control and CI/CD (GitHub + GitHub Actions)
-- **Repo:** `github.com/jeremydwelch/wow-forever-ah`, **public**. On public repos, GitHub Actions minutes on standard Linux runners are free and unlimited, and GHCR image storage and transfer are free. Nothing secret lives in the repo: Blizzard credentials, DB passwords and the admin token go in `.env` locally and in GitHub Secrets / the VPS `.env` in production.
+- **Repo:** `github.com/jeremydwelch/wow-forever-ah`, **public**. On public repos, GitHub Actions minutes on standard Linux runners are free and unlimited. Nothing secret lives in the repo: Blizzard credentials, DB passwords and the admin token go in `.env` locally and in Google Secret Manager in production. GitHub Actions logs in to Google Cloud with Workload Identity Federation (no stored keys).
 - **`ci.yml`** (every PR and push to `main`), already committed:
   - A `detect` job, so Go and web jobs skip themselves until `go.mod` / `web/package.json` exist.
   - **Go:** `gofmt` check, `go vet`, golangci-lint, `go test -race` with a `postgres:17` service container (`TEST_DATABASE_URL`) for store, migration, round-trip and role-permission tests, `go build`.
   - **Web:** `npm ci`, typecheck, lint, Vitest, `vite build`.
   - To add: a migration up/down check, and an "OpenAPI → generated TS client is up to date" check (regenerate and fail on `git diff`).
 - **Tests never call Blizzard.** They use the scrubbed recorded payloads in `testdata/` and the synthetic market generator. Optional later: a nightly scheduled "API smoke test" workflow that uses repo secrets to confirm the endpoints still answer (secrets aren't exposed to fork PRs).
-- **`images.yml`** (Phase 3+): on push to `main` and on version tags, `docker buildx` multi-arch (`amd64`, `arm64`) images for the Go services and the web image, pushed to `ghcr.io/jeremydwelch/wow-forever-ah-*`, tagged with the commit SHA and `latest`.
-- **`deploy.yml`** (Phase 5): manually triggered, or on tags through a GitHub `production` environment with required approval. SSHes to the VPS (deploy key in secrets) and runs `docker compose pull && docker compose up -d`, then checks `/healthz`.
+- **`images.yml`** (Phase 3+): on push to `main` and on version tags, build the Go image (`linux/amd64`, what Cloud Run runs) and push it to Artifact Registry, tagged with the commit SHA.
+- **`deploy.yml`** (Phase 5): manually triggered, or on tags through a GitHub `production` environment with required approval. Runs the `migrate` job, updates the Cloud Run service and jobs to the new image, deploys the web build with `firebase deploy`, then checks `/api/v1/status`.
 - **Dependabot:** GitHub Actions now; add `gomod`, `npm` (`/web`) and `docker` once those manifests exist. **CodeQL** (free on public repos) for Go and TypeScript once there's code.
 - **Branch protection on `main`** once CI has real jobs: require PRs and passing CI; no force pushes.
 - License: not chosen yet (open question §9).
 
-## 6. Hosting (when going public)
+## 6. Hosting (Google Cloud)
 
-- **Primary recommendation: Hetzner Cloud CX22** (2 vCPU, 4 GB RAM, 40 GB disk, ~€4.50/month, US locations available). Runs the whole compose stack. Memory budget: Postgres ~1–1.5 GB, three Go services ~50–150 MB each, Caddy ~30 MB. Postgres in docker on this box costs nothing extra.
-- **$0 alternative: Oracle Cloud Always Free ARM** (up to 4 OCPU / 24 GB RAM / 200 GB). Generous, but signup and capacity are unreliable and idle instances can be reclaimed. Build multi-arch images (`linux/amd64,linux/arm64`) so you can switch.
-- **Cloudflare (free)** in front: DNS, CDN caching of static files and API responses, DDoS protection, Access for `/admin`. Domain ~$10/year (the only unavoidable cost).
-- Why not k8s: a managed k8s cluster costs $30–100+/month, and k3s takes ~500 MB+ of RAM on a 4 GB box. Compose is enough for one node. If the project outgrows one box, the services are already split, and moving to k3s is a manifest-writing exercise.
-- Backups to R2/B2 (free tier). Uptime check via UptimeRobot or Better Stack free tier.
+Decided 2026-12-22: everything on Google Cloud, one region (e.g. `us-central1`), except the domain. Over the old $5 target, accepted for managed services and one console.
+
+| Need | Service |
+|---|---|
+| Web (static files) | **Firebase Hosting**: CDN, free TLS on the custom domain, `/api/*` rewrite to Cloud Run |
+| API | **Cloud Run** service, scales to zero |
+| Scraper, analyzer, catalog, migrate | **Cloud Run Jobs** |
+| Schedules | **Cloud Scheduler**: scraper hourly ~:33, analyzer every ~15 min, catalog weekly |
+| Database | **Cloud SQL for PostgreSQL 17**, smallest shared-core, single zone, automated backups (7 days). Reached through the Cloud SQL connector; no authorized networks |
+| Payload files | **Cloud Storage**, private bucket, 7-day lifecycle delete |
+| Secrets | **Secret Manager**: Blizzard credentials, DB role passwords, admin token |
+| Images | **Artifact Registry** |
+| Deploys | **GitHub Actions** + Workload Identity Federation |
+| Access | **IAM**: one service account per service, like the DB roles |
+| Logs, alerts | **Cloud Logging / Monitoring**: failed job, stale data |
+| Cost | **Billing budget** with alerts, set up first |
+
+- **No load balancer.** Firebase Hosting serves the site and forwards `/api/*` to Cloud Run. Add the global load balancer (~$18/month) only for Cloud Armor, multi-region, or IAP in front of `/admin`.
+- **Cloudflare:** registrar and DNS only. Records are **DNS only (grey cloud)**: Firebase issues and renews its own certificates, and the Cloudflare proxy can break that. Domain ~$10/year.
+- **No NAT gateway:** Cloud Run jobs reach the Blizzard API directly and Cloud SQL through the connector.
+- **Rough cost:** Cloud SQL ~$20/month (instance + ~60 GB storage); everything else ~$0–5 within free tiers. Storage is the variable: size it from the Phase 1 measurement.
+- New accounts get $300 of credit for 90 days: use it to measure real cost before the bill starts.
 
 ## 7. Phases and acceptance criteria
 
@@ -255,11 +269,11 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
    - Identify the owner's own Horde house (compare against the in-game AH).
    - Save a few scrubbed payloads to `testdata/`.
    - *Done when:* a short findings note in `docs/discovery.md` answers each VERIFY above.
-1. **Skeleton + scraper + DB:** repo, compose, migrations, `raw`/`catalog`/`derived`/`app` schemas with per-service DB roles, partitioned tables, token handling, all US houses ingested as listing versions, payload files, partition maintenance, health and metrics. Store tests run against real Postgres (testcontainers-go). *Acceptance:* **round-trip test: every snapshot reconstructed from `raw.listing_versions` matches the original payload exactly**; the analyzer role can't write to `raw` (test it); 24h of consecutive snapshots with no duplicates; restarts resume cleanly; the stack runs against both the docker DB and a hosted free-tier DB (e.g. Neon) by changing only `DATABASE_URL`; projected 1-year storage is documented and fits in 40 GB.
-2. **Analyzer v1:** per-snapshot stats, sales inference, market value, flips; NOTIFY trigger + catch-up scan, rollup jobs; synthetic market generator; golden-fixture tests. `reprocess` command and versioned rebuild with pointer flip. *Acceptance:* deterministic outputs on fixtures; reprocessing a snapshot is idempotent; **truncating `derived` and running a full reprocess gives identical results** to the live run.
+1. **Skeleton + scraper + DB:** repo, compose, migrations, `raw`/`catalog`/`derived`/`app` schemas with per-service DB roles, partitioned tables, token handling, all US houses ingested as listing versions, payload files, partition maintenance, health and metrics. Store tests run against real Postgres (testcontainers-go). *Acceptance:* **round-trip test: every snapshot reconstructed from `raw.listing_versions` matches the original payload exactly**; the analyzer role can't write to `raw` (test it); 24h of consecutive snapshots with no duplicates; restarts resume cleanly; the stack runs against both the docker DB and Cloud SQL by changing only `DATABASE_URL`; projected storage at the configured retention is documented and used to size Cloud SQL.
+2. **Analyzer v1:** per-snapshot stats, sales inference, market value, flips; run-once job over unanalyzed snapshots, rollups; synthetic market generator; golden-fixture tests. `reprocess` command and versioned rebuild with pointer flip. *Acceptance:* deterministic outputs on fixtures; reprocessing a snapshot is idempotent; **truncating `derived` and running a full reprocess gives identical results** to the live run.
 3. **API + Web v1:** OpenAPI contract, generated TS client, house picker, item search/detail charts, deals table, status page, admin area with commands. *Acceptance:* runs fully under `docker compose up` locally.
 4. **Catalog + crafting:** the `cmd/catalog` job: item metadata and icons; professions, skill tiers and recipes from `static-forever-us` (confirmed available); craft profit, using the vendor item list.
-5. **Go public:** VPS, domain, Cloudflare, prod compose, CI image builds, backups with a tested restore, uptime monitoring, API rate limiting, attribution ("Data from the Blizzard API; not affiliated with or endorsed by Blizzard"), privacy policy, registered Application on develop.battle.net, and a site name/domain with no Blizzard trademarks.
+5. **Go public:** Google Cloud setup (§6), domain on Cloudflare, CI image builds and deploys, a tested backup restore, uptime monitoring, API rate limiting, attribution ("Data from the Blizzard API; not affiliated with or endorsed by Blizzard"), privacy policy, registered Application on develop.battle.net, and a site name/domain with no Blizzard trademarks.
 6. **Backtest + tuning:** replay history and check whether past flip signals realized their estimated profit; tune thresholds and confidence.
 7. **Later:** EU region, cross-house / Blackwater arbitrage views, alerts (Discord webhook), user accounts (watchlists, saved filters), disenchant/vendor-flip analysis.
 
@@ -269,13 +283,13 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
 - **Vendor-sold reagents aren't identifiable from the API** (`purchase_price` is set on non-vendor items too). Mitigation: a hand-kept vendor item list, starting from Classic's vendor reagents and checked against the API; Forever-only reagents checked in game so far (Cerulean/Magenta/Viridian Dye, Sandpaper, Sulfuric Acid) are not vendor-sold and are priced from the AH.
 - **Sell-through is inferred only** (no own-sales calibration now). Always show confidence; the backtest is the check.
 - **Thin markets and outliers** dominate naive "buy below average" logic.
-- **Storage growth on a 40 GB disk:** measure in Phase 1; partition-based retention and rollups are mandatory, not optional (no compression). Keeping raw longer is the biggest consumer. With 30-day raw retention and daily partitions this is far less pressing; measure in Phase 1 anyway.
+- **Storage growth drives the Cloud SQL bill:** partition-based retention and rollups are mandatory, not optional (no compression). Keeping raw longer is the biggest consumer. Measured ~2.8 GB/day before PR #20; re-measure.
+- **Cost overrun:** Google Cloud bills by use. Billing budget alerts from day one; check the bill after the first month.
 - **Scraper bugs corrupt raw.** Raw is only as good as ingest. Mitigated by the round-trip reconstruction test, the 7-day payload files (replay ingest after a fix), and keeping the scraper's logic minimal (no interpretation).
-- **Long reprocess runs** over months of raw data could load a small box. Run them with low priority, in chunks by house and month, and rebuild into a new `analysis_version` so the live site is unaffected.
-- **Hosted-provider drift:** an extension or setting that only exists in the docker DB sneaks in. Mitigated by the "built-in features only" rule (§5.2) and the Phase 1 check against a hosted free tier.
-- **Hosted connection limits / poolers:** some providers put PgBouncer-style poolers in transaction mode in front, which breaks `LISTEN/NOTIFY` and session state. Use the provider's **direct (non-pooled)** connection string for the analyzer's listener, or rely on the catch-up scan there.
+- **Long reprocess runs** over months of raw data could load a shared-core Cloud SQL instance. Run them with low priority, in chunks by house and month, and rebuild into a new `analysis_version` so the live site is unaffected.
+- **Hosted-provider drift:** an extension or setting that only exists in the docker DB sneaks in. Mitigated by the "built-in features only" rule (§5.2) and the Phase 1 check against Cloud SQL.
 - **House↔ruleset mapping isn't in the API:** admin-confirmed `app.house_rulesets`, plus a "which ruleset is this?" note for visitors until all four are confirmed.
-- **Single-box hosting:** no HA. Accepted at this budget; backups are the safety net.
+- **Single-zone Cloud SQL:** no HA. Accepted at this budget; backups are the safety net.
 - **Credential safety:** `.env` git-ignored, secrets never logged, admin token rotated if leaked.
 
 ## 9. Open questions
