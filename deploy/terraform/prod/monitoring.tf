@@ -101,6 +101,8 @@ resource "google_monitoring_alert_policy" "disk_filling" {
   }
 }
 
+# Leave zeros (xPos, yPos, value) out of the JSON: the API drops them, and every
+# plan would then show a change.
 resource "google_monitoring_dashboard" "overview" {
   dashboard_json = templatefile("${path.module}/dashboard.json.tftpl", {
     job_runs         = local.job_runs
