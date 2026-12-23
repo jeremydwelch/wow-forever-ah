@@ -3,8 +3,9 @@ package scraper
 import "time"
 
 // Timing within a run, from the 24h watch (docs/discovery.md, "Update
-// cadence"): every house updates exactly hourly, all within about 30 s. A run
-// starts just after that and waits for houses that are a little late.
+// cadence"): every house updates exactly hourly, all within about 30 s, at a
+// minute that drifts. A run can start at any minute: it takes the newest
+// update, and waits only if the next one is due.
 const (
 	cadence    = time.Hour        // time between a house's updates
 	dueEarly   = 10 * time.Minute // count the next update as due this long before the hour is up

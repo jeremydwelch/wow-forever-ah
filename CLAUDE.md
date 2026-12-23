@@ -61,8 +61,9 @@ there, in order. Edit only the lines you mean to, to keep merges clean.
 - WoW Forever has **no realms**, only rulesets; auction houses are
   region-wide. The API doesn't map houses to rulesets. The owner plays
   Normal Horde, house 114 (111/114/117 are Normal).
-- Every house's data updates **hourly at ~:32 UTC**; the scraper runs at
-  ~:33 with `If-Modified-Since` (304 when unchanged).
+- Every house's data updates **hourly, all together**, at a minute that drifts
+  (:32, later :15). The scraper runs on the hour, on purpose: don't chase the
+  minute. It uses `If-Modified-Since` (304 when unchanged).
 - About half of AH gear IDs 404 in `static-forever-us`; fall back to
   `static-classic1x-us`.
 - Vendor reagents are a hand-kept list: `internal/catalog/vendor_items.json`.

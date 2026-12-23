@@ -29,7 +29,7 @@ resource "google_sql_database_instance" "main" {
     retain_backups_on_delete = false
     backup_configuration {
       enabled    = true
-      start_time = "09:00" # UTC; clear of the hourly scrape at ~:33
+      start_time = "09:30" # UTC; clear of the scrape on the hour
       backup_retention_settings {
         retained_backups = 7
         retention_unit   = "COUNT"
