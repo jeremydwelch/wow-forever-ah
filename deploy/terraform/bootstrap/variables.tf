@@ -6,7 +6,7 @@ variable "project_id" {
 variable "region" {
   description = "Region for the state bucket and everything in prod."
   type        = string
-  default     = "us-central1"
+  default     = "us-west1"
 }
 
 # IDs, not names: a name can be given up and registered by someone else.
