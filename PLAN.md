@@ -235,7 +235,7 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
 
 ## 6. Hosting (Google Cloud)
 
-Decided 2026-12-22: everything on Google Cloud, one region (e.g. `us-central1`), except the domain. Over the old $5 target, accepted for managed services and one console.
+Decided 2026-12-22: everything on Google Cloud, one region (`us-west1`), except the domain. Over the old $5 target, accepted for managed services and one console.
 
 | Need | Service |
 |---|---|
