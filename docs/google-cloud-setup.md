@@ -90,6 +90,13 @@ terraform -chdir=deploy/terraform/bootstrap apply
 Before typing `yes`, check the plan says **1 to import** and **0 to destroy**.
 If it fails saying an API isn't enabled, wait a minute and apply again.
 
+Then create the empty state file for `prod`. The first `init` writes it, and the
+read-only account that plans pull requests can't. This creates nothing else:
+
+```sh
+terraform -chdir=deploy/terraform/prod init -backend-config="bucket=$PROJECT_ID-tfstate"
+```
+
 ## 4. Create the approval gate
 
 **Do this before step 5.** If the `production` environment doesn't exist,
@@ -211,6 +218,7 @@ The newest line should say `run finished` with `failed: 0`. A run started before
 | Message | Cause |
 |---|---|
 | `plan` is skipped | `GCP_PROJECT_ID` isn't set (step 5), or the pull request is from a fork or Dependabot |
+| `Error loading state` ... `default.tflock` ... `storage.objects.create` denied | The `prod` state file doesn't exist yet: run the `prod` `init` at the end of step 3 |
 | `The given credential is rejected by the attribute condition` | The repository was recreated, so its ID changed: update `github_repository_id` in bootstrap |
 | `Permission 'iam.serviceAccounts.getAccessToken' denied` | Bootstrap was applied less than ~5 minutes ago, or `apply` ran outside `main` / `production` |
 | `Saved plan is stale` | Something else was applied since the plan: re-run the whole workflow |
