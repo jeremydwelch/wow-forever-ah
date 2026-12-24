@@ -15,7 +15,9 @@ import (
 )
 
 // recentSnapshots is how many past snapshots the suspect check compares with.
-const recentSnapshots = 24
+// It uses their median, so a drop is suspect for 4 snapshots (about 4 hours),
+// then normal.
+const recentSnapshots = 7
 
 // target is one endpoint the scraper watches: a house's regular or
 // commodity listings.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -147,4 +148,48 @@ func TestDecodeListings(t *testing.T) {
 	if found, ls, err := decodeListings([]byte(docEmpty)); err != nil || found || len(ls) != 0 {
 		t.Errorf("empty: got %v %+v %v", found, ls, err)
 	}
+}
+
+func TestLastingDropBecomesNormal(t *testing.T) {
+	const ok, suspect = ingest.StatusOK, ingest.StatusSuspect
+	tests := []struct {
+		name string
+		rows []int // after 7 snapshots of 200 rows
+		want []string
+	}{
+		{"one-hour glitch", []int{10, 200, 200}, []string{suspect, ok, ok}},
+		{"repeated glitch", []int{10, 200, 10, 200}, []string{suspect, ok, suspect, ok}},
+		{"lasting drop", []int{80, 80, 80, 80, 80, 80}, []string{suspect, suspect, suspect, suspect, ok, ok}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fs := newFakeStore()
+			s := &Scraper{store: fs}
+			tg := target{key: 1, kind: blizzard.KindRegular}
+			rows := append(slices.Repeat([]int{200}, 7), tt.rows...)
+			var got []string
+			for _, n := range rows {
+				w, err := s.snapshotWrite(t.Context(), tg, time.Time{}, &blizzard.Response{}, true, listingsN(n))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := fs.SaveSnapshot(t.Context(), w); err != nil {
+					t.Fatal(err)
+				}
+				got = append(got, w.Status)
+			}
+			if got = got[7:]; !slices.Equal(got, tt.want) {
+				t.Errorf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// listingsN returns n distinct listings.
+func listingsN(n int) []ingest.Listing {
+	out := make([]ingest.Listing, n)
+	for i := range out {
+		out[i].ID = int64(i + 1)
+	}
+	return out
 }

@@ -180,7 +180,7 @@ func (q *Queries) OpenListings(ctx context.Context, arg OpenListingsParams) ([]O
 const recentRowCounts = `-- name: RecentRowCounts :many
 SELECT row_count
 FROM raw.snapshots
-WHERE house_key = $1 AND kind = $2 AND status = 'ok'
+WHERE house_key = $1 AND kind = $2
 ORDER BY fetched_at DESC
 LIMIT $3
 `
@@ -191,7 +191,8 @@ type RecentRowCountsParams struct {
 	Limit    int32
 }
 
-// Row counts of the latest ok snapshots, newest first, for the suspect check.
+// Row counts of the latest snapshots, newest first, for the suspect check.
+// Suspect ones count too, so a lasting drop becomes the new normal.
 func (q *Queries) RecentRowCounts(ctx context.Context, arg RecentRowCountsParams) ([]int32, error) {
 	rows, err := q.db.Query(ctx, recentRowCounts, arg.HouseKey, arg.Kind, arg.Limit)
 	if err != nil {

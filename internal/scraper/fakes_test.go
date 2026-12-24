@@ -102,7 +102,7 @@ func (f *fakeStore) RecentRowCounts(_ context.Context, key int16, kind blizzard.
 	var out []int
 	for i := len(f.snapshots) - 1; i >= 0 && len(out) < n; i-- {
 		s := f.snapshots[i]
-		if s.HouseKey == key && s.Kind == kind && s.Status == ingest.StatusOK {
+		if s.HouseKey == key && s.Kind == kind {
 			out = append(out, s.RowCount)
 		}
 	}

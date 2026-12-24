@@ -82,8 +82,8 @@ func (r *Raw) OpenListings(ctx context.Context, houseKey int16, kind blizzard.Ki
 	return open, nil
 }
 
-// RecentRowCounts returns the row counts of the house's latest n ok
-// snapshots, newest first.
+// RecentRowCounts returns the row counts of the house's latest n
+// snapshots of any status, newest first.
 func (r *Raw) RecentRowCounts(ctx context.Context, houseKey int16, kind blizzard.Kind, n int) ([]int, error) {
 	counts, err := r.q.RecentRowCounts(ctx, db.RecentRowCountsParams{HouseKey: houseKey, Kind: kind, Limit: clampInt32(n)})
 	if err != nil {

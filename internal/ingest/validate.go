@@ -19,9 +19,10 @@ const (
 )
 
 // Status classifies a snapshot. found is whether the document had an auctions
-// array; recent holds the row counts of the house's latest ok snapshots of
-// the same kind. A sharp drop is suspect even when the array is missing: a
-// normally busy house going empty is more likely an API glitch.
+// array; recent holds the row counts of the house's latest snapshots of the
+// same kind, whatever their status, so a drop that lasts stops being suspect.
+// A sharp drop is suspect even when the array is missing: a normally busy
+// house going empty is more likely an API glitch.
 func Status(found bool, rowCount int, recent []int) string {
 	switch {
 	case Suspect(rowCount, recent):

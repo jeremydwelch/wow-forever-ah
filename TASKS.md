@@ -9,7 +9,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 ### Before the analyzer
 
-- ingest: accept a lasting drop in listings as normal ([brief](docs/briefs.md#stuck-suspect))
 - analyzer: redesign sales inference, then split Analyzer v1 into tasks ([brief](docs/briefs.md#sales-inference))
 - auction: move domain types out of the API client ([brief](docs/briefs.md#domain-types))
 - jobs: share startup code between run-once jobs ([brief](docs/briefs.md#shared-job-startup))
