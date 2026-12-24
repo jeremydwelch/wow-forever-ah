@@ -2,10 +2,11 @@
 COMPOSE := docker compose --env-file .env -f deploy/compose.yaml
 # Loads .env into a recipe's shell without echoing it.
 LOAD_ENV := set -a; . ./.env; set +a
-# sqlc, pinned; `go run` builds it on first use (needs a C compiler).
+# Pinned tools; `go run` builds each on first use (sqlc needs a C compiler).
 SQLC := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
+LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
-.PHONY: help up down db migrate scrape catalog psql logs sqlc test test-db check
+.PHONY: help up down db migrate scrape catalog psql logs sqlc test test-db verify
 
 help: ## Show targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -40,11 +41,20 @@ sqlc: ## Regenerate internal/store/db from internal/store/queries
 test: ## Unit tests only (database tests skip)
 	go test ./...
 
-test-db: db ## All tests, including against the compose Postgres
+# Uses the database in TEST_DATABASE_URL if set (CI, cloud sessions), or else
+# starts the compose one.
+ifdef TEST_DATABASE_URL
+test-db: ## All tests, including against Postgres
+	go test -race ./...
+else
+test-db: db
 	@$(LOAD_ENV); TEST_DATABASE_URL="postgres://ah_owner:$$POSTGRES_PASSWORD@localhost:5432/postgres?sslmode=disable" go test -race ./...
+endif
 
-check: ## What CI runs (minus golangci-lint)
+verify: ## Everything CI runs; run it before every push
 	test -z "$$(gofmt -l .)" || (gofmt -l . && exit 1)
+	go build ./...
 	go vet ./...
 	$(SQLC) diff
+	$(LINT) run ./...
 	$(MAKE) test-db

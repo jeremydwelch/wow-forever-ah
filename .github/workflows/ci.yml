@@ -50,15 +50,11 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: gofmt
-        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
-      - run: go vet ./...
-      - name: sqlc generated code is up to date
-        run: go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 diff
-      - uses: golangci/golangci-lint-action@v9
-      - name: Test
-        run: go test -race -coverprofile=coverage.out ./...
-      - run: go build ./...
+          # The Makefile pins the tools, whose builds are cached too.
+          cache-dependency-path: |
+            go.sum
+            Makefile
+      - run: make verify
 
   web:
     needs: detect

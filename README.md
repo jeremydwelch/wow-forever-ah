@@ -36,7 +36,7 @@ Write the findings up in [docs/discovery.md](docs/discovery.md).
 ## Development
 
 ```sh
-go test -race ./...
+make verify   # format, build, vet, sqlc, lint and tests
 ```
 
-CI (GitHub Actions) runs gofmt, go vet, golangci-lint and the tests on every PR. Tests never call Blizzard.
+CI (GitHub Actions) runs the same command on every PR. Tests never call Blizzard.
