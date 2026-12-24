@@ -10,21 +10,21 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 ### Before the analyzer
 
 - ingest: accept a lasting drop in listings as normal ([brief](docs/briefs.md#stuck-suspect))
+- analyzer: redesign sales inference, then split Analyzer v1 into tasks ([brief](docs/briefs.md#sales-inference))
+- auction: move domain types out of the API client ([brief](docs/briefs.md#domain-types))
+- jobs: share startup code between run-once jobs ([brief](docs/briefs.md#shared-job-startup))
+- store: query for the listings in one snapshot ([brief](docs/briefs.md#read-a-snapshot))
+- catalog: refresh rows before they are 30 days old ([brief](docs/briefs.md#catalog-refresh))
+- gcp: Terraform module for Cloud Run jobs ([brief](docs/briefs.md#terraform-job-module))
+- gcp: catalog as a weekly Cloud Run job
 - storage: re-measure hourly raw growth after #20, update the 30-day estimate
+- make: one `verify` command that matches CI ([brief](docs/briefs.md#make-verify))
 - docs: fix statements that contradict the code ([brief](docs/briefs.md#docs-that-contradict-the-code))
 - docs: split PLAN.md by component ([brief](docs/briefs.md#split-planmd))
 - claude: block reading `.env`, format Go on edit ([brief](docs/briefs.md#claude-guardrails))
-- make: one `verify` command that matches CI ([brief](docs/briefs.md#make-verify))
 - blizzard: retry token requests, cap `Retry-After`, split `Client.do` ([brief](docs/briefs.md#api-client-retries))
 - ci: fail on complex functions, after splitting migrate's `run` ([brief](docs/briefs.md#complexity-limit))
-- jobs: share startup code between run-once jobs ([brief](docs/briefs.md#shared-job-startup))
-- auction: move domain types out of the API client ([brief](docs/briefs.md#domain-types))
-- gcp: Terraform module for Cloud Run jobs ([brief](docs/briefs.md#terraform-job-module))
-- catalog: refresh rows before they are 30 days old ([brief](docs/briefs.md#catalog-refresh))
-- gcp: catalog as a weekly Cloud Run job
 - claude: skills for migrations, jobs and PRs ([brief](docs/briefs.md#claude-skills))
-- store: query for the listings in one snapshot ([brief](docs/briefs.md#read-a-snapshot))
-- analyzer: redesign sales inference, then split Analyzer v1 into tasks ([brief](docs/briefs.md#sales-inference))
 
 ### After Analyzer v1
 
