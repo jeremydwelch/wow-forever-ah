@@ -88,16 +88,6 @@ before you start.
   allowing for one missed run. Delete rows the API no longer has.
 - **Done when:** a test with a fake clock shows nothing over 30 days old.
 
-## Read a snapshot
-
-- **Why:** the analyzer needs "the listings in snapshot N". Only a test has that
-  query (`rebuildKind` in `raw_test.go`), and it reads every day of data. It would
-  run 30 times an hour on the smallest database.
-- **Do:** add it as a sqlc query that only looks at the 72 hours before the
-  snapshot. Listings last at most 48. On 10 days of made-up data this read 60%
-  less.
-- **Done when:** the round-trip tests use it, and a test shows it skips old days.
-
 ## Measure listing lifetimes
 
 - **Why:** the [sales rules](sales-inference.md) assume auctions last 12, 24 or 48

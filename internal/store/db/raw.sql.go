@@ -213,6 +213,73 @@ func (q *Queries) RecentRowCounts(ctx context.Context, arg RecentRowCountsParams
 	return items, nil
 }
 
+const snapshotListings = `-- name: SnapshotListings :many
+SELECT listing_id, item_id, bonus_lists, quantity, unit_price, buyout, bid, time_left, extra
+FROM raw.listing_versions
+WHERE house_key = $1 AND kind = $2
+  AND observed_from >= $3::timestamptz AND observed_from <= $4::timestamptz
+  AND valid_from_snapshot <= $5::bigint
+  AND (valid_to_snapshot IS NULL OR valid_to_snapshot > $5::bigint)
+`
+
+type SnapshotListingsParams struct {
+	HouseKey   int16
+	Kind       auction.Kind
+	Since      time.Time
+	FetchedAt  time.Time
+	SnapshotID int64
+}
+
+type SnapshotListingsRow struct {
+	ListingID  int64
+	ItemID     int32
+	BonusLists []int32
+	Quantity   int32
+	UnitPrice  *int64
+	Buyout     *int64
+	Bid        *int64
+	TimeLeft   int16
+	Extra      []byte
+}
+
+// The listings in one snapshot. Only versions that started between since and the
+// snapshot's own fetched_at are read, so other days' partitions are skipped.
+func (q *Queries) SnapshotListings(ctx context.Context, arg SnapshotListingsParams) ([]SnapshotListingsRow, error) {
+	rows, err := q.db.Query(ctx, snapshotListings,
+		arg.HouseKey,
+		arg.Kind,
+		arg.Since,
+		arg.FetchedAt,
+		arg.SnapshotID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SnapshotListingsRow
+	for rows.Next() {
+		var i SnapshotListingsRow
+		if err := rows.Scan(
+			&i.ListingID,
+			&i.ItemID,
+			&i.BonusLists,
+			&i.Quantity,
+			&i.UnitPrice,
+			&i.Buyout,
+			&i.Bid,
+			&i.TimeLeft,
+			&i.Extra,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertHouse = `-- name: UpsertHouse :one
 INSERT INTO raw.houses (region, house_id, api_name, faction, first_seen, last_seen)
 VALUES ($1, $2, $3, $4, $5, $5)
@@ -258,7 +325,8 @@ type UpsertRulesetParams struct {
 	FetchedAt time.Time
 }
 
-// Queries the scraper (role ah_scraper) runs against the raw schema.
+// Queries against the raw schema. The scraper (role ah_scraper) runs all but
+// SnapshotListings, which the analyzer (role ah_analyzer) runs.
 func (q *Queries) UpsertRuleset(ctx context.Context, arg UpsertRulesetParams) error {
 	_, err := q.db.Exec(ctx, upsertRuleset,
 		arg.Region,

@@ -14,7 +14,8 @@ import (
 	"github.com/jeremydwelch/wow-forever-ah/internal/store/db"
 )
 
-// Raw is the scraper's access to the raw schema. It connects as ah_scraper.
+// Raw is access to the raw schema. The scraper writes it as ah_scraper; the
+// analyzer reads it as ah_analyzer.
 type Raw struct {
 	pool   *pgxpool.Pool
 	q      *db.Queries
@@ -79,6 +80,36 @@ func (r *Raw) OpenListings(ctx context.Context, houseKey int16, kind auction.Kin
 		open[row.ListingID] = listingFromRow(row)
 	}
 	return open, nil
+}
+
+// maxVersionAge is how far before a snapshot its listing versions may have
+// started. Listings last at most 48 hours; the rest is margin.
+const maxVersionAge = 72 * time.Hour
+
+// Snapshot identifies one stored snapshot.
+type Snapshot struct {
+	ID        int64
+	HouseKey  int16
+	Kind      auction.Kind
+	FetchedAt time.Time
+}
+
+// SnapshotListings returns the listings that were in a snapshot, keyed by
+// listing ID. TimeLeft is the band from when the version started, not from this
+// snapshot.
+func (r *Raw) SnapshotListings(ctx context.Context, s Snapshot) (map[int64]auction.Listing, error) {
+	rows, err := r.q.SnapshotListings(ctx, db.SnapshotListingsParams{
+		HouseKey: s.HouseKey, Kind: s.Kind, SnapshotID: s.ID,
+		Since: s.FetchedAt.Add(-maxVersionAge), FetchedAt: s.FetchedAt,
+	})
+	if err != nil {
+		return nil, err
+	}
+	listings := make(map[int64]auction.Listing, len(rows))
+	for _, row := range rows {
+		listings[row.ListingID] = listingFromRow(db.OpenListingsRow(row))
+	}
+	return listings, nil
 }
 
 // RecentRowCounts returns the row counts of the house's latest n
@@ -200,7 +231,7 @@ func versionRows(s SnapshotWrite, id int64) []db.InsertListingVersionsParams {
 	return out
 }
 
-// listingFromRow converts a stored open version back to a Listing.
+// listingFromRow converts a stored version back to a Listing.
 func listingFromRow(row db.OpenListingsRow) auction.Listing {
 	return auction.Listing{
 		ID: row.ListingID, ItemID: row.ItemID, BonusLists: row.BonusLists,
