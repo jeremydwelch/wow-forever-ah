@@ -90,6 +90,53 @@
       {
         "yPos": 8,
         "width": 24,
+        "height": 8,
+        "widget": {
+          "title": "Catalog runs succeeded, last 8 days",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "timeSeriesFilter": {
+                "filter": ${jsonencode("${job_runs} ${catalog} metric.labels.result=\"succeeded\"")},
+                "aggregation": {
+                  "alignmentPeriod": "691200s",
+                  "perSeriesAligner": "ALIGN_SUM",
+                  "crossSeriesReducer": "REDUCE_SUM"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 8,
+        "width": 24,
+        "height": 8,
+        "widget": {
+          "title": "Catalog runs failed, last 8 days",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "timeSeriesFilter": {
+                "filter": ${jsonencode("${job_runs} ${catalog} metric.labels.result=\"failed\"")},
+                "aggregation": {
+                  "alignmentPeriod": "691200s",
+                  "perSeriesAligner": "ALIGN_SUM",
+                  "crossSeriesReducer": "REDUCE_SUM"
+                }
+              }
+            },
+            "thresholds": [
+              {
+                "color": "RED",
+                "direction": "ABOVE"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "yPos": 16,
+        "width": 24,
         "height": 16,
         "widget": {
           "title": "Scrape time (includes waiting for a due update)",
@@ -119,7 +166,7 @@
       },
       {
         "xPos": 24,
-        "yPos": 8,
+        "yPos": 16,
         "width": 24,
         "height": 16,
         "widget": {
@@ -154,7 +201,7 @@
         }
       },
       {
-        "yPos": 24,
+        "yPos": 32,
         "width": 24,
         "height": 16,
         "widget": {
@@ -189,7 +236,7 @@
       },
       {
         "xPos": 24,
-        "yPos": 24,
+        "yPos": 32,
         "width": 24,
         "height": 16,
         "widget": {
@@ -232,7 +279,7 @@
         }
       },
       {
-        "yPos": 40,
+        "yPos": 48,
         "width": 48,
         "height": 16,
         "widget": {

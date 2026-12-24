@@ -110,5 +110,7 @@ resource "google_monitoring_dashboard" "overview" {
     disk_limit_bytes = local.disk_limit_bytes
     scrape_seconds   = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.scrape_seconds.name}\" resource.type=\"cloud_run_job\""
     scraper          = "resource.labels.job_name=\"${module.scraper.name}\""
+    # Its tiles count 8 days, so a slow weekly run doesn't show as none.
+    catalog = "resource.labels.job_name=\"${module.catalog.name}\""
   })
 }
