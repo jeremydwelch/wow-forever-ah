@@ -79,3 +79,8 @@ Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/leg
 
 ## Other
 - AH cut %, deposit rules, Blackwater differences (in game): a deposit of **1s** seen when posting (2026-12-15; item and duration not recorded yet). Cut not checked yet.
+
+## Possible drop-rate sources (not evaluated, 2026-12-24)
+Blizzard's API has no drop rates or spawn locations. Community data that might fill the gap:
+- [Forever Drop Tables](https://github.com/valcheffnet/DropTables): player-recorded kills and loot per mob, with level and zones. Its README says the data is CC BY-SA 4.0 (credit, share-alike) and the code all rights reserved. Check `LICENSE-DATA` and sample sizes before using it.
+- [forever-db](https://www.curseforge.com/projects/1807282): drops, vendors, quests, NPCs and spawns. Reportedly partly from Classic private-server databases, so it may not match Forever. License not checked.
