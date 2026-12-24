@@ -51,7 +51,7 @@ jobs:
       # After the migrations, so new code never runs on an old schema.
       - name: Update the other jobs
         env:
-          JOBS: scraper # separated by spaces
+          JOBS: scraper catalog # separated by spaces
         run: |
           for job in $JOBS; do
             gcloud run jobs update "$job" --region "$REGION" --image "$DIGEST"
