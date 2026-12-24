@@ -4,22 +4,12 @@ Context for tasks in [TASKS.md](../TASKS.md) that need more than one line. The P
 that finishes a task deletes its brief. Written 2026-12-24: check against the code
 before you start.
 
-## API client retries
-
-- **Why:** `Client.do` does too much (complexity 17) and has two gaps:
-  - A failed token request isn't retried, so one blip ends a catalog run.
-  - `Retry-After` has no limit, so a long wait can outlast the scraper's 25-minute
-    timeout.
-- **Where:** `internal/blizzard/client.go`. Split `once` too.
-- **Done when:** both gaps are fixed and tested.
-
 ## Complexity limit
 
 - **Why:** nothing checks that functions stay simple.
 - **Do:** split `run` in `cmd/migrate/main.go` (complexity 26), one function per
   command. Then turn on `gocognit` with a limit of 15. Skip tests, generated code
   and, for now, `cmd/probe`.
-- **Needs:** [API client retries](#api-client-retries).
 - **Done when:** CI fails on a function over 15, and CLAUDE.md gives the limit.
 
 ## Measure listing lifetimes
