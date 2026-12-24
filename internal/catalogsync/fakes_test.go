@@ -133,7 +133,7 @@ type fakeStore struct {
 	missing     map[int32]time.Time // retry after
 	builds      []string
 	buildAt     []time.Time
-	synced      map[string]bool // builds whose recipes were walked
+	synced      map[string]time.Time // when each build's recipes were walked
 	professions map[int32]catalog.Profession
 	tiers       map[int32]catalog.SkillTier
 	recipes     map[int32]catalog.Recipe
@@ -142,7 +142,7 @@ type fakeStore struct {
 
 func newFakeStore(seen ...int32) *fakeStore {
 	return &fakeStore{seen: seen, items: map[int32]catalog.Item{}, fetchedAt: map[int32]time.Time{},
-		missing: map[int32]time.Time{}, synced: map[string]bool{}, professions: map[int32]catalog.Profession{},
+		missing: map[int32]time.Time{}, synced: map[string]time.Time{}, professions: map[int32]catalog.Profession{},
 		tiers: map[int32]catalog.SkillTier{}, recipes: map[int32]catalog.Recipe{}}
 }
 
@@ -187,16 +187,15 @@ func (f *fakeStore) MissingItemsDue(_ context.Context, now time.Time, max int) (
 	return firstN(out, max), nil
 }
 
-func (f *fakeStore) StaleItemIDs(_ context.Context, max int) ([]int32, error) {
+func (f *fakeStore) StaleItemIDs(_ context.Context, fetchedBefore time.Time, max int) ([]int32, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if len(f.buildAt) == 0 {
-		return nil, nil
+	if n := len(f.buildAt); n > 0 && f.buildAt[n-1].After(fetchedBefore) {
+		fetchedBefore = f.buildAt[n-1]
 	}
-	latest := f.buildAt[len(f.buildAt)-1]
 	var out []int32
 	for id, at := range f.fetchedAt {
-		if at.Before(latest) {
+		if at.Before(fetchedBefore) {
 			out = append(out, id)
 		}
 	}
@@ -248,19 +247,19 @@ func (f *fakeStore) LatestBuild(context.Context) (string, error) {
 	return f.builds[len(f.builds)-1], nil
 }
 
-func (f *fakeStore) RecipesSynced(_ context.Context, build string) (bool, error) {
+func (f *fakeStore) RecipesSyncedAt(_ context.Context, build string) (time.Time, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.synced[build], nil
 }
 
-func (f *fakeStore) MarkRecipesSynced(_ context.Context, build string, _ time.Time) error {
+func (f *fakeStore) MarkRecipesSynced(_ context.Context, build string, at time.Time) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if !slices.Contains(f.builds, build) {
 		return fmt.Errorf("build %q is not recorded", build)
 	}
-	f.synced[build] = true
+	f.synced[build] = at
 	return f.err
 }
 
@@ -289,6 +288,12 @@ func (f *fakeStore) SaveRecipe(_ context.Context, r catalog.Recipe, _ time.Time)
 	}
 	f.recipes[r.ID] = r
 	return f.err
+}
+
+// DeleteRecipesFetchedBefore does nothing: TestCatalogStaysUnder30Days covers
+// deletion with the real store.
+func (f *fakeStore) DeleteRecipesFetchedBefore(context.Context, time.Time) (int64, error) {
+	return 0, f.err
 }
 
 // newTestSyncer wires a syncer to fakes, with the clock fixed at now and no

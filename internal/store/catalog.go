@@ -38,9 +38,9 @@ func (c *Catalog) MissingItemsDue(ctx context.Context, now time.Time, max int) (
 }
 
 // StaleItemIDs returns up to max stored item IDs fetched before the newest
-// build was first seen, lowest first.
-func (c *Catalog) StaleItemIDs(ctx context.Context, max int) ([]int32, error) {
-	return c.q.StaleItemIDs(ctx, clampInt32(max))
+// build was first seen or before fetchedBefore, lowest first.
+func (c *Catalog) StaleItemIDs(ctx context.Context, fetchedBefore time.Time, max int) ([]int32, error) {
+	return c.q.StaleItemIDs(ctx, db.StaleItemIDsParams{FetchedBefore: fetchedBefore, MaxIds: clampInt32(max)})
 }
 
 // SaveItem stores an item fetched at time at, and forgets that it was missing.
@@ -83,17 +83,20 @@ func (c *Catalog) LatestBuild(ctx context.Context) (string, error) {
 	return b, err
 }
 
-// RecipesSynced reports whether build has had a complete recipe walk. An
-// unrecorded build hasn't.
-func (c *Catalog) RecipesSynced(ctx context.Context, build string) (bool, error) {
-	ok, err := c.q.RecipesSynced(ctx, build)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
+// RecipesSyncedAt returns when build's last complete recipe walk started, or
+// the zero time if it had none or isn't recorded.
+func (c *Catalog) RecipesSyncedAt(ctx context.Context, build string) (time.Time, error) {
+	at, err := c.q.RecipesSyncedAt(ctx, build)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && at == nil) {
+		return time.Time{}, nil
 	}
-	return ok, err
+	if err != nil {
+		return time.Time{}, err
+	}
+	return *at, nil
 }
 
-// MarkRecipesSynced records that build's recipe walk completed at time at.
+// MarkRecipesSynced records that build had a complete recipe walk, started at at.
 // The build must be recorded first.
 func (c *Catalog) MarkRecipesSynced(ctx context.Context, build string, at time.Time) error {
 	n, err := c.q.MarkRecipesSynced(ctx, db.MarkRecipesSyncedParams{Build: build, RecipesSyncedAt: &at})
@@ -143,6 +146,24 @@ func (c *Catalog) SaveRecipe(ctx context.Context, r catalog.Recipe, at time.Time
 		}
 		return nil
 	})
+}
+
+// DeleteRecipesFetchedBefore deletes the professions, skill tiers and recipes
+// fetched before t, in one transaction. It returns how many recipes were that old.
+func (c *Catalog) DeleteRecipesFetchedBefore(ctx context.Context, t time.Time) (int64, error) {
+	var n int64
+	err := pgx.BeginFunc(ctx, c.pool, func(tx pgx.Tx) error {
+		q := c.q.WithTx(tx)
+		var err error
+		if n, err = q.DeleteRecipesFetchedBefore(ctx, t); err != nil {
+			return err
+		}
+		if err := q.DeleteSkillTiersFetchedBefore(ctx, t); err != nil {
+			return err
+		}
+		return q.DeleteProfessionsFetchedBefore(ctx, t)
+	})
+	return n, err
 }
 
 // itemParams converts an item to its row.

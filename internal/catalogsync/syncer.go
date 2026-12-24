@@ -29,17 +29,22 @@ type API interface {
 type Store interface {
 	UnknownItemIDs(ctx context.Context, max int) ([]int32, error)
 	MissingItemsDue(ctx context.Context, now time.Time, max int) ([]int32, error)
-	StaleItemIDs(ctx context.Context, max int) ([]int32, error)
+	StaleItemIDs(ctx context.Context, fetchedBefore time.Time, max int) ([]int32, error)
 	SaveItem(ctx context.Context, it catalog.Item, at time.Time) error
 	MarkMissing(ctx context.Context, id int32, at, retryAfter time.Time) error
 	RecordBuild(ctx context.Context, build string, at time.Time) (isNew bool, err error)
 	LatestBuild(ctx context.Context) (string, error)
-	RecipesSynced(ctx context.Context, build string) (bool, error)
+	RecipesSyncedAt(ctx context.Context, build string) (time.Time, error)
 	MarkRecipesSynced(ctx context.Context, build string, at time.Time) error
 	SaveProfession(ctx context.Context, p catalog.Profession, at time.Time) error
 	SaveSkillTier(ctx context.Context, st catalog.SkillTier, at time.Time) error
 	SaveRecipe(ctx context.Context, r catalog.Recipe, at time.Time) error
+	DeleteRecipesFetchedBefore(ctx context.Context, t time.Time) (int64, error)
 }
+
+// maxAge is the age at which stored data is fetched again. The API terms allow
+// 30 days; the job runs weekly, so this leaves room for one missed run.
+const maxAge = 15 * 24 * time.Hour
 
 // Config tunes the syncer. The zero value of a field means its default.
 type Config struct {
@@ -78,9 +83,9 @@ func New(api API, db Store, cfg Config, log *slog.Logger) *Syncer {
 	return &Syncer{api: api, db: db, cfg: cfg.withDefaults(), log: log, now: time.Now, pause: sleep}
 }
 
-// Sync records the current data build, walks the recipes if this build
-// hasn't had a complete walk, then fetches every item that is unknown,
-// due a retry, or stale after a build change. It stops at the first API or
+// Sync records the current data build, walks the recipes if this build has had
+// no complete walk within maxAge, then fetches every item that is unknown, due
+// a retry, or stale (from an older build or past maxAge). It stops at the first API or
 // database error. The summary covers what was done, even on error.
 func (s *Syncer) Sync(ctx context.Context) (Summary, error) {
 	s.sum = Summary{}

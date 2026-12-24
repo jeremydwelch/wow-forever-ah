@@ -39,12 +39,12 @@ func (s *Syncer) syncItems(ctx context.Context) error {
 }
 
 // itemsDue returns up to Batch item IDs to fetch: unknown items first, then
-// missing items due a retry, then items stale after a build change.
+// missing items due a retry, then stale items.
 func (s *Syncer) itemsDue(ctx context.Context) ([]int32, error) {
 	sources := []func(n int) ([]int32, error){
 		func(n int) ([]int32, error) { return s.db.UnknownItemIDs(ctx, n) },
 		func(n int) ([]int32, error) { return s.db.MissingItemsDue(ctx, s.now(), n) },
-		func(n int) ([]int32, error) { return s.db.StaleItemIDs(ctx, n) },
+		func(n int) ([]int32, error) { return s.db.StaleItemIDs(ctx, s.now().Add(-maxAge), n) },
 	}
 	var ids []int32
 	for _, src := range sources {

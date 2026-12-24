@@ -61,7 +61,8 @@ func TestSyncRecipesStopsOnOtherErrors(t *testing.T) {
 	}
 }
 
-// Recipes are walked once per build; a failed walk is retried next run.
+// Recipes are walked once per build until maxAge; a failed walk is retried next
+// run.
 func TestSyncRecipesFor(t *testing.T) {
 	api := firstAid()
 	st := newFakeStore()
@@ -70,11 +71,11 @@ func TestSyncRecipesFor(t *testing.T) {
 
 	api.recipeErr = map[int64]error{1839: errors.New("down")}
 	s := newTestSyncer(api, st, t0)
-	if err := s.syncRecipesFor(ctx, build1); err == nil || st.synced[build1] {
+	if err := s.syncRecipesFor(ctx, build1); err == nil || !st.synced[build1].IsZero() {
 		t.Fatalf("failed walk: err %v, synced %v", err, st.synced[build1])
 	}
 	api.recipeErr = nil
-	if err := s.syncRecipesFor(ctx, build1); err != nil || !st.synced[build1] || !s.sum.RecipesWalked {
+	if err := s.syncRecipesFor(ctx, build1); err != nil || !st.synced[build1].Equal(t0) || !s.sum.RecipesWalked {
 		t.Fatalf("retry: err %v, synced %v", err, st.synced[build1])
 	}
 	s.sum = Summary{}
@@ -83,5 +84,16 @@ func TestSyncRecipesFor(t *testing.T) {
 	}
 	if n := api.count("professions"); n != 2 {
 		t.Errorf("profession index fetched %d times, want 2", n)
+	}
+}
+
+// An empty answer from the API must not delete every stored recipe.
+func TestSyncRecipesForRejectsEmptyWalk(t *testing.T) {
+	api := firstAid()
+	api.recipes = nil
+	st := newFakeStore()
+	st.builds = []string{build1}
+	if err := newTestSyncer(api, st, t0).syncRecipesFor(context.Background(), build1); err == nil || !st.synced[build1].IsZero() {
+		t.Errorf("err = %v, synced %v; want an error and no sync", err, st.synced[build1])
 	}
 }

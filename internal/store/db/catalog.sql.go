@@ -28,12 +28,42 @@ func (q *Queries) DeleteMissingItem(ctx context.Context, id int32) error {
 	return err
 }
 
+const deleteProfessionsFetchedBefore = `-- name: DeleteProfessionsFetchedBefore :exec
+DELETE FROM catalog.professions WHERE fetched_at < $1
+`
+
+func (q *Queries) DeleteProfessionsFetchedBefore(ctx context.Context, fetchedBefore time.Time) error {
+	_, err := q.db.Exec(ctx, deleteProfessionsFetchedBefore, fetchedBefore)
+	return err
+}
+
 const deleteRecipeReagents = `-- name: DeleteRecipeReagents :exec
 DELETE FROM catalog.recipe_reagents WHERE recipe_id = $1
 `
 
 func (q *Queries) DeleteRecipeReagents(ctx context.Context, recipeID int32) error {
 	_, err := q.db.Exec(ctx, deleteRecipeReagents, recipeID)
+	return err
+}
+
+const deleteRecipesFetchedBefore = `-- name: DeleteRecipesFetchedBefore :execrows
+DELETE FROM catalog.recipes WHERE fetched_at < $1
+`
+
+func (q *Queries) DeleteRecipesFetchedBefore(ctx context.Context, fetchedBefore time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteRecipesFetchedBefore, fetchedBefore)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteSkillTiersFetchedBefore = `-- name: DeleteSkillTiersFetchedBefore :exec
+DELETE FROM catalog.skill_tiers WHERE fetched_at < $1
+`
+
+func (q *Queries) DeleteSkillTiersFetchedBefore(ctx context.Context, fetchedBefore time.Time) error {
+	_, err := q.db.Exec(ctx, deleteSkillTiersFetchedBefore, fetchedBefore)
 	return err
 }
 
@@ -133,29 +163,35 @@ func (q *Queries) MissingItemsDue(ctx context.Context, arg MissingItemsDueParams
 	return items, nil
 }
 
-const recipesSynced = `-- name: RecipesSynced :one
-SELECT (recipes_synced_at IS NOT NULL)::boolean AS synced FROM catalog.builds WHERE build = $1
+const recipesSyncedAt = `-- name: RecipesSyncedAt :one
+SELECT recipes_synced_at FROM catalog.builds WHERE build = $1
 `
 
-// Whether build has had a complete recipe walk.
-func (q *Queries) RecipesSynced(ctx context.Context, build string) (bool, error) {
-	row := q.db.QueryRow(ctx, recipesSynced, build)
-	var synced bool
-	err := row.Scan(&synced)
-	return synced, err
+// When build's last complete recipe walk started, NULL if it had none.
+func (q *Queries) RecipesSyncedAt(ctx context.Context, build string) (*time.Time, error) {
+	row := q.db.QueryRow(ctx, recipesSyncedAt, build)
+	var recipes_synced_at *time.Time
+	err := row.Scan(&recipes_synced_at)
+	return recipes_synced_at, err
 }
 
 const staleItemIDs = `-- name: StaleItemIDs :many
 SELECT id FROM catalog.items
 WHERE fetched_at < (SELECT max(first_seen) FROM catalog.builds)
+   OR fetched_at < $1
 ORDER BY id
-LIMIT $1
+LIMIT $2
 `
 
-// Stored items fetched before the newest build was first seen: after a game
-// update, every item is fetched again. Lowest IDs first.
-func (q *Queries) StaleItemIDs(ctx context.Context, maxIds int32) ([]int32, error) {
-	rows, err := q.db.Query(ctx, staleItemIDs, maxIds)
+type StaleItemIDsParams struct {
+	FetchedBefore time.Time
+	MaxIds        int32
+}
+
+// Stored items fetched before the newest build was first seen, or before
+// fetched_before. Lowest IDs first.
+func (q *Queries) StaleItemIDs(ctx context.Context, arg StaleItemIDsParams) ([]int32, error) {
+	rows, err := q.db.Query(ctx, staleItemIDs, arg.FetchedBefore, arg.MaxIds)
 	if err != nil {
 		return nil, err
 	}

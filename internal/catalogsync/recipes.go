@@ -8,18 +8,26 @@ import (
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 )
 
-// syncRecipesFor walks the recipes unless build already had a complete
-// walk, and marks it done when the walk completes.
+// syncRecipesFor walks the recipes unless build had a complete walk within
+// maxAge. After a complete walk it deletes what the walk didn't save, because
+// the API no longer has it.
 func (s *Syncer) syncRecipesFor(ctx context.Context, build string) error {
-	done, err := s.db.RecipesSynced(ctx, build)
-	if err != nil || done {
+	start := s.now()
+	last, err := s.db.RecipesSyncedAt(ctx, build)
+	if err != nil || start.Sub(last) < maxAge {
 		return err
 	}
 	s.sum.RecipesWalked = true
 	if err := s.syncRecipes(ctx); err != nil {
 		return err
 	}
-	return s.db.MarkRecipesSynced(ctx, build, s.now())
+	if s.sum.RecipesSaved == 0 {
+		return errors.New("recipe walk found no recipes; keeping the stored ones")
+	}
+	if s.sum.RecipesDeleted, err = s.db.DeleteRecipesFetchedBefore(ctx, start); err != nil {
+		return err
+	}
+	return s.db.MarkRecipesSynced(ctx, build, start)
 }
 
 // syncRecipes walks professions -> skill tiers -> recipes and saves each,

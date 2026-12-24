@@ -148,21 +148,24 @@ func TestStaleItemIDs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got, err := c.StaleItemIDs(ctx, 10); err != nil || len(got) != 0 {
+	if got, err := c.StaleItemIDs(ctx, base, 10); err != nil || len(got) != 0 {
 		t.Fatalf("no builds: got %v, %v; want none", got, err)
 	}
 	if _, err := c.RecordBuild(ctx, "1.61.0_71000", base.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	got, err := c.StaleItemIDs(ctx, 10)
+	got, err := c.StaleItemIDs(ctx, base, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := []int32{1, 3}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v (fetched before the build, lowest first)", got, want)
 	}
-	if got, _ := c.StaleItemIDs(ctx, 1); !reflect.DeepEqual(got, []int32{1}) {
+	if got, _ := c.StaleItemIDs(ctx, base, 1); !reflect.DeepEqual(got, []int32{1}) {
 		t.Errorf("max 1: got %v", got)
+	}
+	if got, _ := c.StaleItemIDs(ctx, base.Add(3*time.Hour), 10); !reflect.DeepEqual(got, []int32{1, 2, 3}) {
+		t.Errorf("past the age limit: got %v, want all", got)
 	}
 }
 
@@ -206,11 +209,11 @@ func TestBuilds(t *testing.T) {
 	}
 }
 
-func TestRecipesSynced(t *testing.T) {
+func TestRecipesSyncedAt(t *testing.T) {
 	c, _, base := newCatalog(t)
 	ctx := context.Background()
-	if ok, err := c.RecipesSynced(ctx, "1.60.1_70399"); err != nil || ok {
-		t.Fatalf("unrecorded build: got %v, %v", ok, err)
+	if at, err := c.RecipesSyncedAt(ctx, "1.60.1_70399"); err != nil || !at.IsZero() {
+		t.Fatalf("unrecorded build: got %v, %v", at, err)
 	}
 	if err := c.MarkRecipesSynced(ctx, "1.60.1_70399", base); err == nil {
 		t.Error("marking an unrecorded build: want error")
@@ -218,14 +221,14 @@ func TestRecipesSynced(t *testing.T) {
 	if _, err := c.RecordBuild(ctx, "1.60.1_70399", base); err != nil {
 		t.Fatal(err)
 	}
-	if ok, _ := c.RecipesSynced(ctx, "1.60.1_70399"); ok {
+	if at, err := c.RecipesSyncedAt(ctx, "1.60.1_70399"); err != nil || !at.IsZero() {
 		t.Error("synced before marking")
 	}
 	if err := c.MarkRecipesSynced(ctx, "1.60.1_70399", base); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := c.RecipesSynced(ctx, "1.60.1_70399"); err != nil || !ok {
-		t.Errorf("after marking: got %v, %v", ok, err)
+	if at, err := c.RecipesSyncedAt(ctx, "1.60.1_70399"); err != nil || !at.Equal(base) {
+		t.Errorf("after marking: got %v, %v", at, err)
 	}
 }
 

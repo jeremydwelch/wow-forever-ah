@@ -78,16 +78,6 @@ before you start.
   Terraform keeps the existing jobs. Loop over job names in `deploy.yml`.
 - **Done when:** the plan shows no job destroyed or recreated.
 
-## Catalog refresh
-
-- **Why:** the API terms allow 30 days, but items and recipes are only refetched
-  after a game update. Between updates they get older than that.
-- **Where:** `StaleItemIDs` in `internal/store/queries/catalog.sql`, and
-  `syncRecipesFor` in `internal/catalogsync/recipes.go`.
-- **Do:** also refresh rows that would pass 30 days before the next weekly run,
-  allowing for one missed run. Delete rows the API no longer has.
-- **Done when:** a test with a fake clock shows nothing over 30 days old.
-
 ## Measure listing lifetimes
 
 - **Why:** the [sales rules](sales-inference.md) assume auctions last 12, 24 or 48
