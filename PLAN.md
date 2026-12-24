@@ -91,13 +91,12 @@ wow-forever-ah/
     analysis/   # pure functions: stats, market value, sales inference, flips, crafts. Heavily unit-tested.
     httpapi/    # REST handlers, admin auth, caching headers
     config/
-  migrations/   # goose SQL migrations (embedded; applied at startup or by cmd/migrate)
+  migrations/   # goose SQL migrations (embedded; applied by cmd/migrate)
   api/openapi.yaml   # API contract → generates the TS client for the web
   web/          # Vite + React + TS
   deploy/
     compose.yaml        # local dev
     firebase.json       # Hosting config, /api/* rewrite to Cloud Run (or at the repo root)
-  testdata/     # golden fixtures, recorded API payloads (scrubbed)
 ```
 
 ### 5.2 Database: PostgreSQL (docker locally, Cloud SQL in production)
@@ -112,7 +111,7 @@ wow-forever-ah/
 - `timestamptz`, `jsonb` (e.g. raw `bonus_lists`, settings), BRIN indexes on append-only time columns.
 - Concurrent readers and writers across separate containers.
 
-**Portability rule: plain Postgres + built-in features only.** No extensions on the critical path (no TimescaleDB, pg_partman or pg_cron), because hosted providers differ in which extensions they offer (e.g. Supabase has deprecated TimescaleDB on PG17; Neon only offers its Apache-licensed subset). Partition creation and dropping, rollups and retention run as Go jobs in the analyzer. Target **Postgres 17**, and make sure the hosted choice supports it.
+**Portability rule: plain Postgres + built-in features only.** No extensions on the critical path (no TimescaleDB, pg_partman or pg_cron), because hosted providers differ in which extensions they offer (e.g. Supabase has deprecated TimescaleDB on PG17; Neon only offers its Apache-licensed subset). Each job creates and drops the partitions of the data it owns: the scraper for `raw`, the analyzer for `derived`. Target **Postgres 17**, and make sure the hosted choice supports it.
 
 **Where it runs:**
 1. **Docker, local** (default): the `db` service in compose, data on a named volume. Free.
@@ -140,7 +139,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 - `raw.listing_versions` (house_id, listing_id, item_id, variant_key, bonus_lists jsonb, qty, unit_price, buyout, time_left, valid_from_snapshot, valid_to_snapshot NULL = still open, observed_from, observed_to). **Partitioned daily by `observed_from`.** A listing that disappears simply has its last version closed. *Why it disappeared* is inference, so it lives in `derived`.
 - `raw.houses` (region, house_id, faction, api_name, first_seen). Discovered from the index; houses are region-wide, so no ruleset in the key. The API gives no grouping; which houses belong together comes only from `app.house_rulesets`.
 - `raw.rulesets` (region, ruleset_id, name, status). From `/data/wow/ruleset/{id}`.
-- **Raw payload files (belt and braces):** the scraper also writes each gzipped API response to `data/payloads/{region}/{house}/{kind}/{fetched_at}.json.gz`, kept ~7 days locally. That's enough to replay ingest if a *scraper* parsing bug is found. Never copied off the box (API terms §2(r)).
+- **Raw payload files (belt and braces):** the scraper also writes each gzipped API response to `{region}/{house}/{kind}/{fetched_at}.json.gz`, kept 7 days: in a Docker volume locally, in a private Cloud Storage bucket in production. That's enough to replay ingest if a *scraper* parsing bug is found. Never published (API terms §2(e), §2(h)).
 - **Retention:** `raw.listing_versions` is **partitioned daily**; a retention job drops partitions older than `app.settings.raw_retention_days` (default **29**, so nothing passes the 30 days in API terms §2(r)). A listing lives at most 48h, so a version's `observed_from` is never far from its close. No long-term archive.
 
 #### Derived layer: rebuildable
@@ -223,13 +222,12 @@ Recommended stack, chosen for someone new to frontend work: lots of documentatio
 - **Repo:** `github.com/jeremydwelch/wow-forever-ah`, **public**. On public repos, GitHub Actions minutes on standard Linux runners are free and unlimited. Nothing secret lives in the repo: Blizzard credentials, DB passwords and the admin token go in `.env` locally and in Google Secret Manager in production. GitHub Actions logs in to Google Cloud with Workload Identity Federation (no stored keys).
 - **`ci.yml`** (every PR and push to `main`), already committed:
   - A `detect` job, so Go and web jobs skip themselves until `go.mod` / `web/package.json` exist.
-  - **Go:** `gofmt` check, `go vet`, golangci-lint, `go test -race` with a `postgres:17` service container (`TEST_DATABASE_URL`) for store, migration, round-trip and role-permission tests, `go build`.
+  - **Go:** `make verify` (gofmt, build, vet, `sqlc diff`, golangci-lint, `go test -race`), with a `postgres:17` service container (`TEST_DATABASE_URL`) for store, migration, round-trip and role-permission tests.
   - **Web:** `npm ci`, typecheck, lint, Vitest, `vite build`.
   - To add: a migration up/down check, and an "OpenAPI → generated TS client is up to date" check (regenerate and fail on `git diff`).
-- **Tests never call Blizzard.** They use the scrubbed recorded payloads in `testdata/` and the synthetic market generator. Optional later: a nightly scheduled "API smoke test" workflow that uses repo secrets to confirm the endpoints still answer (secrets aren't exposed to fork PRs).
-- **`images.yml`** (Phase 3+): on push to `main` and on version tags, build the Go image (`linux/amd64`, what Cloud Run runs) and push it to Artifact Registry, tagged with the commit SHA.
-- **`release.yml`:** on push to `main`, applies Terraform (`terraform.yml`), then deploys (`deploy.yml`), each after approval in the GitHub `production` environment and only if something changed. By Phase 5, `deploy.yml` runs the `migrate` job, updates the Cloud Run service and jobs to the new image, deploys the web build with `firebase deploy`, then checks `/api/v1/status`.
-- **Dependabot:** GitHub Actions now; add `gomod`, `npm` (`/web`) and `docker` once those manifests exist. **CodeQL** (free on public repos) for Go and TypeScript once there's code.
+- **Tests never call Blizzard.** They use the scrubbed recorded payloads in `internal/blizzard/testdata/` and the synthetic market generator. Optional later: a nightly scheduled "API smoke test" workflow that uses repo secrets to confirm the endpoints still answer (secrets aren't exposed to fork PRs).
+- **`release.yml`:** on push to `main`, applies Terraform (`terraform.yml`), then deploys (`deploy.yml`), each after approval in the GitHub `production` environment and only if something changed. `deploy.yml` builds the Go image, pushes it to Artifact Registry tagged with the commit SHA, runs the `migrate` job, then updates the other Cloud Run jobs to the new image. By Phase 5 it also updates the API service, deploys the web build with `firebase deploy`, then checks `/api/v1/status`.
+- **Dependabot:** GitHub Actions, Go modules and Terraform now; add `npm` (`/web`) and `docker`. **CodeQL** (free on public repos) for Go and TypeScript once there's code.
 - **Branch protection on `main`** once CI has real jobs: require PRs and passing CI; no force pushes.
 - License: not chosen yet (open question §9).
 
@@ -270,7 +268,7 @@ Decided 2026-12-22: everything on Google Cloud, one region (`us-west1`), except 
    - Identify the owner's own Horde house (compare against the in-game AH).
    - Save a few scrubbed payloads to `testdata/`.
    - *Done when:* a short findings note in `docs/discovery.md` answers each VERIFY above.
-1. **Skeleton + scraper + DB:** repo, compose, migrations, `raw`/`catalog`/`derived`/`app` schemas with per-service DB roles, partitioned tables, token handling, all US houses ingested as listing versions, payload files, partition maintenance, health and metrics. Store tests run against real Postgres (testcontainers-go). *Acceptance:* **round-trip test: every snapshot reconstructed from `raw.listing_versions` matches the original payload exactly**; the analyzer role can't write to `raw` (test it); 24h of consecutive snapshots with no duplicates; restarts resume cleanly; the stack runs against both the docker DB and Cloud SQL by changing only `DATABASE_URL`; projected storage at the configured retention is documented and used to size Cloud SQL.
+1. **Skeleton + scraper + DB:** repo, compose, migrations, `raw`/`catalog`/`derived`/`app` schemas with per-service DB roles, partitioned tables, token handling, all US houses ingested as listing versions, payload files, partition maintenance, alerts. Store tests run against real Postgres. *Acceptance:* **round-trip test: every snapshot reconstructed from `raw.listing_versions` matches the original payload, except `time_left`** (§5.2); the analyzer role can't write to `raw` (test it); 24h of consecutive snapshots with no duplicates; restarts resume cleanly; the stack runs against both the docker DB and Cloud SQL by changing only `DATABASE_URL`; projected storage at the configured retention is documented and used to size Cloud SQL.
 2. **Analyzer v1:** per-snapshot stats, sales inference, market value, flips; run-once job over unanalyzed snapshots, rollups; synthetic market generator; golden-fixture tests. `reprocess` command and versioned rebuild with pointer flip. *Acceptance:* deterministic outputs on fixtures; reprocessing a snapshot is idempotent; **truncating `derived` and running a full reprocess gives identical results** to the live run.
 3. **API + Web v1:** OpenAPI contract, generated TS client, house picker, item search/detail charts, deals table, status page, admin area with commands. *Acceptance:* runs fully under `docker compose up` locally.
 4. **Catalog + crafting:** the `cmd/catalog` job: item metadata and icons; professions, skill tiers and recipes from `static-forever-us` (confirmed available); craft profit, using the vendor item list.

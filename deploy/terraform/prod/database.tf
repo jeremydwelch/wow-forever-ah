@@ -24,8 +24,9 @@ resource "google_sql_database_instance" "main" {
 
     deletion_protection_enabled = true
 
-    # Backups hold Blizzard API data, so they must stay inside the 30-day
-    # limit (API terms §2(r)) and not outlive the instance.
+    # Backups hold Blizzard API data, so they must not outlive the instance.
+    # The oldest holds data past the 30-day limit, which the owner accepted
+    # (PLAN.md §5.2, Backups).
     retain_backups_on_delete = false
     backup_configuration {
       enabled    = true

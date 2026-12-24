@@ -12,7 +12,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 - probe: measure listing lifetimes and `time_left` bands from payload files ([brief](docs/briefs.md#measure-listing-lifetimes))
 - gcp: delete `deploy/terraform/prod/moved.tf`, once a Release run has applied it
-- docs: fix statements that contradict the code ([brief](docs/briefs.md#docs-that-contradict-the-code))
 - docs: split PLAN.md by component ([brief](docs/briefs.md#split-planmd))
 - claude: block reading `.env`, format Go on edit ([brief](docs/briefs.md#claude-guardrails))
 - blizzard: retry token requests, cap `Retry-After`, split `Client.do` ([brief](docs/briefs.md#api-client-retries))
