@@ -29,7 +29,7 @@ partitions are dropped, not deleted from.
 | `derived` | analyzer only | api | sales inference, stats, rollups, market values, deals, crafts | **disposable**: can be truncated and rebuilt from `raw` + `catalog` + `app.settings` |
 | `app` | api (admin), services | all | settings, commands, house labels, analysis runs | small operational state |
 
-DB roles: `ah_scraper` (write `raw` only), `ah_catalog` (write `catalog`, read item IDs from `raw.listing_versions`), `ah_analyzer` (read-only on `raw`/`catalog`, write `derived`), `ah_api` (read-only on `derived`/`catalog`, write `app`). A buggy analyzer physically can't damage raw data. With a hosted DB, create the same roles (all providers support plain `CREATE ROLE`/`GRANT`).
+DB roles: `ah_scraper` (write `raw` only), `ah_catalog` (write `catalog`, read item IDs from `raw.listing_versions`), `ah_analyzer` (read-only on `raw`/`catalog`, write `derived` and its own progress in `app`), `ah_api` (read-only on `derived`/`catalog`, write `app`). A buggy analyzer physically can't damage raw data. With a hosted DB, create the same roles (all providers support plain `CREATE ROLE`/`GRANT`).
 
 ## Raw layer: lossless but compact
 Storing every listing in every snapshot (`listing_observations`) is wasteful, because most listings are unchanged between polls. Instead, store **listing versions**: a new row only when a listing appears or one of its fields changes (qty on partial commodity buys), and close the previous version's range. **Any snapshot can be reconstructed** as "versions valid at snapshot N", except that `time_left` is the band the listing had when its version started: band changes alone don't make a new version. Measured 2026-12-18, they were 38% of all new versions; listings that vanish are 61%. Versions are about 3× smaller than per-snapshot rows (measured, not the 5–10× first guessed).
@@ -42,18 +42,19 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 - **Retention:** `raw.listing_versions` is **partitioned daily**; a retention job drops partitions older than `app.settings.raw_retention_days` (default **29**, so nothing passes the 30 days in API terms §2(r)). A listing lives at most 48h, so a version's `observed_from` is never far from its close. No long-term archive.
 
 ## Derived layer: rebuildable
-Every derived row carries `analysis_version` (a code-defined constant, bumped whenever logic changes) and `run_id`.
-- `derived.listing_outcomes` (house_id, kind, listing_id, snapshot_id, outcome sold|expired|cancelled|unknown, est_sold_qty, confidence low|medium|high). One row per listing that went away or was partly bought, keyed to the snapshot that showed it
-- `derived.item_stats_snapshot` (snapshot_id, observed_at, house_id, item_id, variant_key, min, p10, p25, median, total_qty, listing_count, est_sold_qty). **Partitioned daily; retention 30 days** (setting).
-- `derived.item_stats_daily`. Built from raw, not from the hourly stats. Retention is a setting (`daily_stats_retention_days`, default unlimited) **pending Blizzard's answer on aggregates** ([open question 4](../../PLAN.md#open-questions)); if they count as Data, set it to 30. Days older than raw retention can't be rebuilt, so a full reprocess only rewrites the raw window and leaves older daily rows untouched.
-- `derived.market_values` (house_id, item_id, variant_key, value, baseline_7/14/30d, volatility, confidence, computed_at)
-- `derived.flip_deals`, `derived.craft_profits` (house_id, …, computed_at, snapshot_id). Replaced on each analysis run.
-- `app.analysis_runs` (run_id, analysis_version, scope house/time range, started, finished, status)
+Every derived row carries `analysis_version` (a code-defined constant, bumped whenever logic changes). A snapshot's results come from one run, so its `run_id` is only in `app.snapshot_progress`.
+- `derived.listing_outcomes` (snapshot_id, listing_id, observed_at, house_key, kind, outcome sold|expired|cancelled|unknown, est_sold_qty, confidence low|medium|high). One row per listing that went away or was partly bought, keyed to the snapshot that showed it.
+- `derived.item_stats_snapshot` (snapshot_id, observed_at, house_key, item_id, variant_key, min, p10, p25, median, total_qty, listing_count, est_sold_qty). Prices are per unit.
+- Both are **partitioned daily by `observed_at`** (the snapshot's `last_modified`, or `fetched_at` without one) and dropped after `app.settings.hourly_stats_retention_days` (default **29**, like raw). The analyzer calls `derived.ensure_partitions` and `derived.apply_retention`, which run as the owner.
+- `derived.item_stats_daily` (planned). Built from raw, not from the hourly stats. Retention is a setting (`daily_stats_retention_days`, default unlimited) **pending Blizzard's answer on aggregates** ([open question 4](../../PLAN.md#open-questions)); if they count as Data, set it to 30. Days older than raw retention can't be rebuilt, so a full reprocess only rewrites the raw window and leaves older daily rows untouched.
+- `derived.market_values` (planned; house_id, item_id, variant_key, value, baseline_7/14/30d, volatility, confidence, computed_at)
+- `derived.flip_deals`, `derived.craft_profits` (planned; house_id, …, computed_at, snapshot_id). Replaced on each analysis run.
+- `app.analysis_runs` (run_id, analysis_version, started_at, finished_at, status running|ok|failed). Reprocessing will add its scope, and flips the settings used.
 
 Catalog and app:
 - `catalog.items` (id, name, quality, class, subclass, icon_url, vendor_sell_price, purchase_price, purchase_quantity, is_commodity, source_namespace, static_build, fetched_at), `catalog.professions`, `catalog.skill_tiers`, `catalog.recipes` (id, name, profession, skill tier, crafted_item_id, crafted_quantity), `catalog.recipe_reagents` (recipe_id, item_id, quantity); all tagged with the `static_build` they came from
 - `app.house_rulesets` (house_id, ruleset_id, confirmed_by, confirmed_at). Admin-editable, because the API doesn't say which ruleset a house belongs to; confirmed in game. The UI shows "Normal · Horde" instead of "house 113"; an unmapped house shows "House 114 · Horde" (faction from the API name).
-- `app.settings` (AH cut %, deposit rules, thresholds; per-house overrides), `app.commands`, `app.snapshot_progress` (snapshot_id, analyzed_at, analysis_version). Analyzer bookkeeping lives here, not in `raw`.
+- `app.settings` (AH cut %, deposit rules, thresholds; per-house overrides), `app.commands`, `app.snapshot_progress` (snapshot_id, analysis_version, run_id, analyzed_at), deleted with its snapshot. Analyzer bookkeeping lives here, not in `raw`.
 
 ## Storage and backups
 

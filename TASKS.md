@@ -11,19 +11,18 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 ### Before the analyzer
 
 - probe: measure listing lifetimes and `time_left` bands from payload files ([brief](docs/briefs.md#measure-listing-lifetimes))
-- claude: correct the `add-migration` and `add-job` skills after their first real use
+- claude: correct the `add-job` skill after its first real use
 
 ### Analyzer v1
 
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
-- store: migration for the outcome, stats and progress tables, with daily partitions
 - analysis: pure price stats per item and snapshot
 - analysis: pure sales inference ([rules](docs/sales-inference.md))
 - store: query for the earlier versions of listings that went away
 - analyzer: run-once job over unprocessed snapshots, oldest first
-- analyzer: create and drop derived partitions
-- analyzer: daily rollups, built from raw
+- analyzer: create and drop derived partitions with the functions in `migrations/00008_analyzer.sql`
+- analyzer: daily rollups, built from raw, with their `derived.item_stats_daily` table
 - gcp: analyzer as a Cloud Run job, every 15 minutes
 - analysis: synthetic market generator for tests
 - analysis: market value with confidence

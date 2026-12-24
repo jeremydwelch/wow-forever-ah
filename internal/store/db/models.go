@@ -10,6 +10,14 @@ import (
 	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 )
 
+type AppAnalysisRun struct {
+	RunID           int32
+	AnalysisVersion int16
+	StartedAt       time.Time
+	FinishedAt      *time.Time
+	Status          string
+}
+
 type AppHouseRuleset struct {
 	Region      string
 	HouseID     int32
@@ -25,6 +33,13 @@ type AppSetting struct {
 	Note      *string
 	UpdatedAt time.Time
 	UpdatedBy string
+}
+
+type AppSnapshotProgress struct {
+	SnapshotID      int64
+	AnalysisVersion int16
+	RunID           int32
+	AnalyzedAt      time.Time
 }
 
 type CatalogBuild struct {
@@ -93,6 +108,34 @@ type CatalogSkillTier struct {
 	MaxSkill     int16
 	StaticBuild  string
 	FetchedAt    time.Time
+}
+
+type DerivedItemStatsSnapshot struct {
+	SnapshotID      int64
+	ObservedAt      time.Time
+	MinPrice        *int64
+	P10Price        *int64
+	P25Price        *int64
+	MedianPrice     *int64
+	TotalQty        int64
+	EstSoldQty      int64
+	ItemID          int32
+	ListingCount    int32
+	HouseKey        int16
+	AnalysisVersion int16
+	VariantKey      string
+}
+
+type DerivedListingOutcome struct {
+	SnapshotID      int64
+	ListingID       int64
+	ObservedAt      time.Time
+	EstSoldQty      int32
+	HouseKey        int16
+	AnalysisVersion int16
+	Confidence      int16
+	Kind            interface{}
+	Outcome         interface{}
 }
 
 type RawHouse struct {

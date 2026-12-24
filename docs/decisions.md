@@ -5,6 +5,8 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-24 | Keep hourly stats and listing outcomes 29 days, like raw data | Same limit, and whole days are deleted here too |
+| 2026-12-24 | Derived rows don't store `run_id`; `app.snapshot_progress` does | One run writes all of a snapshot's rows, and these are the largest derived tables |
 | 2026-12-24 | Accept that backups can hold data up to about 37 days old | We read the 30-day limit as covering the live database. Risk: Blizzard reads it as covering backups too |
 | 2026-12-24 | Keep raw data 29 days, not 30 | Retention deletes whole days, so 30 would overshoot the limit |
 | 2026-12-24 | The suspect check counts suspect snapshots in its median | A drop that lasts becomes normal after 4 hours instead of being ignored forever |
