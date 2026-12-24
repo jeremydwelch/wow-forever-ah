@@ -70,16 +70,6 @@ before you start.
 - **Needs:** [API client retries](#api-client-retries).
 - **Done when:** CI fails on a function over 15, and CLAUDE.md gives the limit.
 
-## Shared job startup
-
-- **Why:** `cmd/scraper` and `cmd/catalog` repeat the same untested startup code.
-  The analyzer would be a third copy.
-- **Do:** move it to one small package. Keep Blizzard credentials optional, since
-  the analyzer needs none. Every job logs JSON and ends with "run finished", which
-  the scraper's dashboard already reads.
-- **Done when:** each `main.go` holds only what's special to it, and startup is
-  tested once.
-
 ## Terraform job module
 
 - **Why:** each job repeats about 60 lines. The catalog and analyzer would make four
@@ -126,8 +116,8 @@ before you start.
   again.
 - **Do:** three short skills: add a migration and query, add a run-once job, open a
   PR.
-- **Needs:** [make verify](#make-verify), [shared job startup](#shared-job-startup)
-  and [Terraform job module](#terraform-job-module).
+- **Needs:** [make verify](#make-verify) and
+  [Terraform job module](#terraform-job-module).
 - **Done when:** each has been used once on real work and corrected.
 
 ## Directory rules

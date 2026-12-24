@@ -1,8 +1,7 @@
 package catalogsync
 
 import (
-	"fmt"
-	"io"
+	"log/slog"
 	"time"
 )
 
@@ -40,30 +39,12 @@ func (s Summary) ItemsFetched() int {
 	return n
 }
 
-// Print writes the summary for a person to read.
-func (s Summary) Print(w io.Writer, forever, classic string) {
-	fmt.Fprintf(w, "catalog sync took %s\n", s.Took.Round(time.Second))
-	fmt.Fprintf(w, "  build    %s\n", s.buildLine())
-	fmt.Fprintf(w, "  recipes  %s\n", s.recipesLine())
-	fmt.Fprintf(w, "  items    %d fetched: %d from %s, %d from %s, %d missing, %d invalid\n",
-		s.ItemsFetched(), s.ItemsFound[forever], forever, s.ItemsFound[classic], classic, s.ItemsMissing, s.ItemsInvalid)
-}
-
-func (s Summary) buildLine() string {
-	switch {
-	case s.Build == "":
-		return "unknown (not checked)"
-	case s.NewBuild && s.PreviousBuild != "":
-		return fmt.Sprintf("%s (NEW, was %s: items refreshed; re-check the vendor item list with `probe reagents`)", s.Build, s.PreviousBuild)
-	case s.NewBuild:
-		return s.Build + " (first seen)"
-	}
-	return s.Build + " (unchanged)"
-}
-
-func (s Summary) recipesLine() string {
-	if !s.RecipesWalked {
-		return "already synced for this build"
-	}
-	return fmt.Sprintf("walked: %d saved, %d skipped", s.RecipesSaved, s.RecipesSkipped)
+// LogValue logs the summary as a group.
+func (s Summary) LogValue() slog.Value {
+	return slog.GroupValue(
+		slog.String("build", s.Build), slog.Bool("new_build", s.NewBuild),
+		slog.Bool("recipes_walked", s.RecipesWalked), slog.Int("recipes_saved", s.RecipesSaved), slog.Int("recipes_skipped", s.RecipesSkipped),
+		slog.Int("items_fetched", s.ItemsFetched()), slog.Any("items_found", s.ItemsFound),
+		slog.Int("items_missing", s.ItemsMissing), slog.Int("items_invalid", s.ItemsInvalid),
+		slog.Int("took_seconds", int(s.Took.Round(time.Second).Seconds())))
 }
