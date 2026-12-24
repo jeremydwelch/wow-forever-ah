@@ -15,6 +15,8 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 ### Analyzer v1
 
+**On hold** until the owner agrees on the [plan](docs/design/analyzer-plan.md): don't start these.
+
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
 - store: migration for the outcome, stats and progress tables, with daily partitions

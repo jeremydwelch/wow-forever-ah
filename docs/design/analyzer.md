@@ -1,6 +1,6 @@
 # Analyzer (`cmd/analyzer`)
 
-Not built yet. Tables: [data model](data-model.md#derived-layer-rebuildable).
+**Under review:** see the [draft plan](analyzer-plan.md). Not built yet. Tables: [data model](data-model.md#derived-layer-rebuildable).
 
 A run-once job: processes every `raw.snapshots` row with no matching `app.snapshot_progress` row, oldest first, then exits. Cloud Scheduler runs it every ~15 min; locally, compose or `make analyze`. Reads `raw` and `catalog` only; writes `derived` only. Also owns derived maintenance: create upcoming partitions, drop expired derived partitions, daily rollups (from raw). Supports [`reprocess`](#reprocessing). Every function in `internal/analysis` is pure and unit-tested with golden fixtures.
 - **Per-snapshot stats:** price percentiles and depth per item/variant per house.
