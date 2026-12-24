@@ -4,14 +4,6 @@ Context for tasks in [TASKS.md](../TASKS.md) that need more than one line. The P
 that finishes a task deletes its brief. Written 2026-12-24: check against the code
 before you start.
 
-## Complexity limit
-
-- **Why:** nothing checks that functions stay simple.
-- **Do:** split `run` in `cmd/migrate/main.go` (complexity 26), one function per
-  command. Then turn on `gocognit` with a limit of 15. Skip tests, generated code
-  and, for now, `cmd/probe`.
-- **Done when:** CI fails on a function over 15, and CLAUDE.md gives the limit.
-
 ## Measure listing lifetimes
 
 - **Why:** the [sales rules](sales-inference.md) assume auctions last 12, 24 or 48
@@ -62,7 +54,7 @@ before you start.
 - **Why:** they hold the most complex functions we're keeping:
   `buildReagentsReport` (42), `runFind` (31), `allRecipes` (27).
 - **Done when:** fetching, deciding and printing are separate, the deciding is
-  tested, and the [complexity limit](#complexity-limit) covers `cmd/probe`.
+  tested, and the complexity limit (`.golangci.yml`) covers `cmd/probe`.
 
 ## Ruleset names
 

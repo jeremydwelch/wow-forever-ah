@@ -1,6 +1,15 @@
 version: "2"
 linters:
+  enable:
+    - gocognit
+  settings:
+    gocognit:
+      min-complexity: 15 # the highest score allowed
   exclusions:
     presets:
       # Don't require checking errors from Close, Flush, fmt.Fprint* etc.
       - std-error-handling
+    rules:
+      # Tests may be long. The probe is a hand-run tool that predates the limit.
+      - path: (_test\.go$|^cmd/probe/)
+        linters: [gocognit]
