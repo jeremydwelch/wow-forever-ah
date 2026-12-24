@@ -86,7 +86,8 @@ func (c *Client) Region() string { return c.region }
 // DynamicNamespace is where Forever auction data lives.
 func (c *Client) DynamicNamespace() string { return "dynamic-forever-" + c.region }
 
-// StaticNamespace is the presumed namespace for Forever item/recipe data (unverified).
+// StaticNamespace is the namespace for Forever item and recipe data. About half
+// of the AH's gear is missing from it: see StaticClassicNamespace.
 func (c *Client) StaticNamespace() string { return "static-forever-" + c.region }
 
 // Response is a completed HTTP exchange. Non-2xx statuses are returned as

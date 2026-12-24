@@ -37,7 +37,7 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 - **All houses update together**, within ~30 s of each other: every `Last-Modified` in the run fell between :32:12 and :32:40 past the hour. Regular and commodities for a house update together. The minute isn't fixed for good, though: the 2026-12-14 `discover` run saw :29:38–:30:02. On 2026-12-23 it was :15:45–:16:00. **Decision (2026-12-23):** scrape on the hour and don't follow the minute; prices can be up to an hour old when scraped.
 - **Updates are visible within ~2.5 min.** Each change was first seen on the next 5-min poll, never later.
 - **Conditional requests work.** 7,920 × 304 Not Modified, 750 × 200 (30 initial fetches + 720 real changes). There were 0 "200 unchanged" responses, 0 stale CDN copies (despite `max-age=86400`) and 0 errors.
-- **Recommended scraper poll interval:** one full fetch per house per hour. Schedule the next poll at the house's last `Last-Modified` + 60 min + ~2 min margin. If that poll returns 304, retry every 1–2 min (conditional, so cheap) until it changes. If a house hasn't changed for ~70 min, fall back to polling every 5 min and log a warning. That works out to 24 snapshots per house per day, ~720 full fetches/day for the whole US region.
+- **What the scraper does with this:** one fetch per house per hour, started on the hour. It doesn't follow the update minute, which drifts. See [PLAN.md](../PLAN.md) §5.3.
 
 ## Static data (`probe static`, 2026-12-14)
 - **`static-forever-us` exists and has everything crafting needs.** → **Crafting is in scope.**

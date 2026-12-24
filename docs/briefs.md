@@ -4,23 +4,6 @@ Context for tasks in [TASKS.md](../TASKS.md) that need more than one line. The P
 that finishes a task deletes its brief. Written 2026-12-24: check against the code
 before you start.
 
-## Docs that contradict the code
-
-- **Why:** Claude trusts what it reads.
-- **Fix:**
-  - `README.md`: says Phase 0, but the scraper already has a release workflow.
-  - `PLAN.md` §5.4: catalog scheduling is Cloud Scheduler, not cron or Kubernetes.
-  - `PLAN.md` §5.9: plans an `images.yml`, but `deploy.yml` builds the image.
-  - `PLAN.md` §7 Phase 1: rebuilt snapshots are exact except for `time_left`.
-  - `PLAN.md` §5.2, `compose.yaml`, `payloads.go`: say payloads never leave the
-    machine. Production stores them in a Cloud Storage bucket.
-  - `docs/discovery.md`: its recommended poll interval is out of date. We run
-    hourly.
-  - `internal/blizzard/client.go`: calls `static-forever` unverified.
-  - `deploy/terraform/prod/database.tf`: says backups stay inside the 30-day
-    limit. They don't (`PLAN.md` §5.2, Backups).
-- **Done when:** each is fixed or removed. Don't reorganize here.
-
 ## Split PLAN.md
 
 - **Why:** it's 40 KB, and mixes design, decisions and finished work.

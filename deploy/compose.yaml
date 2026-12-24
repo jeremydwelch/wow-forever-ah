@@ -82,4 +82,4 @@ services:
 
 volumes:
   db-data:
-  payloads: # raw API documents, kept 7 days; never copied off the box (API terms §2(r))
+  payloads: # raw API documents, kept 7 days
