@@ -4,15 +4,6 @@ Context for tasks in [TASKS.md](../TASKS.md) that need more than one line. The P
 that finishes a task deletes its brief. Written 2026-12-24: check against the code
 before you start.
 
-## Claude guardrails
-
-- **Why:** "never print `.env`" and "run gofmt" are only written rules.
-- **Do,** in `.claude/settings.json`:
-  - Block reading `.env`, but not `.env.example`. This stops accidents, not a
-    script that opens the file.
-  - Run `gofmt -w` after each edit to a `.go` file.
-- **Done when:** both are tried and work. Use a dummy `.env`.
-
 ## API client retries
 
 - **Why:** `Client.do` does too much (complexity 17) and has two gaps:

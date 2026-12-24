@@ -1,5 +1,10 @@
 {
   "outputStyle": "Concise",
+  "permissions": {
+    "deny": [
+      "Read(**/.env)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
@@ -8,6 +13,17 @@
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/cloud-test-db.sh",
             "timeout": 120
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=$(jq -r .tool_input.file_path) || exit 1; case \"$f\" in *.go) gofmt -w \"$f\" || exit 2 ;; esac"
           }
         ]
       }
