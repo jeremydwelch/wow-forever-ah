@@ -1,4 +1,5 @@
--- Queries the scraper (role ah_scraper) runs against the raw schema.
+-- Queries against the raw schema. The scraper (role ah_scraper) runs all but
+-- SnapshotListings, which the analyzer (role ah_analyzer) runs.
 
 -- name: UpsertRuleset :exec
 INSERT INTO raw.rulesets (region, ruleset_id, name, status, fetched_at)
@@ -17,6 +18,16 @@ RETURNING house_key;
 SELECT listing_id, item_id, bonus_lists, quantity, unit_price, buyout, bid, time_left, extra
 FROM raw.listing_versions
 WHERE house_key = $1 AND kind = $2 AND valid_to_snapshot IS NULL;
+
+-- name: SnapshotListings :many
+-- The listings in one snapshot. Only versions that started between since and the
+-- snapshot's own fetched_at are read, so other days' partitions are skipped.
+SELECT listing_id, item_id, bonus_lists, quantity, unit_price, buyout, bid, time_left, extra
+FROM raw.listing_versions
+WHERE house_key = @house_key AND kind = @kind
+  AND observed_from >= @since::timestamptz AND observed_from <= @fetched_at::timestamptz
+  AND valid_from_snapshot <= @snapshot_id::bigint
+  AND (valid_to_snapshot IS NULL OR valid_to_snapshot > @snapshot_id::bigint);
 
 -- name: RecentRowCounts :many
 -- Row counts of the latest snapshots, newest first, for the suspect check.

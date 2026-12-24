@@ -11,7 +11,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 ### Before the analyzer
 
 - probe: measure listing lifetimes and `time_left` bands from payload files ([brief](docs/briefs.md#measure-listing-lifetimes))
-- store: query for the listings in one snapshot ([brief](docs/briefs.md#read-a-snapshot))
 - catalog: refresh rows before they are 30 days old ([brief](docs/briefs.md#catalog-refresh))
 - gcp: Terraform module for Cloud Run jobs ([brief](docs/briefs.md#terraform-job-module))
 - gcp: catalog as a weekly Cloud Run job

@@ -74,26 +74,15 @@ func rebuild(t *testing.T, pool *pgxpool.Pool, key int16, id int64) map[int64]au
 	return rebuildKind(t, pool, key, auction.KindRegular, id)
 }
 
-// rebuildKind is rebuild for either kind of listing.
-func rebuildKind(t *testing.T, pool *pgxpool.Pool, key int16, kind auction.Kind, id int64) map[int64]auction.Listing {
+// rebuildKind is rebuild for either kind of listing. It reads as the analyzer.
+func rebuildKind(t *testing.T, owner *pgxpool.Pool, key int16, kind auction.Kind, id int64) map[int64]auction.Listing {
 	t.Helper()
-	rows, err := pool.Query(context.Background(), `
-		SELECT listing_id, item_id, bonus_lists, quantity, unit_price, buyout, bid, time_left, extra
-		FROM raw.listing_versions
-		WHERE house_key = $1 AND kind = $3 AND valid_from_snapshot <= $2
-		  AND (valid_to_snapshot IS NULL OR valid_to_snapshot > $2)`, key, id, kind)
-	if err != nil {
+	s := store.Snapshot{ID: id, HouseKey: key, Kind: kind}
+	if err := owner.QueryRow(t.Context(), `SELECT fetched_at FROM raw.snapshots WHERE id = $1`, id).Scan(&s.FetchedAt); err != nil {
 		t.Fatal(err)
 	}
-	got := map[int64]auction.Listing{}
-	for rows.Next() {
-		var l auction.Listing
-		if err := rows.Scan(&l.ID, &l.ItemID, &l.BonusLists, &l.Quantity, &l.UnitPrice, &l.Buyout, &l.Bid, &l.TimeLeft, &l.Extra); err != nil {
-			t.Fatal(err)
-		}
-		got[l.ID] = l
-	}
-	if err := rows.Err(); err != nil {
+	got, err := store.NewRaw(storetest.AsRole(t, owner, store.RoleAnalyzer), "us").SnapshotListings(t.Context(), s)
+	if err != nil {
 		t.Fatal(err)
 	}
 	return got
@@ -158,6 +147,23 @@ func TestSaveSnapshotRoundTrip(t *testing.T) {
 	if versions != 1 {
 		t.Errorf("unchanged listing 3 has %d versions, want 1", versions)
 	}
+}
+
+func TestSnapshotListingsSkipsOldDays(t *testing.T) {
+	raw, owner, base := newRaw(t)
+	if _, err := raw.EnsurePartitions(t.Context(), base, 5); err != nil {
+		t.Fatal(err)
+	}
+	key := houseKey(t, raw, 114, base)
+	old := auction.Listing{ID: 1, ItemID: 2589, Quantity: 1, Buyout: p64(1), TimeLeft: 4}
+	recent := auction.Listing{ID: 2, ItemID: 2589, Quantity: 1, Buyout: p64(1), TimeLeft: 4}
+
+	ingestSnapshot(t, raw, key, base, []auction.Listing{old})
+	in := ingestSnapshot(t, raw, key, base.Add(72*time.Hour), []auction.Listing{old, recent})
+	past := ingestSnapshot(t, raw, key, base.Add(73*time.Hour), []auction.Listing{old, recent})
+
+	assertSnapshot(t, "72 h", rebuild(t, owner, key, in), []auction.Listing{old, recent})
+	assertSnapshot(t, "73 h", rebuild(t, owner, key, past), []auction.Listing{recent})
 }
 
 func TestSaveSnapshotNotifiesOnCommit(t *testing.T) {
