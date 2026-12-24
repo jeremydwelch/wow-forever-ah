@@ -49,5 +49,10 @@ jobs:
           gcloud run jobs update migrate --region "$REGION" --image "$DIGEST"
           gcloud run jobs execute migrate --region "$REGION" --wait
       # After the migrations, so new code never runs on an old schema.
-      - name: Update the scraper
-        run: gcloud run jobs update scraper --region "$REGION" --image "$DIGEST"
+      - name: Update the other jobs
+        env:
+          JOBS: scraper # separated by spaces
+        run: |
+          for job in $JOBS; do
+            gcloud run jobs update "$job" --region "$REGION" --image "$DIGEST"
+          done

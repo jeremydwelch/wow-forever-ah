@@ -70,14 +70,6 @@ before you start.
 - **Needs:** [API client retries](#api-client-retries).
 - **Done when:** CI fails on a function over 15, and CLAUDE.md gives the limit.
 
-## Terraform job module
-
-- **Why:** each job repeats about 60 lines. The catalog and analyzer would make four
-  copies.
-- **Do:** one module in `deploy/terraform/modules/job`, with `moved` blocks so
-  Terraform keeps the existing jobs. Loop over job names in `deploy.yml`.
-- **Done when:** the plan shows no job destroyed or recreated.
-
 ## Measure listing lifetimes
 
 - **Why:** the [sales rules](sales-inference.md) assume auctions last 12, 24 or 48
