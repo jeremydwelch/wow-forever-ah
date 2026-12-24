@@ -10,7 +10,7 @@ services:
       POSTGRES_USER: ah_owner # owns the schema; runs migrations only
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ah
-    # Small-box settings (PLAN.md §5.2), kept lower for a dev laptop.
+    # Small-box settings (docs/design/data-model.md), kept lower for a dev laptop.
     command: >-
       postgres
       -c shared_buffers=128MB

@@ -1,5 +1,5 @@
 // Package catalogsync fills the catalog schema with static game data
-// (PLAN.md §5.4): the data build, professions with their recipes, and
+// (docs/design/catalog.md): the data build, professions with their recipes, and
 // item metadata and icons for every item on the AH or in a recipe. A run
 // does only what's needed and then returns; cmd/catalog runs it on demand.
 package catalogsync

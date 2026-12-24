@@ -1,5 +1,5 @@
 // Package scraper polls every auction house once and stores what changed in
-// the raw schema (PLAN.md §5.3). It records facts only: no inference.
+// the raw schema (docs/design/scraper.md). It records facts only: no inference.
 package scraper
 
 import (

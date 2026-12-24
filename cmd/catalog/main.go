@@ -1,5 +1,5 @@
 // Command catalog brings the catalog schema up to date once and exits
-// (PLAN.md §5.4): it records the static data build, walks the recipes if
+// (docs/design/catalog.md): it records the static data build, walks the recipes if
 // this build hasn't had a complete walk recently, and fetches every item that
 // is unknown, due a retry, or stale. Cloud Scheduler runs it weekly in
 // production; `make catalog` runs it on demand. It connects as ah_catalog, the only role that writes the catalog, and exits at once if

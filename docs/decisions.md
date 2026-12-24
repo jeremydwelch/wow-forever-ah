@@ -1,0 +1,29 @@
+# Decisions
+
+What was decided, when and why. Newest first. Add a row when a choice would be
+hard to guess from the code.
+
+| Date | Decision | Reason |
+|---|---|---|
+| 2026-12-24 | Accept that backups can hold data up to about 37 days old | We read the 30-day limit as covering the live database. Risk: Blizzard reads it as covering backups too |
+| 2026-12-24 | Keep raw data 29 days, not 30 | Retention deletes whole days, so 30 would overshoot the limit |
+| 2026-12-24 | The suspect check counts suspect snapshots in its median | A drop that lasts becomes normal after 4 hours instead of being ignored forever |
+| 2026-12-23 | Scrape on the hour and don't follow the update minute | The minute drifts. Prices can be up to an hour old when scraped |
+| 2026-12-23 | The scraper and analyzer are run-once jobs started by Cloud Scheduler, not services | Nothing to keep alive between runs, and Cloud Run bills only while a job runs |
+| 2026-12-22 | Host everything on Google Cloud except the domain, for about $20–30 a month | Managed services and one console. Over the old $5 target. Billing alerts are on |
+| 2026-12-17 | The catalog is its own job, separate from the scraper | The scraper only does auction snapshots; static data barely changes |
+| 2026-12-17 | A change in `time_left` alone doesn't make a new listing version | It was 38% of all new versions |
+| 2026-12-15 | Retention is a setting per layer, with no long-term raw archive | API terms §2(r) allow at most 30 days of API data ([terms](discovery.md#blizzard-developer-api-terms-read-2026-12-15)) |
+| 2026-12-15 | Keep daily stats without a limit until Blizzard answers | Unclear whether aggregates count as Data. A flagged risk ([open question 4](../PLAN.md#open-questions)) |
+| 2026-12-15 | Vendor reagents are a hand-kept list that starts from Classic's | The API can't tell which items vendors sell ([list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) |
+| 2026-12-14 | Crafting is in scope | `static-forever-us` has recipes, reagents and vendor prices |
+| 2026-12-14 | Fetch each house once, through ruleset 2, and key by `house_id` | Every ruleset lists the same houses with the same data |
+| 2026-12-14 | Drop the Lua addon, SavedVariables watcher and Proton work from plan v2 | The API gives every house's data. Per-character inventory, known recipes, own-sales calibration and writing back into the game went with them |
+| 2026-12-14 | Public site for all rulesets and houses, with no user accounts in v1 | Accounts can be added later |
+| 2026-12-14 | US first, with `region` on every record and setting | EU becomes a config change |
+| 2026-12-14 | PostgreSQL 17 only, no SQLite | The design needs Postgres features, and two databases would mean two storage layers, two sets of migrations and tests that they agree |
+| 2026-12-14 | No Postgres extensions | Any host works. Supabase deprecated TimescaleDB on 17; Neon has only part of it |
+| 2026-12-14 | Raw data is strictly separate from derived data | Any analyzer bug is fixed by rerunning over raw |
+| 2026-12-14 | Store listing versions, not a row per listing per snapshot | Most listings don't change between polls: about 3 times fewer rows |
+| 2026-12-14 | React + Vite + TypeScript, built to static files | Node is only needed at build time |
+| 2026-12-14 | Public pages are read-only; a token-protected admin area runs commands | Keeps the public site simple and safe |

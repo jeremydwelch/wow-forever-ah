@@ -1,6 +1,6 @@
 -- Catalog layer: static game data, written only by the catalog service
 -- (ah_catalog). Everything here can be fetched again from the API, so rows
--- are overwritten, not versioned. See PLAN.md §5.4.
+-- are overwritten, not versioned. See docs/design/catalog.md.
 --
 -- Privileges come from the defaults in 00001: ah_catalog reads and writes,
 -- ah_analyzer and ah_api read.

@@ -4,18 +4,6 @@ Context for tasks in [TASKS.md](../TASKS.md) that need more than one line. The P
 that finishes a task deletes its brief. Written 2026-12-24: check against the code
 before you start.
 
-## Split PLAN.md
-
-- **Why:** it's 40 KB, and mixes design, decisions and finished work.
-- **Do:**
-  - `PLAN.md`: goal, diagram, phases, open questions, and which file to read when.
-  - `docs/design/`: one file each for data model, scraper, catalog, analyzer, API,
-    web and hosting.
-  - `docs/decisions.md`: date, decision, reason.
-- **Done when:** nothing is said twice, and every `PLAN.md §` reference in the
-  repo points to the right place. Shorten as you move, but keep every fact. Don't
-  change the design.
-
 ## Claude guardrails
 
 - **Why:** "never print `.env`" and "run gofmt" are only written rules.

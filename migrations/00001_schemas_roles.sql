@@ -1,4 +1,4 @@
--- Schemas (data layers) and per-service roles. See PLAN.md §5.2.
+-- Schemas (data layers) and per-service roles. See docs/design/data-model.md.
 --
 -- Migrations run as the database owner (the "migrate" role). Services connect
 -- as ah_scraper / ah_catalog / ah_analyzer / ah_api, which get only the privileges granted
