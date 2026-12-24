@@ -9,7 +9,7 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 ### Before the analyzer
 
-- raw: measure listing lifetimes and `time_left` bands in production, by hand ([brief](docs/briefs.md#measure-listing-lifetimes))
+- probe: measure listing lifetimes and `time_left` bands from payload files ([brief](docs/briefs.md#measure-listing-lifetimes))
 - auction: move domain types out of the API client ([brief](docs/briefs.md#domain-types))
 - jobs: share startup code between run-once jobs ([brief](docs/briefs.md#shared-job-startup))
 - store: query for the listings in one snapshot ([brief](docs/briefs.md#read-a-snapshot))

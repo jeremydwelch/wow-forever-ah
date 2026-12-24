@@ -122,13 +122,15 @@ before you start.
 - **Why:** the [sales rules](sales-inference.md) assume auctions last 12, 24 or 48
   hours and that the `time_left` bands are 30 min, 2 h and 12 h. Neither is
   verified, and one measurement doesn't fit.
-- **Do,** with read-only queries on production (the owner, not a cloud session):
-  - For listings that appeared between two `ok` snapshots an hour apart: count them
-    by hours until they vanished, split by first `time_left`. Expiry should show as
+- **Do:** add a `probe` command that reads the saved payload files of one house
+  (7 days, every hour, with the current `time_left`) and prints:
+  - hours until listings vanished, by first `time_left`. Expiry should show as
     spikes at 12, 24 and 48 hours.
-  - Count new listings by first `time_left`. There should be almost no SHORT or
-    MEDIUM.
-  - Check in game which durations the auction house offers.
+  - hours each listing spent in each band.
+  - new listings by first `time_left`. There should be almost no SHORT or MEDIUM.
+- **Then** the owner copies house 114's files from the payload bucket to their PC,
+  runs it, and deletes the copy. The files aren't in cloud sessions, and the
+  production database can't be reached from outside.
 - **Done when:** `docs/sales-inference.md` states the measured values, and its rules
   and examples match them.
 
