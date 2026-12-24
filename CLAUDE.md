@@ -52,6 +52,9 @@ starting. A PR that finishes a task deletes its line and its brief. When asked t
 plan a feature, add its tasks there, in order. Edit only the lines you mean to,
 to keep merges clean.
 
+`OWNER_TASKS.md` lists what only the owner can do: approvals, in-game checks, runs on
+their PC. When you're blocked on one, add a line there, under where it can be done.
+
 ## Code conventions
 
 - **SQL goes through sqlc** (`internal/store/queries` -> `internal/store/db`,
