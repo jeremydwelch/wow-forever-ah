@@ -33,9 +33,11 @@ ingest, scraper, catalog, catalogsync, store, money, config), `migrations/`
 ## Tracking work
 
 `TASKS.md` lists what to do next: **Tasks** (one PR each) and **Plans**
-(features and ideas). Keep every entry to one line, no background. A PR that
-finishes a task deletes its line. When asked to plan a feature, add its tasks
-there, in order. Edit only the lines you mean to, to keep merges clean.
+(features and ideas). Keep every entry to one line. If a task needs context, link
+to a short section in `docs/briefs.md` (why, where, done when) and read it before
+starting. A PR that finishes a task deletes its line and its brief. When asked to
+plan a feature, add its tasks there, in order. Edit only the lines you mean to,
+to keep merges clean.
 
 ## Code conventions
 

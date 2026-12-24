@@ -165,7 +165,7 @@ Catalog and app:
 
 **Storage sanity check (do in Phase 1):** measure real rows per snapshot and the poll cadence, project 1-year size, and tune retention before going public.
 
-Backups: Cloud SQL automated daily backups, kept **7 days** (inside the 30-day limit). Test a restore once, to a scratch instance, including a full derived rebuild.
+Backups: Cloud SQL automated daily backups, kept **7 days**. A backup also holds 30 days of raw data, so the oldest copy can reach about 37 days. **Accepted (owner, 2026-12-24):** we read the 30-day limit as covering the live database; the risk is that Blizzard reads it as covering backups too. Test a restore once, to a scratch instance, including a full derived rebuild.
 
 ### 5.3 Scraper (`cmd/scraper`)
 - Token manager (refresh before expiry; one shared token).
