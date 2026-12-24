@@ -303,8 +303,8 @@ func TestApplyRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Cutoff = midnight UTC 30 days ago; partitions ending at or before it go.
-	cutoff := today.AddDate(0, 0, -30)
+	// Cutoff = midnight UTC 29 days ago; partitions ending at or before it go.
+	cutoff := today.AddDate(0, 0, -29)
 	var wantDropped []string
 	for d := today.AddDate(0, 0, -39); d.Before(cutoff); d = d.AddDate(0, 0, 1) {
 		wantDropped = append(wantDropped, "listing_versions_"+d.Format("20060102"))
@@ -313,16 +313,16 @@ func TestApplyRetention(t *testing.T) {
 	if !slices.Equal(dropped, wantDropped) {
 		t.Errorf("dropped %v\nwant %v", dropped, wantDropped)
 	}
-	if got := partitions(t, pool); len(got) != 31 || got[0] != "listing_versions_"+cutoff.Format("20060102") {
-		t.Errorf("%d partitions left, first %v; want 31 (cutoff day through today)", len(got), got[:1])
+	if got := partitions(t, pool); len(got) != 30 || got[0] != "listing_versions_"+cutoff.Format("20060102") {
+		t.Errorf("%d partitions left, first %v; want 30 (cutoff day through today)", len(got), got[:1])
 	}
 	var oldest time.Time
 	var n int
 	if err := pool.QueryRow(ctx, `SELECT min(fetched_at), count(*) FROM raw.snapshots`).Scan(&oldest, &n); err != nil {
 		t.Fatal(err)
 	}
-	if oldest.Before(cutoff) || n != 31 {
-		t.Errorf("snapshots: %d left, oldest %v; want 31, none before %v", n, oldest, cutoff)
+	if oldest.Before(cutoff) || n != 30 {
+		t.Errorf("snapshots: %d left, oldest %v; want 30, none before %v", n, oldest, cutoff)
 	}
 
 	// Running it again is a no-op.

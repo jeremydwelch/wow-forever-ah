@@ -27,7 +27,7 @@ Out of scope (dropped with the addon): per-character inventory, known recipes, o
 | Processing | Analyzer is a **run-once job** that processes every snapshot not yet analyzed, then exits; it runs every ~15 min. Stores precomputed results; the web reads only |
 | Frontend | **React + Vite + TypeScript**. Node is only used at build time; the output is static files |
 | Data layers | **Raw (scraper-owned, append-only) is strictly separate from derived (analyzer-owned, disposable).** Any analyzer bug is fixed by rerunning over raw data (§5.2) |
-| History | Raw data stored losslessly but compactly as listing versions. **Retention is a setting per layer**, because the Blizzard API terms §2(r) set a 30-day maximum on API data (docs/discovery.md). Defaults: raw **30 days**, hourly stats 30 days, daily stats kept (flagged risk, see §9 Q4) until Blizzard clarifies. No long-term raw archive. Derived data within the raw window can be rebuilt from raw |
+| History | Raw data stored losslessly but compactly as listing versions. **Retention is a setting per layer**, because the Blizzard API terms §2(r) set a 30-day maximum on API data (docs/discovery.md). Defaults: raw **29 days** (whole days are deleted, so 30 would overshoot), hourly stats 30 days, daily stats kept (flagged risk, see §9 Q4) until Blizzard clarifies. No long-term raw archive. Derived data within the raw window can be rebuilt from raw |
 | Admin | Public pages are read-only; a separate admin area (token-protected) runs commands and changes settings |
 | Deploy | **docker compose locally; Google Cloud in production** (Cloud Run, Cloud SQL, Firebase Hosting; §6). Domain and DNS on Cloudflare |
 | Budget | ~$20–30/month accepted (2026-12-22) for managed Google Cloud hosting; billing budget alerts on |
@@ -141,7 +141,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 - `raw.houses` (region, house_id, faction, api_name, first_seen). Discovered from the index; houses are region-wide, so no ruleset in the key. The API gives no grouping; which houses belong together comes only from `app.house_rulesets`.
 - `raw.rulesets` (region, ruleset_id, name, status). From `/data/wow/ruleset/{id}`.
 - **Raw payload files (belt and braces):** the scraper also writes each gzipped API response to `data/payloads/{region}/{house}/{kind}/{fetched_at}.json.gz`, kept ~7 days locally. That's enough to replay ingest if a *scraper* parsing bug is found. Never copied off the box (API terms §2(r)).
-- **Retention:** `raw.listing_versions` is **partitioned daily**; a retention job drops partitions older than `app.settings.raw_retention_days` (default **30**, per API terms §2(r)). A listing lives at most 48h, so a version's `observed_from` is never far from its close. No long-term archive.
+- **Retention:** `raw.listing_versions` is **partitioned daily**; a retention job drops partitions older than `app.settings.raw_retention_days` (default **29**, so nothing passes the 30 days in API terms §2(r)). A listing lives at most 48h, so a version's `observed_from` is never far from its close. No long-term archive.
 
 #### Derived layer: rebuildable
 Every derived row carries `analysis_version` (a code-defined constant, bumped whenever logic changes) and `run_id`.
@@ -165,7 +165,7 @@ Catalog and app:
 
 **Storage sanity check (do in Phase 1):** measure real rows per snapshot and the poll cadence, project 1-year size, and tune retention before going public.
 
-Backups: Cloud SQL automated daily backups, kept **7 days** (inside the 30-day limit). Test a restore once, to a scratch instance, including a full derived rebuild.
+Backups: Cloud SQL automated daily backups, kept **7 days**. A backup also holds up to 30 days of raw data, so the oldest copy can reach about 37 days. **Accepted (owner, 2026-12-24):** we read the 30-day limit as covering the live database; the risk is that Blizzard reads it as covering backups too. Test a restore once, to a scratch instance, including a full derived rebuild.
 
 ### 5.3 Scraper (`cmd/scraper`)
 - Token manager (refresh before expiry; one shared token).
