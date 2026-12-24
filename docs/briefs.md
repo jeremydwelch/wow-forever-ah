@@ -81,15 +81,6 @@ before you start.
 - **Done when:** each `main.go` holds only what's special to it, and startup is
   tested once.
 
-## Domain types
-
-- **Why:** the database code imports the API client just for types like `Kind`. The
-  analyzer and API would have to as well.
-- **Do:** move `Kind`, factions, `Listing` and snapshot statuses to
-  `internal/auction`, which imports none of our packages. Update `sqlc.yaml`.
-- **Done when:** `internal/store` no longer imports `internal/blizzard` or
-  `internal/ingest`, and nothing behaves differently.
-
 ## Terraform job module
 
 - **Why:** each job repeats about 60 lines. The catalog and analyzer would make four

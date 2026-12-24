@@ -3,6 +3,8 @@ package ingest
 import (
 	"reflect"
 	"testing"
+
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 )
 
 func TestMedian(t *testing.T) {
@@ -64,11 +66,11 @@ func TestStatus(t *testing.T) {
 		recent []int
 		want   string
 	}{
-		{"normal", true, 1000, busy, StatusOK},
-		{"sharp drop", true, 10, busy, StatusSuspect},
-		{"quiet house goes empty", false, 0, []int{2, 1, 3}, StatusEmpty},
-		{"empty, no history", false, 0, nil, StatusEmpty},
-		{"busy house goes empty: glitch", false, 0, busy, StatusSuspect},
+		{"normal", true, 1000, busy, auction.StatusOK},
+		{"sharp drop", true, 10, busy, auction.StatusSuspect},
+		{"quiet house goes empty", false, 0, []int{2, 1, 3}, auction.StatusEmpty},
+		{"empty, no history", false, 0, nil, auction.StatusEmpty},
+		{"busy house goes empty: glitch", false, 0, busy, auction.StatusSuspect},
 	}
 	for _, tt := range tests {
 		if got := Status(tt.found, tt.rows, tt.recent); got != tt.want {

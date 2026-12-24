@@ -7,7 +7,7 @@ package db
 import (
 	"time"
 
-	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 )
 
 type AppHouseRuleset struct {
@@ -107,7 +107,7 @@ type RawHouse struct {
 
 type RawListingVersion struct {
 	HouseKey          int16
-	Kind              blizzard.Kind
+	Kind              auction.Kind
 	ListingID         int64
 	ItemID            int32
 	BonusLists        []int32
@@ -134,7 +134,7 @@ type RawRuleset struct {
 type RawSnapshot struct {
 	ID                int64
 	HouseKey          int16
-	Kind              blizzard.Kind
+	Kind              auction.Kind
 	FetchedViaRuleset int16
 	FetchedAt         time.Time
 	LastModified      *time.Time

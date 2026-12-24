@@ -12,6 +12,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 	"github.com/jeremydwelch/wow-forever-ah/internal/money"
 )
@@ -163,7 +164,7 @@ func sampleItems(ctx context.Context, c *blizzard.Client, ruleset int64, n int) 
 		return nil, err
 	}
 	for _, h := range houses {
-		for _, kind := range []blizzard.Kind{blizzard.KindCommodity, blizzard.KindRegular} {
+		for _, kind := range []auction.Kind{auction.KindCommodity, auction.KindRegular} {
 			res, err := c.Get(ctx, auctionsPath(h, kind), c.DynamicNamespace(), time.Time{})
 			if err != nil {
 				return nil, err

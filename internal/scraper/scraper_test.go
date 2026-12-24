@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 )
 
@@ -22,7 +23,7 @@ func TestConfigDefaults(t *testing.T) {
 }
 
 func TestDiscover(t *testing.T) {
-	api := &fakeAPI{houses: []blizzard.House{house114, {RulesetID: 2, HouseID: 117}}}
+	api := &fakeAPI{houses: []auction.House{house114, {RulesetID: 2, HouseID: 117}}}
 	st := newFakeStore()
 	targets, err := newTestScraper(t, api, st, t0).discover(context.Background())
 	if err != nil {
@@ -31,7 +32,7 @@ func TestDiscover(t *testing.T) {
 	if len(targets) != 4 || len(st.houses) != 2 {
 		t.Fatalf("got %d targets for %d houses, want 4 for 2", len(targets), len(st.houses))
 	}
-	if targets[0].kind != blizzard.KindRegular || targets[1].kind != blizzard.KindCommodity || targets[0].key != targets[1].key {
+	if targets[0].kind != auction.KindRegular || targets[1].kind != auction.KindCommodity || targets[0].key != targets[1].key {
 		t.Errorf("targets = %+v", targets)
 	}
 }
@@ -104,9 +105,9 @@ func TestUpdateStopsWhenCancelled(t *testing.T) {
 
 // Run end to end against fakes: a second run in the same hour stores nothing.
 func TestRun(t *testing.T) {
-	commodities := blizzard.AuctionsPath(2, 114, blizzard.KindCommodity)
+	commodities := blizzard.AuctionsPath(2, 114, auction.KindCommodity)
 	api := &fakeAPI{
-		houses: []blizzard.House{house114},
+		houses: []auction.House{house114},
 		responses: map[string][]*blizzard.Response{
 			path114:     {ok(docTwo, t0), notModified()},
 			commodities: {ok(docOne, t0), notModified()},
@@ -129,7 +130,7 @@ func TestRun(t *testing.T) {
 
 // One failing endpoint fails the run, but the other is stored and cleanup runs.
 func TestRunReportsFailures(t *testing.T) {
-	api := &fakeAPI{houses: []blizzard.House{house114}, responses: map[string][]*blizzard.Response{path114: {ok(docTwo, t0)}}}
+	api := &fakeAPI{houses: []auction.House{house114}, responses: map[string][]*blizzard.Response{path114: {ok(docTwo, t0)}}}
 	st := newFakeStore()
 	sum, err := newTestScraper(t, api, st, t0).Run(context.Background())
 	if err == nil || sum.Updated != 1 || sum.Failed != 1 || st.snapshotCount() != 1 || st.retention != 1 {
@@ -141,7 +142,7 @@ func TestCleanUp(t *testing.T) {
 	st := newFakeStore()
 	st.retainErr = errors.New("db down")
 	s := newTestScraper(t, &fakeAPI{}, st, t0)
-	old := s.cfg.Payloads.Path("us", 114, blizzard.KindRegular, t0)
+	old := s.cfg.Payloads.Path("us", 114, auction.KindRegular, t0)
 	if err := s.cfg.Payloads.Save(old, []byte("x")); err != nil {
 		t.Fatal(err)
 	}

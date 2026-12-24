@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 )
 
 // Payloads keeps each fetched API document as a gzip file for a few days,
@@ -24,7 +24,7 @@ type Payloads struct {
 
 // Path is where the document for one fetch is stored:
 // Dir/{region}/{house}/{kind}/{fetchedAt}.json.gz.
-func (p Payloads) Path(region string, houseID int64, kind blizzard.Kind, fetchedAt time.Time) string {
+func (p Payloads) Path(region string, houseID int64, kind auction.Kind, fetchedAt time.Time) string {
 	name := fetchedAt.UTC().Format("20060102T150405Z") + ".json.gz"
 	return filepath.Join(p.Dir, region, strconv.FormatInt(houseID, 10), kind.String(), name)
 }

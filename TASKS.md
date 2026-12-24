@@ -10,7 +10,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 ### Before the analyzer
 
 - analyzer: redesign sales inference, then split Analyzer v1 into tasks ([brief](docs/briefs.md#sales-inference))
-- auction: move domain types out of the API client ([brief](docs/briefs.md#domain-types))
 - jobs: share startup code between run-once jobs ([brief](docs/briefs.md#shared-job-startup))
 - store: query for the listings in one snapshot ([brief](docs/briefs.md#read-a-snapshot))
 - catalog: refresh rows before they are 30 days old ([brief](docs/briefs.md#catalog-refresh))

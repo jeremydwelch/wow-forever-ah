@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
-	"github.com/jeremydwelch/wow-forever-ah/internal/ingest"
 	"github.com/jeremydwelch/wow-forever-ah/internal/store"
 )
 
@@ -20,16 +20,16 @@ type API interface {
 	Region() string
 	DynamicNamespace() string
 	Get(ctx context.Context, path, namespace string, ifModifiedSince time.Time) (*blizzard.Response, error)
-	AuctionHouses(ctx context.Context, rs blizzard.Entry) ([]blizzard.House, error)
+	AuctionHouses(ctx context.Context, rs blizzard.Entry) ([]auction.House, error)
 }
 
 // Store is the part of *store.Raw the scraper uses.
 type Store interface {
-	UpsertRuleset(ctx context.Context, rs blizzard.Entry, at time.Time) error
-	UpsertHouse(ctx context.Context, h blizzard.House, at time.Time) (int16, error)
-	OpenListings(ctx context.Context, houseKey int16, kind blizzard.Kind) (map[int64]ingest.Listing, error)
-	RecentRowCounts(ctx context.Context, houseKey int16, kind blizzard.Kind, n int) ([]int, error)
-	LatestLastModified(ctx context.Context, houseKey int16, kind blizzard.Kind) (time.Time, error)
+	UpsertRuleset(ctx context.Context, rulesetID int64, name string, at time.Time) error
+	UpsertHouse(ctx context.Context, h auction.House, at time.Time) (int16, error)
+	OpenListings(ctx context.Context, houseKey int16, kind auction.Kind) (map[int64]auction.Listing, error)
+	RecentRowCounts(ctx context.Context, houseKey int16, kind auction.Kind, n int) ([]int, error)
+	LatestLastModified(ctx context.Context, houseKey int16, kind auction.Kind) (time.Time, error)
 	SaveSnapshot(ctx context.Context, s store.SnapshotWrite) (int64, error)
 	EnsurePartitions(ctx context.Context, now time.Time, days int) ([]string, error)
 	ApplyRetention(ctx context.Context) ([]string, error)
@@ -101,7 +101,7 @@ func (s *Scraper) Run(ctx context.Context) (Summary, error) {
 func (s *Scraper) discover(ctx context.Context) ([]target, error) {
 	now := s.now()
 	rs := blizzard.Entry{ID: s.cfg.RulesetID}
-	if err := s.store.UpsertRuleset(ctx, rs, now); err != nil {
+	if err := s.store.UpsertRuleset(ctx, rs.ID, rs.Name, now); err != nil {
 		return nil, err
 	}
 	houses, err := s.api.AuctionHouses(ctx, rs)
@@ -117,7 +117,7 @@ func (s *Scraper) discover(ctx context.Context) ([]target, error) {
 		if err != nil {
 			return nil, fmt.Errorf("house %d: %w", h.HouseID, err)
 		}
-		for _, k := range blizzard.Kinds {
+		for _, k := range auction.Kinds {
 			targets = append(targets, target{house: h, key: key, kind: k})
 		}
 	}

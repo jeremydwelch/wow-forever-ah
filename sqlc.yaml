@@ -20,6 +20,6 @@ sql:
               type: time.Time
               pointer: true
           - column: raw.snapshots.kind
-            go_type: github.com/jeremydwelch/wow-forever-ah/internal/blizzard.Kind
+            go_type: github.com/jeremydwelch/wow-forever-ah/internal/auction.Kind
           - column: raw.listing_versions.kind
-            go_type: github.com/jeremydwelch/wow-forever-ah/internal/blizzard.Kind
+            go_type: github.com/jeremydwelch/wow-forever-ah/internal/auction.Kind

@@ -10,6 +10,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 	"github.com/jeremydwelch/wow-forever-ah/internal/money"
 )
@@ -48,7 +49,7 @@ func runFind(ctx context.Context, args []string) error {
 
 	type row struct {
 		h        house
-		kind     blizzard.Kind
+		kind     auction.Kind
 		err      string
 		listings []blizzard.Auction
 	}

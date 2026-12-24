@@ -13,12 +13,13 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 )
 
 type fetchResult struct {
 	house
-	Kind           blizzard.Kind     `json:"kind"`
+	Kind           auction.Kind      `json:"kind"`
 	Status         int               `json:"status"`
 	Error          string            `json:"error,omitempty"`
 	WireBytes      int               `json:"wire_bytes"`
@@ -76,7 +77,7 @@ func runDiscover(ctx context.Context, args []string) error {
 
 	type job struct {
 		h    house
-		kind blizzard.Kind
+		kind auction.Kind
 	}
 	var jobs []job
 	for _, h := range houses {

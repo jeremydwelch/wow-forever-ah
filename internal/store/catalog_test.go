@@ -9,8 +9,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/catalog"
-	"github.com/jeremydwelch/wow-forever-ah/internal/ingest"
 	"github.com/jeremydwelch/wow-forever-ah/internal/store"
 	"github.com/jeremydwelch/wow-forever-ah/internal/store/storetest"
 )
@@ -60,10 +60,10 @@ func TestUnknownItemIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := houseKey(t, raw, 114, base)
-	ingestSnapshot(t, raw, key, base, []ingest.Listing{
+	ingestSnapshot(t, raw, key, base, []auction.Listing{
 		{ID: 1, ItemID: 30, Quantity: 1, TimeLeft: 3}, {ID: 2, ItemID: 10, Quantity: 1, TimeLeft: 3}, {ID: 3, ItemID: 60, Quantity: 1, TimeLeft: 3},
 	})
-	ingestSnapshot(t, raw, key, base.Add(time.Hour), []ingest.Listing{
+	ingestSnapshot(t, raw, key, base.Add(time.Hour), []auction.Listing{
 		{ID: 1, ItemID: 30, Quantity: 1, TimeLeft: 3}, {ID: 2, ItemID: 10, Quantity: 1, TimeLeft: 3},
 	})
 

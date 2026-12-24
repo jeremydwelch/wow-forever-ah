@@ -10,8 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
-	"github.com/jeremydwelch/wow-forever-ah/internal/ingest"
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/store/db"
 )
 
@@ -36,29 +35,29 @@ func (r *Raw) Lock(ctx context.Context) (unlock func(), err error) {
 // SnapshotWrite is everything stored for one fetch of one house and kind.
 type SnapshotWrite struct {
 	HouseKey     int16
-	Kind         blizzard.Kind
+	Kind         auction.Kind
 	ViaRuleset   int16
 	FetchedAt    time.Time
 	LastModified time.Time // zero = no Last-Modified header
 	RowCount     int
 	SHA256       []byte
-	Status       string // ingest.StatusOK, StatusSuspect or StatusEmpty
-	Changes      ingest.Changes
+	Status       string // auction.StatusOK, StatusSuspect or StatusEmpty
+	Changes      auction.Changes
 }
 
 // UpsertRuleset records a ruleset from the ruleset index.
-func (r *Raw) UpsertRuleset(ctx context.Context, rs blizzard.Entry, at time.Time) error {
-	id, err := toInt16(rs.ID, "ruleset id")
+func (r *Raw) UpsertRuleset(ctx context.Context, rulesetID int64, name string, at time.Time) error {
+	id, err := toInt16(rulesetID, "ruleset id")
 	if err != nil {
 		return err
 	}
 	return r.q.UpsertRuleset(ctx, db.UpsertRulesetParams{
-		Region: r.region, RulesetID: id, Name: nilIfEmpty(rs.Name), FetchedAt: at,
+		Region: r.region, RulesetID: id, Name: nilIfEmpty(name), FetchedAt: at,
 	})
 }
 
 // UpsertHouse records a house as seen at time at and returns its house_key.
-func (r *Raw) UpsertHouse(ctx context.Context, h blizzard.House, at time.Time) (int16, error) {
+func (r *Raw) UpsertHouse(ctx context.Context, h auction.House, at time.Time) (int16, error) {
 	id, err := toInt32(h.HouseID, "house id")
 	if err != nil {
 		return 0, err
@@ -70,12 +69,12 @@ func (r *Raw) UpsertHouse(ctx context.Context, h blizzard.House, at time.Time) (
 }
 
 // OpenListings returns a house's open listing versions, keyed by listing ID.
-func (r *Raw) OpenListings(ctx context.Context, houseKey int16, kind blizzard.Kind) (map[int64]ingest.Listing, error) {
+func (r *Raw) OpenListings(ctx context.Context, houseKey int16, kind auction.Kind) (map[int64]auction.Listing, error) {
 	rows, err := r.q.OpenListings(ctx, db.OpenListingsParams{HouseKey: houseKey, Kind: kind})
 	if err != nil {
 		return nil, err
 	}
-	open := make(map[int64]ingest.Listing, len(rows))
+	open := make(map[int64]auction.Listing, len(rows))
 	for _, row := range rows {
 		open[row.ListingID] = listingFromRow(row)
 	}
@@ -84,7 +83,7 @@ func (r *Raw) OpenListings(ctx context.Context, houseKey int16, kind blizzard.Ki
 
 // RecentRowCounts returns the row counts of the house's latest n
 // snapshots of any status, newest first.
-func (r *Raw) RecentRowCounts(ctx context.Context, houseKey int16, kind blizzard.Kind, n int) ([]int, error) {
+func (r *Raw) RecentRowCounts(ctx context.Context, houseKey int16, kind auction.Kind, n int) ([]int, error) {
 	counts, err := r.q.RecentRowCounts(ctx, db.RecentRowCountsParams{HouseKey: houseKey, Kind: kind, Limit: clampInt32(n)})
 	if err != nil {
 		return nil, err
@@ -98,7 +97,7 @@ func (r *Raw) RecentRowCounts(ctx context.Context, houseKey int16, kind blizzard
 
 // LatestLastModified returns the newest Last-Modified stored for a house and
 // kind, or the zero time if there is none.
-func (r *Raw) LatestLastModified(ctx context.Context, houseKey int16, kind blizzard.Kind) (time.Time, error) {
+func (r *Raw) LatestLastModified(ctx context.Context, houseKey int16, kind auction.Kind) (time.Time, error) {
 	t, err := r.q.LatestLastModified(ctx, db.LatestLastModifiedParams{HouseKey: houseKey, Kind: kind})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return time.Time{}, nil
@@ -202,8 +201,8 @@ func versionRows(s SnapshotWrite, id int64) []db.InsertListingVersionsParams {
 }
 
 // listingFromRow converts a stored open version back to a Listing.
-func listingFromRow(row db.OpenListingsRow) ingest.Listing {
-	return ingest.Listing{
+func listingFromRow(row db.OpenListingsRow) auction.Listing {
+	return auction.Listing{
 		ID: row.ListingID, ItemID: row.ItemID, BonusLists: row.BonusLists,
 		Quantity: row.Quantity, UnitPrice: row.UnitPrice, Buyout: row.Buyout,
 		Bid: row.Bid, TimeLeft: row.TimeLeft, Extra: row.Extra,

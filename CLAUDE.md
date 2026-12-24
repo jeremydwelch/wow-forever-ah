@@ -12,7 +12,7 @@ Blizzard's Game Data API hourly, Postgres keeps price history, an analyzer
 precomputes results, and a Go API + React/Vite/TS web app serve them. US first;
 `region` is on every record.
 
-Layout: `cmd/` (scraper, catalog, migrate, probe), `internal/` (blizzard,
+Layout: `cmd/` (scraper, catalog, migrate, probe), `internal/` (auction, blizzard,
 ingest, scraper, catalog, catalogsync, store, money, config), `migrations/`
 (goose SQL, embedded), `deploy/compose.yaml`, `deploy/terraform/` (Google Cloud).
 

@@ -1,12 +1,9 @@
 package ingest
 
-import "slices"
+import (
+	"slices"
 
-// Snapshot statuses, as stored in raw.snapshots.status.
-const (
-	StatusOK      = "ok"
-	StatusSuspect = "suspect" // row count dropped sharply; the analyzer ignores it
-	StatusEmpty   = "empty"   // the document had no auctions array
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 )
 
 // suspectRatio: a snapshot with fewer rows than this share of the recent
@@ -26,11 +23,11 @@ const (
 func Status(found bool, rowCount int, recent []int) string {
 	switch {
 	case Suspect(rowCount, recent):
-		return StatusSuspect
+		return auction.StatusSuspect
 	case !found:
-		return StatusEmpty
+		return auction.StatusEmpty
 	}
-	return StatusOK
+	return auction.StatusOK
 }
 
 // Suspect reports whether rowCount dropped sharply against recent history.
