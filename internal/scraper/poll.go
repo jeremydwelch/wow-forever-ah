@@ -42,6 +42,7 @@ type pollResult struct {
 	lastModified time.Time // newest known update; unchanged when not modified
 	snapshotID   int64
 	rows         int
+	duplicates   int // listings sent more than once
 	status       string
 	inserted     int
 	closed       int
@@ -82,7 +83,8 @@ func (s *Scraper) ingest(ctx context.Context, t target, fetchedAt time.Time, res
 	if err != nil {
 		return pollResult{}, err
 	}
-	w, err := s.snapshotWrite(ctx, t, fetchedAt, res, found, listings)
+	unique := ingest.KeepLast(listings)
+	w, err := s.snapshotWrite(ctx, t, fetchedAt, res, found, unique)
 	if err != nil {
 		return pollResult{}, err
 	}
@@ -91,7 +93,7 @@ func (s *Scraper) ingest(ctx context.Context, t target, fetchedAt time.Time, res
 		return pollResult{}, err
 	}
 	return pollResult{changed: true, lastModified: res.LastModified, snapshotID: id, rows: w.RowCount,
-		status: w.Status, inserted: len(w.Changes.Insert), closed: len(w.Changes.Close)}, nil
+		duplicates: len(listings) - len(unique), status: w.Status, inserted: len(w.Changes.Insert), closed: len(w.Changes.Close)}, nil
 }
 
 // snapshotWrite builds what to store: the snapshot's status from recent

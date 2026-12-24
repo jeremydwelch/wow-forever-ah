@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-24 | When a payload has a listing twice, keep the last entry | Rejecting the payload lost the house's whole hour. In the payloads checked, only the bid differed, and the later one was higher |
 | 2026-12-24 | Accept that backups can hold data up to about 37 days old | We read the 30-day limit as covering the live database. Risk: Blizzard reads it as covering backups too |
 | 2026-12-24 | Keep raw data 29 days, not 30 | Retention deletes whole days, so 30 would overshoot the limit |
 | 2026-12-24 | The suspect check counts suspect snapshots in its median | A drop that lasts becomes normal after 4 hours instead of being ignored forever |
