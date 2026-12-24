@@ -14,8 +14,8 @@ import (
 )
 
 // Payloads keeps each fetched API document as a gzip file for a few days,
-// so ingest can be replayed after a parsing bug is fixed (PLAN.md, "Raw
-// payload files"). In production Dir is a mounted Cloud Storage bucket.
+// so ingest can be replayed after a parsing bug is fixed ("Raw
+// payload files" in docs/design/data-model.md). In production Dir is a mounted Cloud Storage bucket.
 type Payloads struct {
 	Dir     string        // e.g. data/payloads
 	Keep    time.Duration // files older than this are deleted by Prune

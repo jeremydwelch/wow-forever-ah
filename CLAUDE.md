@@ -1,9 +1,9 @@
 # CLAUDE.md
 
 Guidance for Claude Code sessions in this repo, on the laptop or in the cloud
-(claude.ai/code, the mobile app). PLAN.md is the full design and
-docs/discovery.md has the API findings. Read the relevant section before
-changing a component.
+(claude.ai/code, the mobile app). PLAN.md has the overall design
+and says which file in `docs/` to read before changing a component. Decisions and
+their reasons are in docs/decisions.md: add a row when you make one.
 
 ## What this is
 

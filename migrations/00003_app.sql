@@ -1,4 +1,4 @@
--- App layer: small operational state. See PLAN.md §5.2.
+-- App layer: small operational state. See docs/design/data-model.md.
 
 -- +goose Up
 CREATE TABLE app.settings (
@@ -11,7 +11,7 @@ CREATE TABLE app.settings (
 
 -- Retention in days; JSON null = keep forever. Blizzard API terms §2(r) cap
 -- API data at 30 days (docs/discovery.md). Whether long-lived daily
--- aggregates count as "Data" is an open question (PLAN.md §9 Q4).
+-- aggregates count as "Data" is an open question (PLAN.md, open question 4).
 INSERT INTO app.settings (key, value, note) VALUES
     ('raw_retention_days',          '30',   'Blizzard API terms §2(r): at most 30 days'),
     ('hourly_stats_retention_days', '30',   'Blizzard API terms §2(r): at most 30 days'),

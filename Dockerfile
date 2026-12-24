@@ -1,5 +1,5 @@
 # One image with every Go binary; compose picks one per service with
-# `command:` (PLAN.md §4).
+# `command:` (PLAN.md, Architecture).
 FROM golang:1.26.12-bookworm AS build
 WORKDIR /src
 COPY go.mod go.sum ./

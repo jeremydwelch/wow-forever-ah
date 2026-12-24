@@ -1,4 +1,4 @@
-# Cloud SQL for PostgreSQL (PLAN.md §5.2, §6).
+# Cloud SQL for PostgreSQL (docs/design/data-model.md, docs/design/hosting.md).
 
 resource "google_sql_database_instance" "main" {
   name             = "ah-prod"
@@ -26,7 +26,7 @@ resource "google_sql_database_instance" "main" {
 
     # Backups hold Blizzard API data, so they must not outlive the instance.
     # The oldest holds data past the 30-day limit, which the owner accepted
-    # (PLAN.md §5.2, Backups).
+    # (docs/decisions.md).
     retain_backups_on_delete = false
     backup_configuration {
       enabled    = true

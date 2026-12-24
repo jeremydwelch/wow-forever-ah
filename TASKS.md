@@ -1,7 +1,7 @@
 # Tasks
 
 One line each. A task that needs context links to its brief in
-[docs/briefs.md](docs/briefs.md); design lives in PLAN.md. Top of a list = do next.
+[docs/briefs.md](docs/briefs.md); design lives in [PLAN.md](PLAN.md) and `docs/design/`. Top of a list = do next.
 What only the owner can do is in [OWNER_TASKS.md](OWNER_TASKS.md).
 
 ## Tasks
@@ -12,7 +12,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 - probe: measure listing lifetimes and `time_left` bands from payload files ([brief](docs/briefs.md#measure-listing-lifetimes))
 - gcp: delete `deploy/terraform/prod/moved.tf`, once a Release run has applied it
-- docs: split PLAN.md by component ([brief](docs/briefs.md#split-planmd))
 - claude: block reading `.env`, format Go on edit ([brief](docs/briefs.md#claude-guardrails))
 - blizzard: retry token requests, cap `Retry-After`, split `Client.do` ([brief](docs/briefs.md#api-client-retries))
 - ci: fail on complex functions, after splitting migrate's `run` ([brief](docs/briefs.md#complexity-limit))
@@ -20,7 +19,7 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 ### Analyzer v1
 
-Design: PLAN.md §5.5 and [docs/sales-inference.md](docs/sales-inference.md).
+Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
 - store: migration for the outcome, stats and progress tables, with daily partitions
 - analysis: pure price stats per item and snapshot
@@ -33,7 +32,7 @@ Design: PLAN.md §5.5 and [docs/sales-inference.md](docs/sales-inference.md).
 - analysis: synthetic market generator for tests
 - analysis: market value with confidence
 - analysis: flip deals (needs the AH cut and deposit formula)
-- analyzer: `reprocess` command and versioned rebuilds (PLAN.md §5.2)
+- analyzer: `reprocess` command and versioned rebuilds ([design](docs/design/analyzer.md#reprocessing))
 
 ### After Analyzer v1
 
@@ -50,8 +49,8 @@ Design: PLAN.md §5.5 and [docs/sales-inference.md](docs/sales-inference.md).
 Features and ideas. When one is ready, break it into tasks above.
 
 - Google Cloud setup (by hand): project, billing budget + alerts, region
-- Google Cloud hosting (PLAN.md §6): Cloud SQL, jobs + Scheduler, api, Firebase, deploy workflow
-- Phase 1 wrap-up: check PLAN.md §7 acceptance, list what's missing
+- Google Cloud hosting ([design](docs/design/hosting.md)): Cloud SQL, jobs + Scheduler, api, Firebase, deploy workflow
+- Phase 1 wrap-up: check its acceptance criteria in PLAN.md, list what's missing
 - API + web v1 (Phase 3); write `web/CLAUDE.md` first
 - Crafting profit (Phase 4)
 - Go public (Phase 5): domain on Cloudflare, attribution, privacy policy

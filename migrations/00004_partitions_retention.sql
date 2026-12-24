@@ -3,7 +3,7 @@
 -- Only a table's owner can create or drop its partitions, and services don't
 -- own tables. These SECURITY DEFINER functions run as the owner but enforce
 -- their own rules, so the scraper can call them without being able to drop
--- arbitrary data. Plain PL/pgSQL, no extensions (PLAN.md §5.2).
+-- arbitrary data. Plain PL/pgSQL, no extensions (docs/design/data-model.md).
 
 -- +goose Up
 -- +goose StatementBegin

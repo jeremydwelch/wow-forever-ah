@@ -16,7 +16,7 @@ import (
 	"github.com/jeremydwelch/wow-forever-ah/internal/ingest"
 )
 
-// The Phase 1 acceptance test (PLAN.md §7): API document -> decode -> store ->
+// The Phase 1 acceptance test (PLAN.md, Phases): API document -> decode -> store ->
 // rebuild gives back the document's own JSON, for both kinds of listing.
 func TestRecordedPayloadRoundTrip(t *testing.T) {
 	for _, tt := range []struct {

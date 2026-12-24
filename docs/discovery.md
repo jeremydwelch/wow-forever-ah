@@ -1,7 +1,21 @@
-# Phase 0 discovery findings
+# API findings
 
-Fill this in from `probe` runs. Reports land in `data/probe/` (git-ignored). Copy the useful bits here.
-Each item answers a VERIFY in [PLAN.md](../PLAN.md).
+How Blizzard's Game Data API behaves for Forever, measured with `cmd/probe`.
+Reports land in `data/probe/` (git-ignored); copy the useful bits here.
+
+## Calling the API
+
+Source: community post (r/wowaddons, "How to access the WoW: Forever Auction House API", Nov 5 2026), unofficial, then confirmed by the runs below.
+
+- **Auth:** OAuth client credentials. Create a free API client at develop.battle.net; get tokens from `https://oauth.battle.net/token` (~24h lifetime).
+- **Request:** `https://us.api.blizzard.com`, `?namespace=dynamic-forever-us`, headers `Authorization: Bearer <token>` and `Accept-Encoding: gzip`. Prices are in copper.
+- **Routes:**
+  - `/data/wow/ruleset/index`, `/data/wow/ruleset/{id}`
+  - `/data/wow/ruleset/{rulesetId}/auctions/index`: lists house IDs. **Keep the `/index` suffix**, and don't hard-code or guess house IDs
+  - `/data/wow/ruleset/{rulesetId}/auctions/{houseId}`: regular listings
+  - `/data/wow/ruleset/{rulesetId}/auctions/{houseId}/commodities`: commodity listings
+- **Prices are asking prices, not sales.** A missing field doesn't mean zero.
+- **Cost of a poll:** 15 houses × 2 endpoints is few requests; the ~14 MB gzipped per cycle is what counts. Filling the item catalog is the only job with many requests, so it's throttled.
 
 ## Auction data (`probe discover`, 2026-12-14 23:34 UTC, US)
 
@@ -28,7 +42,7 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
   - **The `item` object has two more fields Phase 0 missed** (the probe only counted top-level fields). Found 2026-12-17 by `blizzard.DecodeAuctions` on house 114, regular listings (150,136): `item.context` on 44,547 (30%) and `item.modifiers` on 32,489 (22%), e.g. `{"id":16723,"context":1,"modifiers":[{"type":28,"value":5251}]}`. Commodities have neither. Their meaning on Forever is unknown. Until they're understood, the scraper keeps the whole item object in `raw.listing_versions.extra`, so nothing is lost. **VERIFY** whether they change the item's identity (then they belong in `variant_key`).
   - Forever-specific item IDs exist alongside classic ones (e.g. 262890 Sealed Artisan's Writ, 264159).
   - `time_left` mix is similar everywhere: ~60% LONG, ~20% VERY_LONG, ~17% MEDIUM, ~5% SHORT.
-- **Headers:** `Cache-Control: public, max-age=86400` (even on dynamic data, so stale CDN copies are possible; `watch` counts them), plus trace IDs. **No rate-limit headers**, so go by Blizzard's documented limits (36,000 req/hour, 100 req/s).
+- **Headers:** `Cache-Control: public, max-age=86400` (even on dynamic data, so stale CDN copies are possible; `watch` counts them, and one must never rewind stored state), plus trace IDs. **No rate-limit headers**, so go by Blizzard's documented limits (36,000 req/hour, 100 req/s).
 - **Timing:** `Last-Modified` differs per house (23:29:38–23:30:02), about 4 minutes before the fetch. Requests take 50–650 ms.
 
 ## Update cadence (`probe watch`, ~24h)
@@ -37,7 +51,7 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 - **All houses update together**, within ~30 s of each other: every `Last-Modified` in the run fell between :32:12 and :32:40 past the hour. Regular and commodities for a house update together. The minute isn't fixed for good, though: the 2026-12-14 `discover` run saw :29:38–:30:02. On 2026-12-23 it was :15:45–:16:00. **Decision (2026-12-23):** scrape on the hour and don't follow the minute; prices can be up to an hour old when scraped.
 - **Updates are visible within ~2.5 min.** Each change was first seen on the next 5-min poll, never later.
 - **Conditional requests work.** 7,920 × 304 Not Modified, 750 × 200 (30 initial fetches + 720 real changes). There were 0 "200 unchanged" responses, 0 stale CDN copies (despite `max-age=86400`) and 0 errors.
-- **What the scraper does with this:** one fetch per house per hour, started on the hour. It doesn't follow the update minute, which drifts. See [PLAN.md](../PLAN.md) §5.3.
+- **What the scraper does with this:** one fetch per house per hour, started on the hour. It doesn't follow the update minute, which drifts. See [scraper](design/scraper.md).
 
 ## Static data (`probe static`, 2026-12-14)
 - **`static-forever-us` exists and has everything crafting needs.** → **Crafting is in scope.**
@@ -68,7 +82,7 @@ Each item answers a VERIFY in [PLAN.md](../PLAN.md).
 ## Blizzard Developer API terms (read 2026-12-15)
 Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizzard-developer-api-terms-of-use), "Last updated October 1, 2019" (newest found). Section letters are inferred from the page's list order. This is a reading of the text, not legal advice and not an official Blizzard ruling.
 - **Public website: allowed.** §2 licenses use with registered Applications, including "websites and web services", distributing Data "to end users for their personal use via Your Application". §2(e): Applications must benefit the player community. **Register the site as an Application on develop.battle.net before going public.**
-- **Retention: 30 days max.** §2(r): "You must implement a maximum 30-day TTL (time-to-live) policy for all Data obtained through our APIs" and "retain data … for no longer than 30 days." §9: Blizzard owns derivatives of the Data. **Decision (owner, 2026-12-15):** retention is a setting per layer; raw defaults to 30 days; no long-term archive; daily aggregates stay (configurable) as a flagged risk until Blizzard is asked whether aggregates count as Data.
+- **Retention: 30 days max.** §2(r): "You must implement a maximum 30-day TTL (time-to-live) policy for all Data obtained through our APIs" and "retain data … for no longer than 30 days." §9: Blizzard owns derivatives of the Data. **Decision (owner, 2026-12-15):** retention is a setting per layer; raw defaults to 29 days; no long-term archive; daily aggregates stay (configurable) as a flagged risk until Blizzard is asked whether aggregates count as Data.
 - **Attribution:** §2(l): clearly identify Blizzard as the source of the Data without implying endorsement or affiliation; **no Blizzard trademarks in the Application's title or URL**. §4: no public claims of a relationship with Blizzard. §2(o): a privacy policy is required.
 - **Money:** §2(b): no premium/paid features, no charging for services related to the Application, no donation interstitials or video ads before features. §2(g): Data can't be shown in or used to target advertising. A plain non-gating donation link isn't addressed.
 - **Redistribution:** §2(h): no selling, licensing or transferring the Data; §2(e): no distributing Data outside the authorized Application. **So no public data dumps and no public API for third parties.** The site's own `/api` serving its own web UI is fine.

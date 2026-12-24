@@ -1,6 +1,6 @@
 -- Raw layer: exactly what the API returned, normalized but uninterpreted.
 -- Append-only, except that the scraper closes a listing version's validity
--- range and updates houses.last_seen. See PLAN.md §5.2.
+-- range and updates houses.last_seen. See docs/design/data-model.md.
 
 -- +goose Up
 CREATE TABLE raw.rulesets (
