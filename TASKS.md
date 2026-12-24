@@ -55,4 +55,3 @@ Features and ideas. When one is ready, break it into tasks above.
 - Open: AH cut/deposit formula (check in game)
 - Open: license, site name/domain
 - Open: ask Blizzard whether daily aggregates fall under the 30-day limit
-- Open: raw retention of 29 days? At 30, whole-day partitions let live data reach almost 31
