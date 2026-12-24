@@ -8,6 +8,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math/rand/v2"
@@ -24,6 +25,9 @@ const (
 	// Refresh the token this long before it actually expires.
 	tokenSlack  = 5 * time.Minute
 	maxAttempts = 4
+	// Longest wait a Retry-After header can ask for. If every request is told to
+	// wait, the scraper must still finish inside its 25-minute timeout.
+	maxRetryAfter = 30 * time.Second
 )
 
 // Client is safe for concurrent use.
@@ -145,56 +149,82 @@ func (c *Client) GetHref(ctx context.Context, href string) (*Response, error) {
 	return c.do(ctx, u.String(), time.Time{})
 }
 
+// tokenError is a refused token request. It isn't a StatusError, so a 404 here
+// can't be mistaken for a missing document.
+type tokenError struct{ resp *Response }
+
+func (e *tokenError) Error() string {
+	return fmt.Sprintf("token request: HTTP %d: %s (check BLIZZARD_CLIENT_ID/SECRET)", e.resp.Status, e.resp.Snippet())
+}
+
+// do fetches rawURL, retrying failures that may pass.
 func (c *Client) do(ctx context.Context, rawURL string, ifModifiedSince time.Time) (*Response, error) {
-	var lastErr error
 	for attempt := 1; ; attempt++ {
-		tok, err := c.accessToken(ctx)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := c.once(ctx, rawURL, tok, ifModifiedSince)
-		wait := c.backoff(attempt)
-		switch {
-		case err != nil:
-			lastErr = err
-		case resp.Status == http.StatusUnauthorized && attempt == 1:
+		resp, err := c.once(ctx, rawURL, ifModifiedSince)
+		if err == nil && resp.Status == http.StatusUnauthorized && attempt == 1 {
 			// Token expired or revoked early: get a new one and retry.
 			c.invalidateToken()
 			continue
-		case resp.Status == http.StatusTooManyRequests || resp.Status >= 500:
-			if attempt >= maxAttempts {
-				return resp, nil
-			}
-			if d, ok := retryAfter(resp.Header); ok {
-				wait = d
-			}
-		default:
-			return resp, nil
 		}
-		if attempt >= maxAttempts {
-			return nil, lastErr
+		if attempt >= maxAttempts || !retryable(resp, err) {
+			return resp, err
 		}
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(wait):
+		case <-time.After(c.retryWait(attempt, resp, err)):
 		}
 	}
 }
 
-func (c *Client) once(ctx context.Context, rawURL, token string, ifModifiedSince time.Time) (*Response, error) {
+// answer returns the HTTP response behind a result, or nil if there was none.
+func answer(resp *Response, err error) *Response {
+	var te *tokenError
+	if errors.As(err, &te) {
+		return te.resp
+	}
+	return resp
+}
+
+// retryable reports whether trying again may help: there was no usable answer,
+// or the server is overloaded or failing.
+func retryable(resp *Response, err error) bool {
+	r := answer(resp, err)
+	return r == nil || r.Status == http.StatusTooManyRequests || r.Status >= 500
+}
+
+// retryWait is how long to wait after a failed attempt.
+func (c *Client) retryWait(attempt int, resp *Response, err error) time.Duration {
+	if r := answer(resp, err); r != nil {
+		if d, ok := retryAfter(r.Header); ok {
+			return min(d, maxRetryAfter)
+		}
+	}
+	return c.backoff(attempt)
+}
+
+// once makes one attempt, getting a token first if needed.
+func (c *Client) once(ctx context.Context, rawURL string, ifModifiedSince time.Time) (*Response, error) {
+	token, err := c.accessToken(ctx)
+	if err != nil {
+		return nil, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	// Setting this ourselves turns off Go's transparent decompression, which
-	// lets us measure the on-the-wire size.
-	req.Header.Set("Accept-Encoding", "gzip")
 	if !ifModifiedSince.IsZero() {
 		req.Header.Set("If-Modified-Since", ifModifiedSince.UTC().Format(http.TimeFormat))
 	}
+	return c.send(req)
+}
 
+// send makes the request and reads the whole response.
+func (c *Client) send(req *http.Request) (*Response, error) {
+	// Setting this ourselves turns off Go's transparent decompression, which
+	// lets us measure the on-the-wire size.
+	req.Header.Set("Accept-Encoding", "gzip")
 	start := time.Now()
 	res, err := c.http.Do(req)
 	if err != nil {
@@ -205,31 +235,37 @@ func (c *Client) once(ctx context.Context, rawURL, token string, ifModifiedSince
 	if err != nil {
 		return nil, fmt.Errorf("reading response: %w", err)
 	}
-	body := wire
-	if res.Header.Get("Content-Encoding") == "gzip" && len(wire) > 0 {
-		zr, err := gzip.NewReader(bytes.NewReader(wire))
-		if err != nil {
-			return nil, fmt.Errorf("gzip: %w", err)
-		}
-		if body, err = io.ReadAll(zr); err != nil {
-			return nil, fmt.Errorf("gzip: %w", err)
-		}
+	body, err := decompress(wire, res.Header.Get("Content-Encoding"))
+	if err != nil {
+		return nil, err
 	}
-
 	r := &Response{
-		URL:       rawURL,
+		URL:       req.URL.String(),
 		Status:    res.StatusCode,
 		Body:      body,
 		WireBytes: len(wire),
 		Header:    res.Header,
 		Duration:  time.Since(start),
 	}
-	if lm := res.Header.Get("Last-Modified"); lm != "" {
-		if t, err := http.ParseTime(lm); err == nil {
-			r.LastModified = t
-		}
+	if t, err := http.ParseTime(res.Header.Get("Last-Modified")); err == nil {
+		r.LastModified = t
 	}
 	return r, nil
+}
+
+func decompress(wire []byte, encoding string) ([]byte, error) {
+	if encoding != "gzip" || len(wire) == 0 {
+		return wire, nil
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(wire))
+	if err != nil {
+		return nil, fmt.Errorf("gzip: %w", err)
+	}
+	body, err := io.ReadAll(zr)
+	if err != nil {
+		return nil, fmt.Errorf("gzip: %w", err)
+	}
+	return body, nil
 }
 
 func (c *Client) accessToken(ctx context.Context) (string, error) {
@@ -246,21 +282,19 @@ func (c *Client) accessToken(ctx context.Context) (string, error) {
 	}
 	req.SetBasicAuth(c.clientID, c.clientSecret)
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	res, err := c.http.Do(req)
+	res, err := c.send(req)
 	if err != nil {
 		return "", fmt.Errorf("token request: %w", err)
 	}
-	defer res.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
-	if res.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("token request: HTTP %d: %s (check BLIZZARD_CLIENT_ID/SECRET)", res.StatusCode, snippet(body))
+	if !res.OK() {
+		return "", &tokenError{res}
 	}
 
 	var tr struct {
 		AccessToken string `json:"access_token"`
 		ExpiresIn   int64  `json:"expires_in"`
 	}
-	if err := json.Unmarshal(body, &tr); err != nil {
+	if err := json.Unmarshal(res.Body, &tr); err != nil {
 		return "", fmt.Errorf("token response: %w", err)
 	}
 	if tr.AccessToken == "" {

@@ -3,6 +3,7 @@ package blizzard
 import (
 	"compress/gzip"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,6 +17,7 @@ type fakeAPI struct {
 	srv        *httptest.Server
 	tokenCalls atomic.Int32
 	expiresIn  string
+	tokenFails []int // statuses to answer the first token requests with
 	data       http.HandlerFunc
 }
 
@@ -34,6 +36,10 @@ func newFakeAPI(t *testing.T, data http.HandlerFunc) *fakeAPI {
 				return
 			}
 			n := f.tokenCalls.Add(1)
+			if int(n) <= len(f.tokenFails) {
+				w.WriteHeader(f.tokenFails[n-1])
+				return
+			}
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"access_token":"tok` + string(rune('0'+n)) + `","token_type":"bearer","expires_in":` + f.expiresIn + `}`))
 			return
@@ -210,5 +216,55 @@ func TestGetHrefRefusesOtherHosts(t *testing.T) {
 	res, err := c.GetHref(context.Background(), f.srv.URL+"/data/wow/recipe/1?namespace=static-forever-us")
 	if err != nil || !res.OK() {
 		t.Errorf("same-host href failed: %v", err)
+	}
+}
+
+func TestTokenRequestRetries(t *testing.T) {
+	const down = http.StatusServiceUnavailable
+	tests := []struct {
+		name  string
+		fails []int
+		calls int32
+		ok    bool
+	}{
+		{"recovers", []int{down, http.StatusTooManyRequests}, 3, true},
+		{"gives up", []int{down, down, down, down, down}, maxAttempts, false},
+		{"refused credentials", []int{http.StatusUnauthorized}, 1, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`{}`)) })
+			f.tokenFails = tt.fails
+			_, err := f.client(t, "secret").Get(context.Background(), "/x", "ns", time.Time{})
+			if (err == nil) != tt.ok || f.tokenCalls.Load() != tt.calls {
+				t.Errorf("err %v after %d token calls, want ok=%v after %d", err, f.tokenCalls.Load(), tt.ok, tt.calls)
+			}
+		})
+	}
+}
+
+func TestRetryWait(t *testing.T) {
+	c := &Client{backoff: func(int) time.Duration { return time.Second }}
+	answered := func(retryAfter string) *Response {
+		return &Response{Status: http.StatusTooManyRequests, Header: http.Header{"Retry-After": {retryAfter}}}
+	}
+	tests := []struct {
+		name string
+		resp *Response
+		err  error
+		want time.Duration
+	}{
+		{"no answer", nil, errors.New("connection reset"), time.Second},
+		{"unreadable header", answered("soon"), nil, time.Second},
+		{"short", answered("7"), nil, 7 * time.Second},
+		{"capped", answered("3600"), nil, maxRetryAfter},
+		{"token request capped", nil, &tokenError{answered("3600")}, maxRetryAfter},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := c.retryWait(1, tt.resp, tt.err); got != tt.want {
+				t.Errorf("wait = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
