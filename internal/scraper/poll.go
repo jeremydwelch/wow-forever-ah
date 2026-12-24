@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 	"github.com/jeremydwelch/wow-forever-ah/internal/ingest"
 	"github.com/jeremydwelch/wow-forever-ah/internal/store"
@@ -22,9 +23,9 @@ const recentSnapshots = 7
 // target is one endpoint the scraper watches: a house's regular or
 // commodity listings.
 type target struct {
-	house blizzard.House
+	house auction.House
 	key   int16 // raw.houses.house_key
-	kind  blizzard.Kind
+	kind  auction.Kind
 }
 
 func (t target) String() string { return t.house.String() + "/" + t.kind.String() }
@@ -96,7 +97,7 @@ func (s *Scraper) ingest(ctx context.Context, t target, fetchedAt time.Time, res
 // snapshotWrite builds what to store: the snapshot's status from recent
 // history, and its changes against the open listing versions.
 func (s *Scraper) snapshotWrite(ctx context.Context, t target, fetchedAt time.Time, res *blizzard.Response,
-	found bool, listings []ingest.Listing) (store.SnapshotWrite, error) {
+	found bool, listings []auction.Listing) (store.SnapshotWrite, error) {
 	recent, err := s.store.RecentRowCounts(ctx, t.key, t.kind, recentSnapshots)
 	if err != nil {
 		return store.SnapshotWrite{}, err
@@ -119,7 +120,7 @@ func (s *Scraper) snapshotWrite(ctx context.Context, t target, fetchedAt time.Ti
 
 // decodeListings converts every listing in an auctions document. found is
 // false when the document has no auctions array.
-func decodeListings(body []byte) (found bool, listings []ingest.Listing, err error) {
+func decodeListings(body []byte) (found bool, listings []auction.Listing, err error) {
 	found, err = blizzard.DecodeAuctions(bytes.NewReader(body), func(a blizzard.Auction) error {
 		l, err := ingest.FromAuction(a)
 		if err != nil {

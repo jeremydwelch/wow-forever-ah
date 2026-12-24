@@ -9,7 +9,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 )
 
 const closeListingVersions = `-- name: CloseListingVersions :execrows
@@ -24,7 +24,7 @@ type CloseListingVersionsParams struct {
 	SnapshotID int64
 	ObservedAt time.Time
 	HouseKey   int16
-	Kind       blizzard.Kind
+	Kind       auction.Kind
 	ListingIds []int64
 }
 
@@ -44,7 +44,7 @@ func (q *Queries) CloseListingVersions(ctx context.Context, arg CloseListingVers
 
 type InsertListingVersionsParams struct {
 	HouseKey          int16
-	Kind              blizzard.Kind
+	Kind              auction.Kind
 	ListingID         int64
 	ItemID            int32
 	BonusLists        []int32
@@ -66,7 +66,7 @@ RETURNING id
 
 type InsertSnapshotParams struct {
 	HouseKey          int16
-	Kind              blizzard.Kind
+	Kind              auction.Kind
 	FetchedViaRuleset int16
 	FetchedAt         time.Time
 	LastModified      *time.Time
@@ -101,7 +101,7 @@ LIMIT 1
 
 type LatestLastModifiedParams struct {
 	HouseKey int16
-	Kind     blizzard.Kind
+	Kind     auction.Kind
 }
 
 // The newest Last-Modified seen for a house and kind, to send
@@ -132,7 +132,7 @@ WHERE house_key = $1 AND kind = $2 AND valid_to_snapshot IS NULL
 
 type OpenListingsParams struct {
 	HouseKey int16
-	Kind     blizzard.Kind
+	Kind     auction.Kind
 }
 
 type OpenListingsRow struct {
@@ -187,7 +187,7 @@ LIMIT $3
 
 type RecentRowCountsParams struct {
 	HouseKey int16
-	Kind     blizzard.Kind
+	Kind     auction.Kind
 	Limit    int32
 }
 

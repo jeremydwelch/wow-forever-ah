@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 )
 
@@ -81,14 +82,14 @@ func TestPollOnceTracksChanges(t *testing.T) {
 	var st watchState
 	ctx := context.Background()
 
-	if ev := pollOnce(ctx, c, h, blizzard.KindRegular, &st); ev.Changed || ev.Listings != 1 {
+	if ev := pollOnce(ctx, c, h, auction.KindRegular, &st); ev.Changed || ev.Listings != 1 {
 		t.Errorf("baseline poll: %+v", ev)
 	}
-	if ev := pollOnce(ctx, c, h, blizzard.KindRegular, &st); ev.Status != http.StatusNotModified || ev.Changed {
+	if ev := pollOnce(ctx, c, h, auction.KindRegular, &st); ev.Status != http.StatusNotModified || ev.Changed {
 		t.Errorf("unchanged poll should be 304: %+v", ev)
 	}
 	lm = lm.Add(time.Hour)
-	ev := pollOnce(ctx, c, h, blizzard.KindRegular, &st)
+	ev := pollOnce(ctx, c, h, auction.KindRegular, &st)
 	if !ev.Changed || ev.SincePrevChangeSec != 3600 {
 		t.Errorf("changed poll: %+v", ev)
 	}
@@ -101,8 +102,8 @@ func TestPollOnceWithoutLastModifiedUsesHash(t *testing.T) {
 	c := fakeForever(t, nil)
 	var st watchState
 	h := house{RulesetID: 2, HouseID: 113}
-	pollOnce(context.Background(), c, h, blizzard.KindRegular, &st)
-	if ev := pollOnce(context.Background(), c, h, blizzard.KindRegular, &st); ev.Changed {
+	pollOnce(context.Background(), c, h, auction.KindRegular, &st)
+	if ev := pollOnce(context.Background(), c, h, auction.KindRegular, &st); ev.Changed {
 		t.Errorf("same content reported as changed: %+v", ev)
 	}
 	if st.unchanged200 != 1 {
@@ -112,7 +113,7 @@ func TestPollOnceWithoutLastModifiedUsesHash(t *testing.T) {
 
 func TestIdenticalGroups(t *testing.T) {
 	r := func(rs, h int64, sha string) fetchResult {
-		return fetchResult{house: house{RulesetID: rs, HouseID: h}, Kind: blizzard.KindRegular, AuctionsSHA256: sha, Listings: 1}
+		return fetchResult{house: house{RulesetID: rs, HouseID: h}, Kind: auction.KindRegular, AuctionsSHA256: sha, Listings: 1}
 	}
 	got := identicalGroups([]fetchResult{r(1, 116, "a"), r(2, 116, "a"), r(2, 113, "b")})
 	if len(got) != 1 || strings.Join(got[0], ",") != "r1/h116/regular,r2/h116/regular" {

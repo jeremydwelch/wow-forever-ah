@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 	"github.com/jeremydwelch/wow-forever-ah/internal/ingest"
 )
@@ -20,10 +21,10 @@ import (
 func TestRecordedPayloadRoundTrip(t *testing.T) {
 	for _, tt := range []struct {
 		file string
-		kind blizzard.Kind
+		kind auction.Kind
 	}{
-		{"auctions_regular.json", blizzard.KindRegular},
-		{"auctions_commodities.json", blizzard.KindCommodity},
+		{"auctions_regular.json", auction.KindRegular},
+		{"auctions_commodities.json", auction.KindCommodity},
 	} {
 		t.Run(tt.file, func(t *testing.T) {
 			raw, owner, base := newRaw(t)
@@ -50,9 +51,9 @@ func TestRecordedPayloadRoundTrip(t *testing.T) {
 }
 
 // decodePayload runs the scraper's decoding steps on an API document.
-func decodePayload(t *testing.T, doc []byte) []ingest.Listing {
+func decodePayload(t *testing.T, doc []byte) []auction.Listing {
 	t.Helper()
-	var out []ingest.Listing
+	var out []auction.Listing
 	found, err := blizzard.DecodeAuctions(bytes.NewReader(doc), func(a blizzard.Auction) error {
 		l, err := ingest.FromAuction(a)
 		out = append(out, l)
@@ -82,7 +83,7 @@ func payloadAuctions(t *testing.T, doc []byte) map[float64]any {
 }
 
 // auctionsJSON turns stored listings back into the API's JSON shape.
-func auctionsJSON(t *testing.T, listings []ingest.Listing) map[float64]any {
+func auctionsJSON(t *testing.T, listings []auction.Listing) map[float64]any {
 	t.Helper()
 	auctions := make([]map[string]any, len(listings))
 	for i, l := range listings {
@@ -95,7 +96,7 @@ func auctionsJSON(t *testing.T, listings []ingest.Listing) map[float64]any {
 	return payloadAuctions(t, doc)
 }
 
-func auctionJSON(t *testing.T, l ingest.Listing) map[string]any {
+func auctionJSON(t *testing.T, l auction.Listing) map[string]any {
 	t.Helper()
 	item := map[string]any{"id": l.ItemID}
 	if l.BonusLists != nil {

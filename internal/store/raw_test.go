@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/ingest"
 	"github.com/jeremydwelch/wow-forever-ah/internal/store"
 	"github.com/jeremydwelch/wow-forever-ah/internal/store/storetest"
@@ -32,7 +32,7 @@ func newRaw(t *testing.T) (*store.Raw, *pgxpool.Pool, time.Time) {
 
 func houseKey(t *testing.T, raw *store.Raw, houseID int64, at time.Time) int16 {
 	t.Helper()
-	key, err := raw.UpsertHouse(context.Background(), blizzard.House{RulesetID: 2, HouseID: houseID, HouseName: "Horde Auction House"}, at)
+	key, err := raw.UpsertHouse(context.Background(), auction.House{RulesetID: 2, HouseID: houseID, HouseName: "Horde Auction House"}, at)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,13 +41,13 @@ func houseKey(t *testing.T, raw *store.Raw, houseID int64, at time.Time) int16 {
 
 // ingestSnapshot runs the scraper's steps for one snapshot: load open
 // versions, diff, save. It returns the snapshot ID.
-func ingestSnapshot(t *testing.T, raw *store.Raw, key int16, at time.Time, current []ingest.Listing) int64 {
+func ingestSnapshot(t *testing.T, raw *store.Raw, key int16, at time.Time, current []auction.Listing) int64 {
 	t.Helper()
-	return ingestKind(t, raw, key, blizzard.KindRegular, at, current)
+	return ingestKind(t, raw, key, auction.KindRegular, at, current)
 }
 
 // ingestKind is ingestSnapshot for either kind of listing.
-func ingestKind(t *testing.T, raw *store.Raw, key int16, kind blizzard.Kind, at time.Time, current []ingest.Listing) int64 {
+func ingestKind(t *testing.T, raw *store.Raw, key int16, kind auction.Kind, at time.Time, current []auction.Listing) int64 {
 	t.Helper()
 	ctx := context.Background()
 	open, err := raw.OpenListings(ctx, key, kind)
@@ -60,7 +60,7 @@ func ingestKind(t *testing.T, raw *store.Raw, key int16, kind blizzard.Kind, at 
 	}
 	id, err := raw.SaveSnapshot(ctx, store.SnapshotWrite{
 		HouseKey: key, Kind: kind, ViaRuleset: 2, FetchedAt: at, LastModified: at.Add(-2 * time.Minute),
-		RowCount: len(current), SHA256: []byte{1}, Status: ingest.StatusOK, Changes: ch,
+		RowCount: len(current), SHA256: []byte{1}, Status: auction.StatusOK, Changes: ch,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -69,13 +69,13 @@ func ingestKind(t *testing.T, raw *store.Raw, key int16, kind blizzard.Kind, at 
 }
 
 // rebuild reconstructs regular snapshot id from listing versions alone.
-func rebuild(t *testing.T, pool *pgxpool.Pool, key int16, id int64) map[int64]ingest.Listing {
+func rebuild(t *testing.T, pool *pgxpool.Pool, key int16, id int64) map[int64]auction.Listing {
 	t.Helper()
-	return rebuildKind(t, pool, key, blizzard.KindRegular, id)
+	return rebuildKind(t, pool, key, auction.KindRegular, id)
 }
 
 // rebuildKind is rebuild for either kind of listing.
-func rebuildKind(t *testing.T, pool *pgxpool.Pool, key int16, kind blizzard.Kind, id int64) map[int64]ingest.Listing {
+func rebuildKind(t *testing.T, pool *pgxpool.Pool, key int16, kind auction.Kind, id int64) map[int64]auction.Listing {
 	t.Helper()
 	rows, err := pool.Query(context.Background(), `
 		SELECT listing_id, item_id, bonus_lists, quantity, unit_price, buyout, bid, time_left, extra
@@ -85,9 +85,9 @@ func rebuildKind(t *testing.T, pool *pgxpool.Pool, key int16, kind blizzard.Kind
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := map[int64]ingest.Listing{}
+	got := map[int64]auction.Listing{}
 	for rows.Next() {
-		var l ingest.Listing
+		var l auction.Listing
 		if err := rows.Scan(&l.ID, &l.ItemID, &l.BonusLists, &l.Quantity, &l.UnitPrice, &l.Buyout, &l.Bid, &l.TimeLeft, &l.Extra); err != nil {
 			t.Fatal(err)
 		}
@@ -100,7 +100,7 @@ func rebuildKind(t *testing.T, pool *pgxpool.Pool, key int16, kind blizzard.Kind
 }
 
 // assertSnapshot checks a rebuilt snapshot holds exactly want.
-func assertSnapshot(t *testing.T, name string, got map[int64]ingest.Listing, want []ingest.Listing) {
+func assertSnapshot(t *testing.T, name string, got map[int64]auction.Listing, want []auction.Listing) {
 	t.Helper()
 	if len(got) != len(want) {
 		t.Errorf("%s: rebuilt %d listings, want %d", name, len(got), len(want))
@@ -118,12 +118,12 @@ func TestSaveSnapshotRoundTrip(t *testing.T) {
 	raw, owner, base := newRaw(t)
 	key := houseKey(t, raw, 114, base)
 
-	a := ingest.Listing{ID: 1, ItemID: 2589, Quantity: 5, Buyout: p64(500), TimeLeft: 4}
-	b := ingest.Listing{ID: 2, ItemID: 2592, Quantity: 1, Buyout: p64(90), Bid: p64(80), TimeLeft: 3}
-	c := ingest.Listing{ID: 3, ItemID: 16723, BonusLists: []int32{1201, 6646}, Quantity: 1, Buyout: p64(70000), TimeLeft: 3,
+	a := auction.Listing{ID: 1, ItemID: 2589, Quantity: 5, Buyout: p64(500), TimeLeft: 4}
+	b := auction.Listing{ID: 2, ItemID: 2592, Quantity: 1, Buyout: p64(90), Bid: p64(80), TimeLeft: 3}
+	c := auction.Listing{ID: 3, ItemID: 16723, BonusLists: []int32{1201, 6646}, Quantity: 1, Buyout: p64(70000), TimeLeft: 3,
 		Extra: []byte(`{"item":{"id":16723,"context":1,"modifiers":[{"type":28,"value":5251}]}}`)}
-	d := ingest.Listing{ID: 4, ItemID: 4306, BonusLists: []int32{}, Quantity: 20, TimeLeft: 2} // bid-only, empty bonus list
-	e := ingest.Listing{ID: 5, ItemID: 2589, Quantity: 3, Buyout: p64(300), TimeLeft: 4}
+	d := auction.Listing{ID: 4, ItemID: 4306, BonusLists: []int32{}, Quantity: 20, TimeLeft: 2} // bid-only, empty bonus list
+	e := auction.Listing{ID: 5, ItemID: 2589, Quantity: 3, Buyout: p64(300), TimeLeft: 4}
 
 	b2 := b
 	b2.Quantity = 2
@@ -132,13 +132,13 @@ func TestSaveSnapshotRoundTrip(t *testing.T) {
 
 	snapshots := []struct {
 		name     string
-		listings []ingest.Listing
+		listings []auction.Listing
 	}{
-		{"first", []ingest.Listing{a, b, c, d}},
-		{"b changed, e new", []ingest.Listing{a, b2, c, d, e}},
-		{"a bid on, b gone", []ingest.Listing{a2, c, d, e}},
+		{"first", []auction.Listing{a, b, c, d}},
+		{"b changed, e new", []auction.Listing{a, b2, c, d, e}},
+		{"a bid on, b gone", []auction.Listing{a2, c, d, e}},
 		{"house empty", nil},
-		{"a reappears", []ingest.Listing{a2}},
+		{"a reappears", []auction.Listing{a2}},
 	}
 	ids := make([]int64, len(snapshots))
 	for i, s := range snapshots {
@@ -174,7 +174,7 @@ func TestSaveSnapshotNotifiesOnCommit(t *testing.T) {
 	if _, err := conn.Exec(ctx, "LISTEN snapshot_ingested"); err != nil {
 		t.Fatal(err)
 	}
-	id := ingestSnapshot(t, raw, key, base, []ingest.Listing{{ID: 1, ItemID: 2, Quantity: 1, TimeLeft: 1}})
+	id := ingestSnapshot(t, raw, key, base, []auction.Listing{{ID: 1, ItemID: 2, Quantity: 1, TimeLeft: 1}})
 	n, err := conn.Conn().WaitForNotification(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -192,9 +192,9 @@ func TestSaveSnapshotIsAtomic(t *testing.T) {
 	// Closing a listing that has no open version means raw and the diff
 	// disagree: nothing may be written.
 	_, err := raw.SaveSnapshot(ctx, store.SnapshotWrite{
-		HouseKey: key, Kind: blizzard.KindRegular, ViaRuleset: 2, FetchedAt: base, RowCount: 1, SHA256: []byte{1},
-		Status: ingest.StatusOK, Changes: ingest.Changes{
-			Insert: []ingest.Listing{{ID: 1, ItemID: 2, Quantity: 1, TimeLeft: 1}},
+		HouseKey: key, Kind: auction.KindRegular, ViaRuleset: 2, FetchedAt: base, RowCount: 1, SHA256: []byte{1},
+		Status: auction.StatusOK, Changes: auction.Changes{
+			Insert: []auction.Listing{{ID: 1, ItemID: 2, Quantity: 1, TimeLeft: 1}},
 			Close:  []int64{999},
 		},
 	})
@@ -214,7 +214,7 @@ func TestUpsertHouse(t *testing.T) {
 	raw, owner, base := newRaw(t)
 	ctx := context.Background()
 	first := houseKey(t, raw, 114, base)
-	again, err := raw.UpsertHouse(ctx, blizzard.House{HouseID: 114, HouseName: "Alliance Auction House"}, base.Add(time.Hour))
+	again, err := raw.UpsertHouse(ctx, auction.House{HouseID: 114, HouseName: "Alliance Auction House"}, base.Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestUpsertRuleset(t *testing.T) {
 	raw, owner, base := newRaw(t)
 	ctx := context.Background()
 	for _, name := range []string{"Normal", "Normal (renamed)"} {
-		if err := raw.UpsertRuleset(ctx, blizzard.Entry{ID: 2, Name: name}, base); err != nil {
+		if err := raw.UpsertRuleset(ctx, 2, name, base); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -252,7 +252,7 @@ func TestUpsertRuleset(t *testing.T) {
 	if name != "Normal (renamed)" {
 		t.Errorf("name = %q", name)
 	}
-	if err := raw.UpsertRuleset(ctx, blizzard.Entry{ID: 40000}, base); err == nil {
+	if err := raw.UpsertRuleset(ctx, 40000, "", base); err == nil {
 		t.Error("ruleset id beyond smallint: want error")
 	}
 }
@@ -264,23 +264,23 @@ func TestRecentRowCounts(t *testing.T) {
 	for i, s := range []struct {
 		rows   int
 		status string
-	}{{10, ingest.StatusOK}, {20, ingest.StatusOK}, {1, ingest.StatusSuspect}, {30, ingest.StatusOK}} {
+	}{{10, auction.StatusOK}, {20, auction.StatusOK}, {1, auction.StatusSuspect}, {30, auction.StatusOK}} {
 		_, err := raw.SaveSnapshot(ctx, store.SnapshotWrite{
-			HouseKey: key, Kind: blizzard.KindRegular, ViaRuleset: 2, FetchedAt: base.Add(time.Duration(i) * time.Hour),
+			HouseKey: key, Kind: auction.KindRegular, ViaRuleset: 2, FetchedAt: base.Add(time.Duration(i) * time.Hour),
 			RowCount: s.rows, SHA256: []byte{1}, Status: s.status,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	got, err := raw.RecentRowCounts(ctx, key, blizzard.KindRegular, 3)
+	got, err := raw.RecentRowCounts(ctx, key, auction.KindRegular, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := []int{30, 1, 20}; !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v (newest first, suspect included)", got, want)
 	}
-	if other, _ := raw.RecentRowCounts(ctx, key, blizzard.KindCommodity, 5); len(other) != 0 {
+	if other, _ := raw.RecentRowCounts(ctx, key, auction.KindCommodity, 5); len(other) != 0 {
 		t.Errorf("commodities got %v, want none", other)
 	}
 }
@@ -290,20 +290,20 @@ func TestLatestLastModified(t *testing.T) {
 	key := houseKey(t, raw, 114, base)
 	ctx := context.Background()
 
-	got, err := raw.LatestLastModified(ctx, key, blizzard.KindRegular)
+	got, err := raw.LatestLastModified(ctx, key, auction.KindRegular)
 	if err != nil || !got.IsZero() {
 		t.Fatalf("never fetched: got %v, %v; want zero time", got, err)
 	}
 	for i, lm := range []time.Time{base, {}, base.Add(time.Hour)} { // {} = no header
 		_, err := raw.SaveSnapshot(ctx, store.SnapshotWrite{
-			HouseKey: key, Kind: blizzard.KindRegular, ViaRuleset: 2, FetchedAt: base.Add(time.Duration(i) * time.Minute),
-			LastModified: lm, SHA256: []byte{1}, Status: ingest.StatusEmpty,
+			HouseKey: key, Kind: auction.KindRegular, ViaRuleset: 2, FetchedAt: base.Add(time.Duration(i) * time.Minute),
+			LastModified: lm, SHA256: []byte{1}, Status: auction.StatusEmpty,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	got, err = raw.LatestLastModified(ctx, key, blizzard.KindRegular)
+	got, err = raw.LatestLastModified(ctx, key, auction.KindRegular)
 	if err != nil || !got.Equal(base.Add(time.Hour)) {
 		t.Errorf("got %v, %v; want %v", got, err, base.Add(time.Hour))
 	}
@@ -315,7 +315,7 @@ func TestLatestLastModifiedReturnsQueryErrors(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := raw.LatestLastModified(ctx, key, blizzard.KindRegular); !errors.Is(err, context.Canceled) {
+	if _, err := raw.LatestLastModified(ctx, key, auction.KindRegular); !errors.Is(err, context.Canceled) {
 		t.Errorf("got error %v, want context.Canceled", err)
 	}
 }

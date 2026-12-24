@@ -2,58 +2,21 @@ package blizzard
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"reflect"
 	"testing"
+
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 )
-
-func TestKindString(t *testing.T) {
-	for k, want := range map[Kind]string{KindRegular: "regular", KindCommodity: "commodities", Kind('x'): "Kind(120)"} {
-		if got := k.String(); got != want {
-			t.Errorf("Kind(%q).String() = %q, want %q", byte(k), got, want)
-		}
-	}
-}
-
-func TestKindMarshalsByName(t *testing.T) {
-	b, err := json.Marshal(struct{ K Kind }{KindCommodity})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(b) != `{"K":"commodities"}` {
-		t.Errorf("got %s", b)
-	}
-}
-
-func TestHouseFaction(t *testing.T) {
-	for name, want := range map[string]string{
-		"Horde Auction House":      "Horde",
-		"Alliance Auction House":   "Alliance",
-		"Blackwater Auction House": "Blackwater",
-		"Goblin Auction House":     "",
-		"":                         "",
-	} {
-		if got := (House{HouseName: name}).Faction(); got != want {
-			t.Errorf("Faction(%q) = %q, want %q", name, got, want)
-		}
-	}
-}
-
-func TestHouseString(t *testing.T) {
-	if got := (House{RulesetID: 2, HouseID: 114}).String(); got != "r2/h114" {
-		t.Errorf("got %q", got)
-	}
-}
 
 func TestAuctionsPath(t *testing.T) {
 	tests := []struct {
-		kind Kind
+		kind auction.Kind
 		want string
 	}{
-		{KindRegular, "/data/wow/ruleset/2/auctions/114"},
-		{KindCommodity, "/data/wow/ruleset/2/auctions/114/commodities"},
+		{auction.KindRegular, "/data/wow/ruleset/2/auctions/114"},
+		{auction.KindCommodity, "/data/wow/ruleset/2/auctions/114/commodities"},
 	}
 	for _, tt := range tests {
 		if got := AuctionsPath(2, 114, tt.kind); got != tt.want {
@@ -67,7 +30,7 @@ func TestParseHouses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []House{
+	want := []auction.House{
 		{RulesetID: 2, RulesetName: "Normal", HouseID: 110, HouseName: "Alliance Auction House"},
 		{RulesetID: 2, RulesetName: "Normal", HouseID: 113, HouseName: "Horde Auction House"},
 		{RulesetID: 2, RulesetName: "Normal", HouseID: 116, HouseName: "Blackwater Auction House"},

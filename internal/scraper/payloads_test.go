@@ -8,21 +8,21 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 )
 
 func TestPayloadPath(t *testing.T) {
 	p := Payloads{Dir: "data/payloads"}
 	at := time.Date(2026, 12, 17, 13, 34, 48, 0, time.FixedZone("PST", -8*3600))
 	want := filepath.Join("data", "payloads", "us", "114", "commodities", "20261217T213448Z.json.gz")
-	if got := p.Path("us", 114, blizzard.KindCommodity, at); got != want {
+	if got := p.Path("us", 114, auction.KindCommodity, at); got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
 
 func TestSaveWritesGzip(t *testing.T) {
 	p := Payloads{Dir: t.TempDir()}
-	path := p.Path("us", 114, blizzard.KindRegular, t0)
+	path := p.Path("us", 114, auction.KindRegular, t0)
 	body := []byte(`{"auctions":[]}`)
 	if err := p.Save(path, body); err != nil {
 		t.Fatal(err)
@@ -52,7 +52,7 @@ func TestSaveFailsCleanly(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := Payloads{Dir: dir}
-	if err := p.Save(p.Path("us", 1, blizzard.KindRegular, t0), []byte("x")); err == nil {
+	if err := p.Save(p.Path("us", 1, auction.KindRegular, t0), []byte("x")); err == nil {
 		t.Error("want error")
 	}
 }
@@ -60,8 +60,8 @@ func TestSaveFailsCleanly(t *testing.T) {
 func TestPrune(t *testing.T) {
 	p := Payloads{Dir: t.TempDir(), Keep: 7 * 24 * time.Hour}
 	now := time.Now()
-	old := p.Path("us", 114, blizzard.KindRegular, now.Add(-8*24*time.Hour))
-	fresh := p.Path("us", 114, blizzard.KindRegular, now.Add(-time.Hour))
+	old := p.Path("us", 114, auction.KindRegular, now.Add(-8*24*time.Hour))
+	fresh := p.Path("us", 114, auction.KindRegular, now.Add(-time.Hour))
 	for path, age := range map[string]time.Duration{old: 8 * 24 * time.Hour, fresh: time.Hour} {
 		if err := p.Save(path, []byte("{}")); err != nil {
 			t.Fatal(err)

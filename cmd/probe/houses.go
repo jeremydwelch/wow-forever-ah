@@ -6,6 +6,7 @@ import (
 	"os"
 	"sync"
 
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 )
 
@@ -13,13 +14,13 @@ import (
 // (1 PvP, 2 Normal, 3 Roleplay, 15 Roleplay PvP, per the community post).
 var knownRulesets = []int64{1, 2, 3, 15}
 
-// house is a (ruleset, auction house) pair; see blizzard.House.
-type house = blizzard.House
+// house is a (ruleset, auction house) pair; see auction.House.
+type house = auction.House
 
 // kinds are the two listing endpoints per house.
-var kinds = blizzard.Kinds
+var kinds = auction.Kinds
 
-func auctionsPath(h house, k blizzard.Kind) string {
+func auctionsPath(h house, k auction.Kind) string {
 	return blizzard.AuctionsPath(h.RulesetID, h.HouseID, k)
 }
 

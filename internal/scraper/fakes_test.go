@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
-	"github.com/jeremydwelch/wow-forever-ah/internal/ingest"
 	"github.com/jeremydwelch/wow-forever-ah/internal/store"
 )
 
 // fakeAPI serves canned responses per path, in order; the last one repeats.
 type fakeAPI struct {
 	mu        sync.Mutex
-	houses    []blizzard.House
+	houses    []auction.House
 	responses map[string][]*blizzard.Response
 	err       error
 	gets      []time.Time // If-Modified-Since of each Get
@@ -27,7 +27,7 @@ type fakeAPI struct {
 func (f *fakeAPI) Region() string           { return "us" }
 func (f *fakeAPI) DynamicNamespace() string { return "dynamic-forever-us" }
 
-func (f *fakeAPI) AuctionHouses(context.Context, blizzard.Entry) ([]blizzard.House, error) {
+func (f *fakeAPI) AuctionHouses(context.Context, blizzard.Entry) ([]auction.House, error) {
 	return f.houses, f.err
 }
 
@@ -60,7 +60,7 @@ func notModified() *blizzard.Response { return &blizzard.Response{Status: http.S
 type fakeStore struct {
 	mu         sync.Mutex
 	houses     map[int64]int16
-	open       map[string]map[int64]ingest.Listing // by house key and kind
+	open       map[string]map[int64]auction.Listing // by house key and kind
 	snapshots  []store.SnapshotWrite
 	partitions int
 	retention  int
@@ -69,14 +69,14 @@ type fakeStore struct {
 }
 
 func newFakeStore() *fakeStore {
-	return &fakeStore{houses: map[int64]int16{}, open: map[string]map[int64]ingest.Listing{}}
+	return &fakeStore{houses: map[int64]int16{}, open: map[string]map[int64]auction.Listing{}}
 }
 
-func openKey(key int16, kind blizzard.Kind) string { return fmt.Sprint(key, kind) }
+func openKey(key int16, kind auction.Kind) string { return fmt.Sprint(key, kind) }
 
-func (f *fakeStore) UpsertRuleset(context.Context, blizzard.Entry, time.Time) error { return nil }
+func (f *fakeStore) UpsertRuleset(context.Context, int64, string, time.Time) error { return nil }
 
-func (f *fakeStore) UpsertHouse(_ context.Context, h blizzard.House, _ time.Time) (int16, error) {
+func (f *fakeStore) UpsertHouse(_ context.Context, h auction.House, _ time.Time) (int16, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if k, ok := f.houses[h.HouseID]; ok {
@@ -86,17 +86,17 @@ func (f *fakeStore) UpsertHouse(_ context.Context, h blizzard.House, _ time.Time
 	return f.houses[h.HouseID], nil
 }
 
-func (f *fakeStore) OpenListings(_ context.Context, key int16, kind blizzard.Kind) (map[int64]ingest.Listing, error) {
+func (f *fakeStore) OpenListings(_ context.Context, key int16, kind auction.Kind) (map[int64]auction.Listing, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	out := map[int64]ingest.Listing{}
+	out := map[int64]auction.Listing{}
 	for id, l := range f.open[openKey(key, kind)] {
 		out[id] = l
 	}
 	return out, nil
 }
 
-func (f *fakeStore) RecentRowCounts(_ context.Context, key int16, kind blizzard.Kind, n int) ([]int, error) {
+func (f *fakeStore) RecentRowCounts(_ context.Context, key int16, kind auction.Kind, n int) ([]int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []int
@@ -109,7 +109,7 @@ func (f *fakeStore) RecentRowCounts(_ context.Context, key int16, kind blizzard.
 	return out, nil
 }
 
-func (f *fakeStore) LatestLastModified(_ context.Context, key int16, kind blizzard.Kind) (time.Time, error) {
+func (f *fakeStore) LatestLastModified(_ context.Context, key int16, kind auction.Kind) (time.Time, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var latest time.Time
@@ -129,7 +129,7 @@ func (f *fakeStore) SaveSnapshot(_ context.Context, s store.SnapshotWrite) (int6
 	}
 	k := openKey(s.HouseKey, s.Kind)
 	if f.open[k] == nil {
-		f.open[k] = map[int64]ingest.Listing{}
+		f.open[k] = map[int64]auction.Listing{}
 	}
 	for _, id := range s.Changes.Close {
 		delete(f.open[k], id)
@@ -181,9 +181,9 @@ func newTestScraper(t *testing.T, api *fakeAPI, st *fakeStore, now time.Time) *S
 	return s
 }
 
-var house114 = blizzard.House{RulesetID: 2, HouseID: 114, HouseName: "Horde Auction House"}
+var house114 = auction.House{RulesetID: 2, HouseID: 114, HouseName: "Horde Auction House"}
 
-var regular114 = target{house: house114, key: 1, kind: blizzard.KindRegular}
+var regular114 = target{house: house114, key: 1, kind: auction.KindRegular}
 
 const (
 	docTwo   = `{"auctions":[{"id":1,"item":{"id":2589},"quantity":5,"buyout":500,"time_left":"LONG"},{"id":2,"item":{"id":2592},"quantity":1,"buyout":90,"time_left":"SHORT"}]}`
@@ -193,5 +193,5 @@ const (
 
 // snapshotAt is a stored snapshot of t whose update is stamped lm.
 func snapshotAt(t target, lm time.Time) store.SnapshotWrite {
-	return store.SnapshotWrite{HouseKey: t.key, Kind: t.kind, LastModified: lm, Status: ingest.StatusOK}
+	return store.SnapshotWrite{HouseKey: t.key, Kind: t.kind, LastModified: lm, Status: auction.StatusOK}
 }

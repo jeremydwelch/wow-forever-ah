@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
-	"github.com/jeremydwelch/wow-forever-ah/internal/ingest"
 )
 
-var path114 = blizzard.AuctionsPath(2, 114, blizzard.KindRegular)
+var path114 = blizzard.AuctionsPath(2, 114, auction.KindRegular)
 
 func TestPollStoresNewSnapshot(t *testing.T) {
 	api := &fakeAPI{responses: map[string][]*blizzard.Response{path114: {ok(docTwo, t0)}}}
@@ -24,14 +24,14 @@ func TestPollStoresNewSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !r.changed || !r.lastModified.Equal(t0) || r.rows != 2 || r.inserted != 2 || r.status != ingest.StatusOK || r.snapshotID != 1 {
+	if !r.changed || !r.lastModified.Equal(t0) || r.rows != 2 || r.inserted != 2 || r.status != auction.StatusOK || r.snapshotID != 1 {
 		t.Errorf("result = %+v", r)
 	}
 	w := st.snapshots[0]
 	if w.ViaRuleset != 2 || !w.FetchedAt.Equal(t0.Add(2*time.Minute)) || len(w.SHA256) != 32 {
 		t.Errorf("snapshot = %+v", w)
 	}
-	if _, err := os.Stat(s.cfg.Payloads.Path("us", 114, blizzard.KindRegular, w.FetchedAt)); err != nil {
+	if _, err := os.Stat(s.cfg.Payloads.Path("us", 114, auction.KindRegular, w.FetchedAt)); err != nil {
 		t.Errorf("payload file: %v", err)
 	}
 }
@@ -82,7 +82,7 @@ func TestPollEmptyHouse(t *testing.T) {
 	api := &fakeAPI{responses: map[string][]*blizzard.Response{path114: {ok(docEmpty, t0)}}}
 	s := newTestScraper(t, api, newFakeStore(), t0)
 	r, err := s.poll(context.Background(), regular114, time.Time{})
-	if err != nil || r.status != ingest.StatusEmpty || r.rows != 0 {
+	if err != nil || r.status != auction.StatusEmpty || r.rows != 0 {
 		t.Errorf("got %+v, %v", r, err)
 	}
 }
@@ -117,7 +117,7 @@ func TestPollKeepsPayloadOfBadDocument(t *testing.T) {
 	api := &fakeAPI{responses: map[string][]*blizzard.Response{path114: {ok(`{"auctions":[{`, t0)}}}
 	s := newTestScraper(t, api, newFakeStore(), t0)
 	_, _ = s.poll(context.Background(), regular114, time.Time{})
-	if _, err := os.Stat(s.cfg.Payloads.Path("us", 114, blizzard.KindRegular, t0)); err != nil {
+	if _, err := os.Stat(s.cfg.Payloads.Path("us", 114, auction.KindRegular, t0)); err != nil {
 		t.Errorf("payload of an unparseable document not kept: %v", err)
 	}
 }
@@ -151,7 +151,7 @@ func TestDecodeListings(t *testing.T) {
 }
 
 func TestLastingDropBecomesNormal(t *testing.T) {
-	const ok, suspect = ingest.StatusOK, ingest.StatusSuspect
+	const ok, suspect = auction.StatusOK, auction.StatusSuspect
 	tests := []struct {
 		name string
 		rows []int // after 7 snapshots of 200 rows
@@ -165,7 +165,7 @@ func TestLastingDropBecomesNormal(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			fs := newFakeStore()
 			s := &Scraper{store: fs}
-			tg := target{key: 1, kind: blizzard.KindRegular}
+			tg := target{key: 1, kind: auction.KindRegular}
 			rows := append(slices.Repeat([]int{200}, 7), tt.rows...)
 			var got []string
 			for _, n := range rows {
@@ -186,8 +186,8 @@ func TestLastingDropBecomesNormal(t *testing.T) {
 }
 
 // listingsN returns n distinct listings.
-func listingsN(n int) []ingest.Listing {
-	out := make([]ingest.Listing, n)
+func listingsN(n int) []auction.Listing {
+	out := make([]auction.Listing, n)
 	for i := range out {
 		out[i].ID = int64(i + 1)
 	}
