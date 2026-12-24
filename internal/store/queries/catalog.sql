@@ -23,10 +23,11 @@ ORDER BY retry_after, id
 LIMIT @max_ids;
 
 -- name: StaleItemIDs :many
--- Stored items fetched before the newest build was first seen: after a game
--- update, every item is fetched again. Lowest IDs first.
+-- Stored items fetched before the newest build was first seen, or before
+-- fetched_before. Lowest IDs first.
 SELECT id FROM catalog.items
 WHERE fetched_at < (SELECT max(first_seen) FROM catalog.builds)
+   OR fetched_at < @fetched_before
 ORDER BY id
 LIMIT @max_ids;
 
@@ -93,9 +94,18 @@ DELETE FROM catalog.recipe_reagents WHERE recipe_id = $1;
 -- name: InsertRecipeReagent :exec
 INSERT INTO catalog.recipe_reagents (recipe_id, item_id, quantity) VALUES ($1, $2, $3);
 
--- name: RecipesSynced :one
--- Whether build has had a complete recipe walk.
-SELECT (recipes_synced_at IS NOT NULL)::boolean AS synced FROM catalog.builds WHERE build = $1;
+-- name: DeleteRecipesFetchedBefore :execrows
+DELETE FROM catalog.recipes WHERE fetched_at < @fetched_before;
+
+-- name: DeleteSkillTiersFetchedBefore :exec
+DELETE FROM catalog.skill_tiers WHERE fetched_at < @fetched_before;
+
+-- name: DeleteProfessionsFetchedBefore :exec
+DELETE FROM catalog.professions WHERE fetched_at < @fetched_before;
+
+-- name: RecipesSyncedAt :one
+-- When build's last complete recipe walk started, NULL if it had none.
+SELECT recipes_synced_at FROM catalog.builds WHERE build = $1;
 
 -- name: MarkRecipesSynced :execrows
 UPDATE catalog.builds SET recipes_synced_at = $2 WHERE build = $1;

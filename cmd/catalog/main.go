@@ -1,7 +1,7 @@
 // Command catalog brings the catalog schema up to date once and exits
 // (PLAN.md §5.4): it records the static data build, walks the recipes if
 // this build hasn't had a complete walk, and fetches every item that is
-// unknown, due a retry, or stale after a game update. Scheduling is
+// unknown, due a retry, or stale. Scheduling is
 // left to whatever runs it (`make catalog` runs it on demand). It connects as
 // ah_catalog, the only role that writes the catalog, and exits at once if
 // another run holds the catalog lock.

@@ -11,9 +11,10 @@ type Summary struct {
 	PreviousBuild string // set when Build is new and replaced it
 	NewBuild      bool
 
-	RecipesWalked  bool // false when this build's recipes were already synced
+	RecipesWalked  bool // false when this build's recipes were synced recently
 	RecipesSaved   int
-	RecipesSkipped int // 404s and bad documents (professions, tiers or recipes)
+	RecipesSkipped int   // 404s and bad documents (professions, tiers or recipes)
+	RecipesDeleted int64 // stored, but not saved by this walk
 
 	ItemsFound   map[string]int // saved, by the namespace that had them
 	ItemsMissing int            // in no namespace; retried later
@@ -44,6 +45,7 @@ func (s Summary) LogValue() slog.Value {
 	return slog.GroupValue(
 		slog.String("build", s.Build), slog.Bool("new_build", s.NewBuild),
 		slog.Bool("recipes_walked", s.RecipesWalked), slog.Int("recipes_saved", s.RecipesSaved), slog.Int("recipes_skipped", s.RecipesSkipped),
+		slog.Int64("recipes_deleted", s.RecipesDeleted),
 		slog.Int("items_fetched", s.ItemsFetched()), slog.Any("items_found", s.ItemsFound),
 		slog.Int("items_missing", s.ItemsMissing), slog.Int("items_invalid", s.ItemsInvalid),
 		slog.Int("took_seconds", int(s.Took.Round(time.Second).Seconds())))
