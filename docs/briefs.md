@@ -16,14 +16,6 @@ before you start.
 - **Done when:** `docs/sales-inference.md` states the measured values, and its rules
   and examples match them.
 
-## Claude skills
-
-- **Why:** some jobs touch many files, and each session has to work out the steps
-  again.
-- **Do:** three short skills: add a migration and query, add a run-once job, open a
-  PR.
-- **Done when:** each has been used once on real work and corrected.
-
 ## Directory rules
 
 - **Why:** CLAUDE.md loads on every prompt, even rules for areas not being touched.

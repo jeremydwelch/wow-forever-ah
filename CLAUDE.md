@@ -36,7 +36,8 @@ This covers replies, docs, PRs, comments and code.
 
 - **Small PRs, one concern each.** The owner squash-merges, so for stacked PRs
   rebase with `git rebase --onto origin/main <old-base>` after the base merges.
-  Never merge PRs yourself; open them and stop.
+  When the owner asks for a change, open its PR without asking again. Merge only
+  with the owner's permission.
 - **One job per service.** E.g. the catalog is split from the scraper. Both are
   run-once jobs (`make scrape`, `make catalog`), not services: no metrics, no
   healthz, they log a summary. Both start through `internal/job`. Cloud Scheduler

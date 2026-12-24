@@ -11,7 +11,7 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 ### Before the analyzer
 
 - probe: measure listing lifetimes and `time_left` bands from payload files ([brief](docs/briefs.md#measure-listing-lifetimes))
-- claude: skills for migrations, jobs and PRs ([brief](docs/briefs.md#claude-skills))
+- claude: correct the `add-migration` and `add-job` skills after their first real use
 
 ### Analyzer v1
 
