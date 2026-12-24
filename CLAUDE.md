@@ -16,6 +16,21 @@ Layout: `cmd/` (scraper, catalog, migrate, probe), `internal/` (blizzard,
 ingest, scraper, catalog, catalogsync, store, money, config), `migrations/`
 (goose SQL, embedded), `deploy/compose.yaml`, `deploy/terraform/` (Google Cloud).
 
+## Keep it simple
+
+This covers replies, docs, PRs, comments and code.
+
+- Answer first. Short sentences, common words. Explain technical terms.
+- Say each thing once. Link instead of repeating.
+- Docs say what is true now and why, not how we got there.
+- PRs: what changed, why, how it was tested. A few lines each.
+- Comments explain why, and only when the code can't.
+- Code: small, tested functions with few branches. Prefer pure functions (see
+  `internal/ingest`) with thin I/O around them. Pick the plainest solution that
+  works. Add a package, interface or dependency only when it's needed now.
+- Cut words, not facts. Keep numbers, limits, risks, failures and anything not
+  verified.
+
 ## How we work
 
 - **Small PRs, one concern each.** The owner squash-merges, so for stacked PRs
@@ -24,8 +39,6 @@ ingest, scraper, catalog, catalogsync, store, money, config), `migrations/`
 - **One job per service.** E.g. the catalog is split from the scraper. Both are
   run-once jobs (`make scrape`, `make catalog`), not services: no metrics, no
   healthz, they log a summary. Cloud Scheduler runs them in production.
-- **Short, single-purpose functions, each tested, composed together.** Prefer
-  pure functions (see `internal/ingest`) with thin I/O around them.
 - **No trivial tests.** Skip tests for log formats and cosmetic changes.
 - The owner is comfortable with Go, Postgres and Kubernetes but new to frontend:
   explain frontend choices (React, Vite, TS tooling) more than backend ones.
@@ -75,7 +88,8 @@ to keep merges clean.
 ## API terms (must hold)
 
 - Blizzard API terms §2(r): **at most 30 days** of API data. Retention is a
-  per-layer setting, raw defaults to 30 days, no long-term raw archive.
+  per-layer setting. Raw is 29 days, because whole days are deleted and 30 would
+  overshoot. No long-term raw archive.
 - No public data dumps or third-party API. No Blizzard trademarks in the site
   name or URL.
 
