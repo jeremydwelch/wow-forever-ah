@@ -100,13 +100,13 @@ func (r *Raw) RecentRowCounts(ctx context.Context, houseKey int16, kind blizzard
 // kind, or the zero time if there is none.
 func (r *Raw) LatestLastModified(ctx context.Context, houseKey int16, kind blizzard.Kind) (time.Time, error) {
 	t, err := r.q.LatestLastModified(ctx, db.LatestLastModifiedParams{HouseKey: houseKey, Kind: kind})
-	if errors.Is(err, pgx.ErrNoRows) || t == nil {
+	if errors.Is(err, pgx.ErrNoRows) {
 		return time.Time{}, nil
 	}
 	if err != nil {
 		return time.Time{}, err
 	}
-	return *t, nil
+	return *t, nil // never nil: the query skips null last_modified
 }
 
 // EnsurePartitions creates the daily listing partitions for today and the

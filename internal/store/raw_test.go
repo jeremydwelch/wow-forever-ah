@@ -308,6 +308,17 @@ func TestLatestLastModified(t *testing.T) {
 	}
 }
 
+func TestLatestLastModifiedReturnsQueryErrors(t *testing.T) {
+	raw, _, at := newRaw(t)
+	key := houseKey(t, raw, 114, at)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := raw.LatestLastModified(ctx, key, blizzard.KindRegular); !errors.Is(err, context.Canceled) {
+		t.Errorf("got error %v, want context.Canceled", err)
+	}
+}
+
 // The scraper role can run its own maintenance.
 func TestRawMaintenanceAsScraper(t *testing.T) {
 	raw, _, _ := newRaw(t)

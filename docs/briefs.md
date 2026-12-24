@@ -4,15 +4,6 @@ Context for tasks in [TASKS.md](../TASKS.md) that need more than one line. The P
 that finishes a task deletes its brief. Written 2026-12-24: check against the code
 before you start.
 
-## Swallowed error
-
-- **Why:** a failed query looks like "never fetched", because
-  `Raw.LatestLastModified` checks `t == nil` before `err`. Confirmed with a
-  cancelled context.
-- **Where:** `internal/store/raw.go`.
-- **Done when:** only `pgx.ErrNoRows` means "none", and a test covers a failed
-  query.
-
 ## Stuck suspect
 
 - **Why:** if a house loses over half its listings for good, it's marked suspect
