@@ -9,7 +9,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 ### Before the analyzer
 
-- store: return database errors from `LatestLastModified` ([brief](docs/briefs.md#swallowed-error))
 - ingest: accept a lasting drop in listings as normal ([brief](docs/briefs.md#stuck-suspect))
 - storage: re-measure hourly raw growth after #20, update the 30-day estimate
 - docs: fix statements that contradict the code ([brief](docs/briefs.md#docs-that-contradict-the-code))
