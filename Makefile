@@ -25,7 +25,7 @@ migrate: ## Apply migrations and role passwords
 scrape: ## Get the current hour's listings once (stores nothing new if already done)
 	$(COMPOSE) run --rm --build scraper
 
-catalog: ## Sync the item/recipe catalog once and print a summary
+catalog: ## Sync the item/recipe catalog once and log a summary
 	$(COMPOSE) run --rm --build catalog
 
 psql: ## Open psql as the owner

@@ -17,72 +17,41 @@ package main
 
 import (
 	"context"
-	"errors"
-	"flag"
 	"log/slog"
 	"os"
-	"os/signal"
-	"syscall"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 	"github.com/jeremydwelch/wow-forever-ah/internal/config"
+	"github.com/jeremydwelch/wow-forever-ah/internal/job"
 	"github.com/jeremydwelch/wow-forever-ah/internal/scraper"
 	"github.com/jeremydwelch/wow-forever-ah/internal/store"
 )
 
 func main() {
-	envFile := flag.String("env", ".env", "file to load settings from (real env vars take precedence)")
-	flag.Parse()
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	if err := run(ctx, *envFile, log); err != nil {
-		log.Error("scraper failed", "err", err)
-		os.Exit(1)
-	}
+	job.Job{Name: "scraper", MaxConns: 4, Work: scrape}.Main() // 3 fetches at once, and the lock
 }
 
-// run makes one pass over every house and logs what it did.
-func run(ctx context.Context, envFile string, log *slog.Logger) error {
-	if warn, err := config.LoadDotEnv(envFile); err != nil {
-		return err
-	} else if warn != "" {
-		log.Warn(warn)
-	}
-	dbURL := os.Getenv("DATABASE_URL")
-	if dbURL == "" {
-		return errors.New("DATABASE_URL is not set")
-	}
+// scrape makes one pass over every house.
+func scrape(ctx context.Context, pool *pgxpool.Pool, log *slog.Logger) ([]slog.Attr, error) {
 	creds, err := config.BlizzardFromEnv()
 	if err != nil {
-		return err
+		return nil, err
 	}
-
-	pool, err := store.Open(ctx, dbURL, 4) // 3 fetches at once, and the lock
-	if err != nil {
-		return err
-	}
-	defer pool.Close()
 	api, err := blizzard.New(creds.Region, creds.ClientID, creds.ClientSecret)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	raw := store.NewRaw(pool, creds.Region)
-
 	unlock, err := raw.Lock(ctx)
-	if errors.Is(err, store.ErrLocked) {
-		log.Warn("skipped", "reason", err)
-		return nil
-	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer unlock()
 
 	sum, err := scraper.New(api, raw, scraper.Config{Payloads: payloads()}, log).Run(ctx)
-	log.Info("run finished", "region", creds.Region, "endpoints", sum)
-	return err
+	return []slog.Attr{slog.String("region", creds.Region), slog.Any("endpoints", sum)}, err
 }
 
 // payloads is where payload files go, from the environment.

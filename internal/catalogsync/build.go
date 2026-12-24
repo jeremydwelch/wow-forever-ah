@@ -31,5 +31,8 @@ func (s *Syncer) checkBuild(ctx context.Context) (string, error) {
 	if isNew {
 		s.sum.PreviousBuild = prev
 	}
+	if isNew && prev != "" {
+		s.log.Warn("new game build: re-check the vendor item list with `probe reagents`", "build", build, "previous", prev)
+	}
 	return build, nil
 }

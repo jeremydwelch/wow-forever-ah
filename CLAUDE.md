@@ -13,7 +13,7 @@ precomputes results, and a Go API + React/Vite/TS web app serve them. US first;
 `region` is on every record.
 
 Layout: `cmd/` (scraper, catalog, migrate, probe), `internal/` (auction, blizzard,
-ingest, scraper, catalog, catalogsync, store, money, config), `migrations/`
+ingest, job, scraper, catalog, catalogsync, store, money, config), `migrations/`
 (goose SQL, embedded), `deploy/compose.yaml`, `deploy/terraform/` (Google Cloud).
 
 ## Keep it simple
@@ -38,7 +38,8 @@ This covers replies, docs, PRs, comments and code.
   Never merge PRs yourself; open them and stop.
 - **One job per service.** E.g. the catalog is split from the scraper. Both are
   run-once jobs (`make scrape`, `make catalog`), not services: no metrics, no
-  healthz, they log a summary. Cloud Scheduler runs them in production.
+  healthz, they log a summary. Both start through `internal/job`. Cloud Scheduler
+  runs them in production.
 - **No trivial tests.** Skip tests for log formats and cosmetic changes.
 - The owner is comfortable with Go, Postgres and Kubernetes but new to frontend:
   explain frontend choices (React, Vite, TS tooling) more than backend ones.

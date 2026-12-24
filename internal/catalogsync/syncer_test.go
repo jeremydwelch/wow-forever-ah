@@ -1,10 +1,8 @@
 package catalogsync
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -59,22 +57,6 @@ func TestSyncReturnsSummaryOnError(t *testing.T) {
 	sum, err := newTestSyncer(api, newFakeStore(), t0).Sync(context.Background())
 	if err == nil || sum.Build != build1 || sum.RecipesSaved != 1 {
 		t.Errorf("got %+v, %v; want the work done before the error", sum, err)
-	}
-}
-
-func TestSummaryPrint(t *testing.T) {
-	sum := Summary{Build: build2, PreviousBuild: build1, NewBuild: true, RecipesWalked: true, RecipesSaved: 228,
-		ItemsFound: map[string]int{forever: 10, classic: 3}, ItemsMissing: 2, Took: 90 * time.Second}
-	var b bytes.Buffer
-	sum.Print(&b, forever, classic)
-	for _, want := range []string{"took 1m30s", "NEW, was " + build1, "228 saved", "15 fetched: 10 from static-forever-us, 3 from static-classic1x-us, 2 missing"} {
-		if !strings.Contains(b.String(), want) {
-			t.Errorf("missing %q in:\n%s", want, b.String())
-		}
-	}
-	quiet := Summary{Build: build1}
-	if out := quiet.buildLine() + " / " + quiet.recipesLine(); out != build1+" (unchanged) / already synced for this build" {
-		t.Errorf("quiet run: %q", out)
 	}
 }
 
