@@ -95,7 +95,8 @@ their PC. When you're blocked on one, add a line there, under where it can be do
 
 - Blizzard API terms §2(r): **at most 30 days** of API data. Retention is a
   per-layer setting. Raw is 29 days, because whole days are deleted and 30 would
-  overshoot. No long-term raw archive.
+  overshoot. No long-term raw archive. Daily price stats are our own
+  analysis and have no limit ([why](docs/decisions.md)).
 - No public data dumps or third-party API. No Blizzard trademarks in the site
   name or URL.
 

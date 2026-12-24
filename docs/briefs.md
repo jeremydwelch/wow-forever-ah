@@ -54,3 +54,12 @@ before you start.
 - **Where:** `discover` in `internal/scraper/scraper.go`. Names come from
   `/data/wow/ruleset/{id}`, not the index.
 - **Done when:** all four rulesets are stored with name and status.
+
+## Privacy policy
+
+- **Why:** API terms §2(o) require one.
+- **Do:** write it once the web app exists, so it matches what the site does. Read
+  §2(o) and Blizzard's own privacy policy first. Cover what we collect from visitors
+  (IP logs, cookies, analytics), how long we keep it, that we store no character or
+  account data, and that auction data comes from Blizzard.
+- **Done when:** the site links to it from every page, and the owner has approved it.

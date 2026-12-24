@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-24 | Keep scraped data under 30 days, and daily price stats without a limit | The stats are our own analysis, not copies of API data, and identify no player. Risk: §2(r) says "all Data" with no exception for anonymous data, and §9 says Blizzard owns derivatives. We still [ask Blizzard](../PLAN.md#open-questions) before going public |
 | 2026-12-24 | Leave out recipe reagents that Blizzard lists with quantity 0, with a warning | One such reagent stopped the whole catalog run. 30 recipes have one, always item 11082 or 11175 (an enchanting essence). If a 0 is wrong, that recipe's cost is too low |
 | 2026-12-24 | When a payload has a listing twice, keep the last entry | Rejecting the payload lost the house's whole hour. In the payloads checked, only the bid differed, and the later one was higher |
 | 2026-12-24 | Accept that backups can hold data up to about 37 days old | We read the 30-day limit as covering the live database. Risk: Blizzard reads it as covering backups too |
@@ -16,7 +17,6 @@ hard to guess from the code.
 | 2026-12-17 | The catalog is its own job, separate from the scraper | The scraper only does auction snapshots; static data barely changes |
 | 2026-12-17 | A change in `time_left` alone doesn't make a new listing version | It was 38% of all new versions |
 | 2026-12-15 | Retention is a setting per layer, with no long-term raw archive | API terms §2(r) allow at most 30 days of API data ([terms](discovery.md#blizzard-developer-api-terms-read-2026-12-15)) |
-| 2026-12-15 | Keep daily stats without a limit until Blizzard answers | Unclear whether aggregates count as Data. A flagged risk ([open question 4](../PLAN.md#open-questions)) |
 | 2026-12-15 | Vendor reagents are a hand-kept list that starts from Classic's | The API can't tell which items vendors sell ([list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) |
 | 2026-12-14 | Crafting is in scope | `static-forever-us` has recipes, reagents and vendor prices |
 | 2026-12-14 | Fetch each house once, through ruleset 2, and key by `house_id` | Every ruleset lists the same houses with the same data |

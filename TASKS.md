@@ -51,7 +51,7 @@ Features and ideas. When one is ready, break it into tasks above.
 - Phase 1 wrap-up: check its acceptance criteria in PLAN.md, list what's missing
 - API + web v1 (Phase 3); write `web/CLAUDE.md` first
 - Crafting profit (Phase 4)
-- Go public (Phase 5): domain on Cloudflare, attribution, privacy policy
+- Go public (Phase 5): domain on Cloudflare, attribution, privacy policy ([brief](docs/briefs.md#privacy-policy))
 - Nightly Blizzard API smoke test in Actions, with its own API client
 - Alert when houses stop updating: runs still succeed, so nothing is sent today
 - Backtest flip signals (Phase 6)

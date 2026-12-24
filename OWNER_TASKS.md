@@ -8,7 +8,7 @@ is in [TASKS.md](TASKS.md).
 
 - After the release that adds the catalog job, start its first run (Google Cloud console → Cloud Run → Jobs → catalog → Execute) instead of waiting for Wednesday. Check that it succeeds, and tell Claude how long it took.
 - Read the database disk size on the "WoW Forever AH" dashboard on two days, and tell Claude both numbers. Needed for the 30-day storage estimate (PLAN.md, Risks), which predates #20.
-- Ask Blizzard whether daily aggregates (such as a median price per item) fall under the 30-day limit (PLAN.md, open question 4). Decides how much price history the site can show; needed before going public.
+- Ask Blizzard whether the 30-day limit covers anonymous auction data, and daily aggregates made from it such as a median price per item (PLAN.md, open question 4). We keep daily stats for now; a yes means deleting those over 30 days old. Needed before going public.
 - Check the Google Cloud bill after the first month.
 - Pick a license for the repo (PLAN.md, open question 7).
 - Pick a site name and domain, without Blizzard trademarks (PLAN.md, open question 5). Needed before going public.

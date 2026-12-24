@@ -94,7 +94,7 @@ wow-forever-ah/
 ## Risks
 
 - **Unofficial, launch-day-documented API:** routes, namespaces and limits may change. Keep API access behind an interface, run health checks, and alert if a house goes stale.
-- **API terms:** [read](docs/discovery.md#blizzard-developer-api-terms-read-2026-12-15). The 30-day TTL (§2(r)) caps history; whether long-lived daily aggregates are allowed is unconfirmed. Blizzard can revoke access at any time and require deletion of all data (§11.1), so the site must degrade gracefully and never be the only copy of anything the owner cares about.
+- **API terms:** [read](docs/discovery.md#blizzard-developer-api-terms-read-2026-12-15). The 30-day TTL (§2(r)) caps scraped data. We keep daily price stats longer as our own analysis ([decision](docs/decisions.md)); Blizzard hasn't confirmed that's allowed. Blizzard can revoke access at any time and require deletion of all data (§11.1), so the site must degrade gracefully and never be the only copy of anything the owner cares about.
 - **Vendor-sold reagents aren't identifiable from the API** (`purchase_price` is set on non-vendor items too). Mitigation: a hand-kept vendor item list, starting from Classic's vendor reagents and checked against the API; Forever-only reagents checked in game so far (Cerulean/Magenta/Viridian Dye, Sandpaper, Sulfuric Acid) are not vendor-sold and are priced from the AH.
 - **Sell-through is inferred only** (no own-sales calibration now). Always show confidence; the backtest is the check.
 - **Thin markets and outliers** dominate naive "buy below average" logic.
@@ -114,7 +114,7 @@ The numbers are referred to elsewhere: don't renumber.
 1. Which group is which ruleset? **B = Normal (confirmed).** A, C and D need players on PvP, Roleplay and Roleplay PvP. Needed for UI labels, not for scraping.
 2. AH cut, deposit rules and Blackwater differences on Forever? (verify in game)
 3. ~~Does `static-forever-us` serve items, media, professions and recipes?~~ **Yes** (Phase 0). Vendor-sold reagents: **decided**, a configurable list that starts from Classic's (see [discovery](docs/discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)). The Forever-only dyes, Sandpaper and Sulfuric Acid were checked in game: not vendor-sold.
-4. ~~What do Blizzard's API terms say?~~ **[Read](docs/discovery.md#blizzard-developer-api-terms-read-2026-12-15).** Still open: do long-lived **aggregates** (daily median/volume per item) count as "Data" under the §2(r) 30-day limit? Ask Blizzard (API forum or legal contact) before Phase 5; until then `daily_stats_retention_days` stays configurable.
+4. ~~What do Blizzard's API terms say?~~ **[Read](docs/discovery.md#blizzard-developer-api-terms-read-2026-12-15).** Still open: does the §2(r) 30-day limit cover anonymous auction data, and **aggregates** made from it (daily median/volume per item)? We keep daily stats without a limit meanwhile ([decision](docs/decisions.md)). Ask Blizzard (API forum or legal contact) before Phase 5.
 5. Project / site name and domain? (before Phase 5; **no Blizzard trademarks** such as WoW, Warcraft or Blizzard in the title or URL, §2(l))
 6. Should any ads or donation link exist? Terms forbid paid tiers, donation interstitials before features, video ads before features and API data in ads. A plain, non-gating donation link isn't addressed; ads are risky. Default: none.
 7. Which license for the repo (e.g. MIT, Apache-2.0, AGPL-3.0 to keep hosted forks open, or none = all rights reserved)?
