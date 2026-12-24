@@ -9,7 +9,7 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 ### Before the analyzer
 
-- analyzer: redesign sales inference, then split Analyzer v1 into tasks ([brief](docs/briefs.md#sales-inference))
+- raw: measure listing lifetimes and `time_left` bands in production, by hand ([brief](docs/briefs.md#measure-listing-lifetimes))
 - auction: move domain types out of the API client ([brief](docs/briefs.md#domain-types))
 - jobs: share startup code between run-once jobs ([brief](docs/briefs.md#shared-job-startup))
 - store: query for the listings in one snapshot ([brief](docs/briefs.md#read-a-snapshot))
@@ -24,6 +24,23 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 - blizzard: retry token requests, cap `Retry-After`, split `Client.do` ([brief](docs/briefs.md#api-client-retries))
 - ci: fail on complex functions, after splitting migrate's `run` ([brief](docs/briefs.md#complexity-limit))
 - claude: skills for migrations, jobs and PRs ([brief](docs/briefs.md#claude-skills))
+
+### Analyzer v1
+
+Design: PLAN.md §5.5 and [docs/sales-inference.md](docs/sales-inference.md).
+
+- store: migration for the outcome, stats and progress tables, with daily partitions
+- analysis: pure price stats per item and snapshot
+- analysis: pure sales inference ([rules](docs/sales-inference.md))
+- store: query for the earlier versions of listings that went away
+- analyzer: run-once job over unprocessed snapshots, oldest first
+- analyzer: create and drop derived partitions
+- analyzer: daily rollups, built from raw
+- gcp: analyzer as a Cloud Run job, every 15 minutes
+- analysis: synthetic market generator for tests
+- analysis: market value with confidence
+- analysis: flip deals (needs the AH cut and deposit formula)
+- analyzer: `reprocess` command and versioned rebuilds (PLAN.md §5.2)
 
 ### After Analyzer v1
 
@@ -42,7 +59,6 @@ Features and ideas. When one is ready, break it into tasks above.
 - Google Cloud setup (by hand): project, billing budget + alerts, region
 - Google Cloud hosting (PLAN.md §6): Cloud SQL, jobs + Scheduler, api, Firebase, deploy workflow
 - Phase 1 wrap-up: check PLAN.md §7 acceptance, list what's missing
-- Analyzer v1 (Phase 2), as a run-once job
 - API + web v1 (Phase 3); write `web/CLAUDE.md` first
 - Crafting profit (Phase 4)
 - Go public (Phase 5): domain on Cloudflare, attribution, privacy policy
