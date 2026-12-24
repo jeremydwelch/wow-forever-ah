@@ -8,6 +8,7 @@
 //	probe watch      poll houses for hours to learn the Last-Modified update cadence
 //	probe find       show one item's listings in every house, to identify your own house
 //	probe reagents   list every recipe reagent and check the vendor item list against the API
+//	probe lifetimes  measure how long listings last, from saved payload files (no API calls)
 //
 // Credentials come from BLIZZARD_CLIENT_ID / BLIZZARD_CLIENT_SECRET in the
 // environment or in .env (see .env.example).
@@ -49,6 +50,8 @@ func main() {
 		err = runFind(ctx, args)
 	case "reagents":
 		err = runReagents(ctx, args)
+	case "lifetimes":
+		err = runLifetimes(ctx, args)
 	case "help", "-h", "--help":
 		usage()
 		return
@@ -72,6 +75,7 @@ Commands:
   watch      poll houses for hours to learn the Last-Modified update cadence
   find       show one item's listings in every house, to identify your own house
   reagents   list every recipe reagent and check the vendor item list against the API
+  lifetimes  measure how long listings last, from saved payload files (no API calls)
 
 Run "probe <command> -h" for flags.
 `)

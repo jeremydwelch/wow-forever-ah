@@ -27,6 +27,7 @@ go run ./cmd/probe static              # which item/media/profession/recipe endp
 go run ./cmd/probe find -item 2589     # one item's listings in every house: find your own house
 go run ./cmd/probe watch               # poll for 24h to learn the update cadence (Ctrl-C prints a summary)
 go run ./cmd/probe reagents            # every recipe reagent, with vendor-list checks
+go run ./cmd/probe lifetimes -dir DIR  # how long listings last, from one house's saved payload files
 ```
 
 Use `-rulesets 2` to limit to one ruleset, and `probe <command> -h` for all flags.
