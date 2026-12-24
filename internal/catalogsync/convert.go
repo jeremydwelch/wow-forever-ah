@@ -130,6 +130,19 @@ func round(f float64) int64 {
 	}
 }
 
+// splitReagents separates the reagents a recipe uses from those listed with a
+// quantity of 0 or less, which Blizzard sometimes sends.
+func splitReagents(in []blizzard.RecipeReagent) (used, unused []blizzard.RecipeReagent) {
+	for _, r := range in {
+		if r.Quantity > 0 {
+			used = append(used, r)
+		} else {
+			unused = append(unused, r)
+		}
+	}
+	return used, unused
+}
+
 // reagents converts a recipe's reagents, adding up an item listed twice so
 // each item appears once.
 func reagents(c *conv, in []blizzard.RecipeReagent) []catalog.Reagent {
