@@ -99,12 +99,18 @@ func (s *Syncer) syncSkillTier(ctx context.Context, professionID int32, tierID i
 	return nil
 }
 
-// syncRecipe saves one recipe with its reagents.
+// syncRecipe saves one recipe with its reagents, leaving out and logging any
+// with no quantity.
 func (s *Syncer) syncRecipe(ctx context.Context, tierID int32, category string, id int64) error {
 	d, err := s.api.Recipe(ctx, id)
 	if err != nil {
 		return s.skip(err, "recipe", id)
 	}
+	used, unused := splitReagents(d.Reagents)
+	for _, rg := range unused {
+		s.log.Warn("leaving out reagent with no quantity", "recipe", id, "item", rg.Reagent.ID, "quantity", rg.Quantity)
+	}
+	d.Reagents = used
 	r, err := toRecipe(d, tierID, category)
 	if err != nil {
 		return s.skip(err, "recipe", id)

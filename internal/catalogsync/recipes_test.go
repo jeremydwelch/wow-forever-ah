@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"reflect"
 	"testing"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
+	"github.com/jeremydwelch/wow-forever-ah/internal/catalog"
 )
 
 func TestSyncRecipes(t *testing.T) {
@@ -40,6 +42,20 @@ func TestSyncRecipesSkipsMissingAndBadDocuments(t *testing.T) {
 	}
 	if len(st.recipes) != 0 || len(st.tiers) != 1 || s.sum.RecipesSkipped != 2 {
 		t.Errorf("saved %d recipes, %d tiers, skipped %d; want 0, 1, 2", len(st.recipes), len(st.tiers), s.sum.RecipesSkipped)
+	}
+}
+
+func TestSyncRecipesLeavesOutUnusedReagents(t *testing.T) {
+	api := firstAid()
+	d := api.recipes[1838]
+	d.Reagents = append(d.Reagents, blizzard.RecipeReagent{Reagent: blizzard.Ref{ID: 11082}, Quantity: 0})
+	st := newFakeStore()
+	if err := newTestSyncer(api, st, t0).syncRecipes(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	want := []catalog.Reagent{{ItemID: 2589, Quantity: 1}}
+	if got := st.recipes[1838].Reagents; !reflect.DeepEqual(got, want) {
+		t.Errorf("reagents = %+v, want %+v", got, want)
 	}
 }
 
