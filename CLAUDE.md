@@ -25,9 +25,10 @@ This covers replies, docs, PRs, comments and code.
 - Docs say what is true now and why, not how we got there.
 - PRs: what changed, why, how it was tested. A few lines each.
 - Comments explain why, and only when the code can't.
-- Code: small, tested functions with few branches. Prefer pure functions (see
-  `internal/ingest`) with thin I/O around them. Pick the plainest solution that
-  works. Add a package, interface or dependency only when it's needed now.
+- Code: small, tested functions with few branches: CI fails when `gocognit` scores
+  one over 15. Prefer pure functions (see `internal/ingest`) with thin I/O around
+  them. Pick the plainest solution that works. Add a package, interface or
+  dependency only when it's needed now.
 - Cut words, not facts. Keep numbers, limits, risks, failures and anything not
   verified.
 

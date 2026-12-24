@@ -71,44 +71,59 @@ func run(ctx context.Context, envFile, cmd string) error {
 
 	switch cmd {
 	case "up":
-		res, err := store.Migrate(ctx, pool)
-		for _, r := range res {
-			slog.Info("applied", "version", r.Source.Version, "file", r.Source.Path, "took", r.Duration)
-		}
-		if err != nil {
-			return err
-		}
-		if len(res) == 0 {
-			slog.Info("schema is up to date")
-		}
-		for _, r := range store.ServiceRoles {
-			pw := os.Getenv(r.PasswordEnv)
-			if pw == "" {
-				slog.Warn("no password set; role can't log in", "role", r.Role, "env", r.PasswordEnv)
-				continue
-			}
-			if err := store.SetRolePassword(ctx, pool, r.Role, pw); err != nil {
-				return err
-			}
-			slog.Info("login enabled", "role", r.Role)
-		}
-		return nil
+		return up(ctx, pool)
 	case "status":
-		status, err := store.MigrationStatus(ctx, pool)
-		if err != nil {
-			return err
-		}
-		for _, s := range status {
-			at := ""
-			if !s.AppliedAt.IsZero() {
-				at = s.AppliedAt.Format(time.RFC3339)
-			}
-			fmt.Printf("%05d  %-8s %-40s %s\n", s.Source.Version, s.State, s.Source.Path, at)
-		}
-		return nil
+		return status(ctx, pool)
 	default:
 		return fmt.Errorf("unknown command %q (want up or status)", cmd)
 	}
+}
+
+// up applies pending migrations, then sets the role passwords.
+func up(ctx context.Context, pool *pgxpool.Pool) error {
+	res, err := store.Migrate(ctx, pool)
+	for _, r := range res {
+		slog.Info("applied", "version", r.Source.Version, "file", r.Source.Path, "took", r.Duration)
+	}
+	if err != nil {
+		return err
+	}
+	if len(res) == 0 {
+		slog.Info("schema is up to date")
+	}
+	return setPasswords(ctx, pool)
+}
+
+// setPasswords lets each service role with a password in the environment log in.
+func setPasswords(ctx context.Context, pool *pgxpool.Pool) error {
+	for _, r := range store.ServiceRoles {
+		pw := os.Getenv(r.PasswordEnv)
+		if pw == "" {
+			slog.Warn("no password set; role can't log in", "role", r.Role, "env", r.PasswordEnv)
+			continue
+		}
+		if err := store.SetRolePassword(ctx, pool, r.Role, pw); err != nil {
+			return err
+		}
+		slog.Info("login enabled", "role", r.Role)
+	}
+	return nil
+}
+
+// status prints every migration and when it was applied.
+func status(ctx context.Context, pool *pgxpool.Pool) error {
+	migrations, err := store.MigrationStatus(ctx, pool)
+	if err != nil {
+		return err
+	}
+	for _, m := range migrations {
+		at := ""
+		if !m.AppliedAt.IsZero() {
+			at = m.AppliedAt.Format(time.RFC3339)
+		}
+		fmt.Printf("%05d  %-8s %-40s %s\n", m.Source.Version, m.State, m.Source.Path, at)
+	}
+	return nil
 }
 
 func openWithRetry(ctx context.Context, url string) (*pgxpool.Pool, error) {

@@ -11,7 +11,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 ### Before the analyzer
 
 - probe: measure listing lifetimes and `time_left` bands from payload files ([brief](docs/briefs.md#measure-listing-lifetimes))
-- ci: fail on complex functions, after splitting migrate's `run` ([brief](docs/briefs.md#complexity-limit))
 - claude: skills for migrations, jobs and PRs ([brief](docs/briefs.md#claude-skills))
 
 ### Analyzer v1
