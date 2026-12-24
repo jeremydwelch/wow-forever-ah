@@ -54,6 +54,25 @@ func TestPollDiffsAgainstStoredListings(t *testing.T) {
 	}
 }
 
+func TestPollKeepsLastDuplicate(t *testing.T) {
+	doc := `{"auctions":[
+		{"id":1,"item":{"id":2},"bid":4043,"quantity":1,"time_left":"LONG"},
+		{"id":1,"item":{"id":2},"bid":5043,"quantity":1,"time_left":"LONG"}]}`
+	api := &fakeAPI{responses: map[string][]*blizzard.Response{path114: {ok(doc, t0)}}}
+	st := newFakeStore()
+	s := newTestScraper(t, api, st, t0)
+	r, err := s.poll(context.Background(), regular114, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.rows != 1 || r.duplicates != 1 || r.inserted != 1 {
+		t.Errorf("result = %+v", r)
+	}
+	if bid := st.snapshots[0].Changes.Insert[0].Bid; *bid != 5043 {
+		t.Errorf("stored bid %d, want the later 5043", *bid)
+	}
+}
+
 func TestPollNotModified(t *testing.T) {
 	for name, res := range map[string]*blizzard.Response{
 		"304":             notModified(),

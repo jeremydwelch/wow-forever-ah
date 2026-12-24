@@ -196,7 +196,7 @@ func (s *Scraper) logPoll(t target, r pollResult, err error) {
 	case err != nil:
 		s.log.Warn("poll failed", "target", t, "err", err)
 	case r.changed:
-		s.log.Info("snapshot", "target", t, "id", r.snapshotID, "rows", r.rows, "status", r.status,
+		s.log.Info("snapshot", "target", t, "id", r.snapshotID, "rows", r.rows, "duplicates", r.duplicates, "status", r.status,
 			"inserted", r.inserted, "closed", r.closed, "last_modified", r.lastModified)
 	}
 }

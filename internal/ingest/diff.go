@@ -9,7 +9,8 @@ import (
 
 // Diff compares a house's open listing versions with the listings in a new
 // snapshot of the same house and kind. A listing ID twice in current is an
-// error, since a snapshot can hold only one version of a listing.
+// error, since a snapshot can hold only one version of a listing: call
+// KeepLast first.
 func Diff(open map[int64]auction.Listing, current []auction.Listing) (auction.Changes, error) {
 	seen := make(map[int64]bool, len(current))
 	var ch auction.Changes
