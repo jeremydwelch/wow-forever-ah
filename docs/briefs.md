@@ -10,7 +10,6 @@ before you start.
 - **Fix:**
   - `README.md`: says Phase 0, but the scraper already has a release workflow.
   - `PLAN.md` §5.4: catalog scheduling is Cloud Scheduler, not cron or Kubernetes.
-  - `PLAN.md` §5.5: uses the last `time_left`, which we stopped storing in #20.
   - `PLAN.md` §5.9: plans an `images.yml`, but `deploy.yml` builds the image.
   - `PLAN.md` §7 Phase 1: rebuilt snapshots are exact except for `time_left`.
   - `PLAN.md` §5.2, `compose.yaml`, `payloads.go`: say payloads never leave the
@@ -109,17 +108,22 @@ before you start.
   less.
 - **Done when:** the round-trip tests use it, and a test shows it skips old days.
 
-## Sales inference
+## Measure listing lifetimes
 
-- **Why:** the plan in `PLAN.md` §5.5 won't work:
-  - It needs the last `time_left`. Since #20 we only store the first.
-  - A suspect snapshot closes missing listings and the next one reopens them. That
-    looks like a wave of sales.
-  - After a missed run, we know less about when a listing vanished.
-- **Do:** write new rules, no code. Suggested: estimate expiry from the first
-  `time_left` plus age, compare `ok` snapshots only, and lower confidence for
-  longer gaps.
-- **Done when:** each case has an example, and Analyzer v1 is split into tasks.
+- **Why:** the [sales rules](sales-inference.md) assume auctions last 12, 24 or 48
+  hours and that the `time_left` bands are 30 min, 2 h and 12 h. Neither is
+  verified, and one measurement doesn't fit.
+- **Do:** add a `probe` command that reads the saved payload files of one house
+  (7 days, every hour, with the current `time_left`) and prints:
+  - hours until listings vanished, by first `time_left`. Expiry should show as
+    spikes at 12, 24 and 48 hours.
+  - hours each listing spent in each band.
+  - new listings by first `time_left`. There should be almost no SHORT or MEDIUM.
+- **Then** the owner copies house 114's files from the payload bucket to their PC,
+  runs it, and deletes the copy. The files aren't in cloud sessions, and the
+  production database can't be reached from outside.
+- **Done when:** `docs/sales-inference.md` states the measured values, and its rules
+  and examples match them.
 
 ## Claude skills
 
