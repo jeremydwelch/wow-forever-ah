@@ -19,10 +19,11 @@ FROM raw.listing_versions
 WHERE house_key = $1 AND kind = $2 AND valid_to_snapshot IS NULL;
 
 -- name: RecentRowCounts :many
--- Row counts of the latest ok snapshots, newest first, for the suspect check.
+-- Row counts of the latest snapshots, newest first, for the suspect check.
+-- Suspect ones count too, so a lasting drop becomes the new normal.
 SELECT row_count
 FROM raw.snapshots
-WHERE house_key = $1 AND kind = $2 AND status = 'ok'
+WHERE house_key = $1 AND kind = $2
 ORDER BY fetched_at DESC
 LIMIT $3;
 

@@ -4,16 +4,6 @@ Context for tasks in [TASKS.md](../TASKS.md) that need more than one line. The P
 that finishes a task deletes its brief. Written 2026-12-24: check against the code
 before you start.
 
-## Stuck suspect
-
-- **Why:** if a house loses over half its listings for good, it's marked suspect
-  until its old snapshots expire. In a simulation that was all 696 hours of 29
-  days. The analyzer would ignore the house all that time.
-- **Where:** `internal/ingest/validate.go`, and `RecentRowCounts` in
-  `internal/store/queries/raw.sql`.
-- **Done when:** a drop that lasts a few snapshots becomes normal, a one-hour
-  glitch is still suspect, and both are tested.
-
 ## Docs that contradict the code
 
 - **Why:** Claude trusts what it reads.

@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -272,12 +273,12 @@ func TestRecentRowCounts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := raw.RecentRowCounts(ctx, key, blizzard.KindRegular, 2)
+	got, err := raw.RecentRowCounts(ctx, key, blizzard.KindRegular, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0] != 30 || got[1] != 20 {
-		t.Errorf("got %v, want [30 20] (newest ok first, suspect skipped)", got)
+	if want := []int{30, 1, 20}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v (newest first, suspect included)", got, want)
 	}
 	if other, _ := raw.RecentRowCounts(ctx, key, blizzard.KindCommodity, 5); len(other) != 0 {
 		t.Errorf("commodities got %v, want none", other)
