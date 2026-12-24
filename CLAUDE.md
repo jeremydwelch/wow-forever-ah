@@ -70,7 +70,7 @@ their PC. When you're blocked on one, add a line there, under where it can be do
 - Logs via `slog`. Metrics, for long-running services only, via
   `prometheus/client_golang`.
 - Pinned versions, bump only in their own PR: Go 1.26.12 (go.mod), sqlc
-  v1.31.1 (Makefile and ci.yml), Terraform 1.17.3 (terraform.yml).
+  v1.31.1 and golangci-lint v2.16.0 (Makefile), Terraform 1.17.3 (terraform.yml).
 - **Terraform:** `bootstrap` is applied by hand, `prod` only by the Terraform
   workflow after approval (`docs/google-cloud-setup.md`). Plans are public:
   pass secrets only through ephemeral values and `_wo` arguments.
@@ -109,11 +109,12 @@ their PC. When you're blocked on one, add a line there, under where it can be do
 
 ```sh
 go test ./...        # unit tests; database tests skip without TEST_DATABASE_URL
-make check           # what CI runs, minus golangci-lint (laptop: needs .env and `make db`)
+make verify          # everything CI runs
 ```
 
-CI (`.github/workflows/ci.yml`): gofmt, go vet, `sqlc diff`, golangci-lint,
-`go test -race` against a `postgres:17` service.
+Run `make verify` before every push. It checks gofmt, build, vet, `sqlc diff`,
+golangci-lint and `go test -race`. It uses the database in `TEST_DATABASE_URL`,
+or else starts the compose one, which needs `.env`.
 
 **Cloud sessions:** a SessionStart hook (`.claude/settings.json`) runs
 `scripts/cloud-test-db.sh`, which starts a throwaway `postgres:17` container
@@ -122,4 +123,4 @@ tests too. If it failed, run the script by hand and read its output.
 
 **Laptop:** containers run under **colima** (`colima start`), not system
 Docker. Never use `sudo` or `systemctl` for Docker. `make up`, `make db` and
-`make test-db` work as-is.
+`make verify` work as-is.

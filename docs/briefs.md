@@ -42,16 +42,6 @@ before you start.
   - Run `gofmt -w` after each edit to a `.go` file.
 - **Done when:** both are tried and work. Use a dummy `.env`.
 
-## make verify
-
-- **Why:** `make check` needs `.env` and skips lint, so cloud sessions can't use it.
-  CI also uses the newest golangci-lint instead of a pinned one.
-- **Do:** `make verify` runs gofmt, vet, `sqlc diff`, lint, race tests and build. It
-  uses `TEST_DATABASE_URL` if set, or else starts the compose database. Pin
-  golangci-lint. Remove `make check`.
-- **Done when:** it passes in the cloud and on the laptop, CI runs the same steps,
-  and CLAUDE.md says to run it before every push.
-
 ## API client retries
 
 - **Why:** `Client.do` does too much (complexity 17) and has two gaps:
@@ -88,8 +78,6 @@ before you start.
   again.
 - **Do:** three short skills: add a migration and query, add a run-once job, open a
   PR.
-- **Needs:** [make verify](#make-verify) and
-  [Terraform job module](#terraform-job-module).
 - **Done when:** each has been used once on real work and corrected.
 
 ## Directory rules
