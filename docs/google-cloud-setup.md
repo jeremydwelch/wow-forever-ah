@@ -144,7 +144,7 @@ gh workflow run terraform.yml --repo "$REPO" --ref main
 ```
 
 1. Open the run in the **Actions** tab. When `plan` finishes, read the plan on
-   the run's summary page. The first one should be **46 to add, 0 to change,
+   the run's summary page. The first one should be **54 to add, 0 to change,
    0 to destroy**.
 2. Choose **Review deployments → production → Approve**.
 3. `apply` takes 10–20 minutes. **Billing for the database starts here.**
@@ -169,7 +169,7 @@ done
 
 The database has only a private address, so your PC can't reach it. The deploy
 workflow builds the image, runs `cmd/migrate` as a Cloud Run job, then gives the
-scraper the same image:
+scraper and catalog jobs the same image:
 
 ```sh
 gh workflow run deploy.yml --repo "$REPO" --ref main
@@ -193,6 +193,13 @@ gcloud logging read 'resource.type="cloud_run_job" resource.labels.job_name="scr
 
 The newest line should say `run finished` with `failed: 0`. A run started just
 before the houses update may wait up to 15 minutes for it.
+
+The catalog job runs on Wednesdays. Start its first run now; it can take hours,
+so this doesn't wait for it:
+
+```sh
+gcloud run jobs execute catalog --region "$REGION" --project "$PROJECT_ID"
+```
 
 ## From now on
 

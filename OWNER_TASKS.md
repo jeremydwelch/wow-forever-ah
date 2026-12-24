@@ -7,6 +7,7 @@ is in [TASKS.md](TASKS.md).
 ## Phone or any browser
 
 - Approve the waiting Release run for #37 (GitHub → Actions → Release → Review deployments), then the one for #40. The second can't start before the first.
+- After the release that adds the catalog job, start its first run (Google Cloud console → Cloud Run → Jobs → catalog → Execute) instead of waiting for Wednesday. Check that it succeeds, and tell Claude how long it took.
 - Read the database disk size on the "WoW Forever AH" dashboard on two days, and tell Claude both numbers. Needed for the 30-day storage estimate (PLAN.md §8), which predates #20.
 - Ask Blizzard whether daily aggregates (such as a median price per item) fall under the 30-day limit (PLAN.md §9, question 4). Decides how much price history the site can show; needed before going public.
 - Check the Google Cloud bill after the first month.

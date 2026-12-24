@@ -50,7 +50,7 @@ resource "google_monitoring_alert_policy" "job_failed" {
   }
 
   documentation {
-    content = "Job $${resource.label.job_name} failed. Its logs are in the Cloud Run console, under Jobs. The scraper runs again on the hour."
+    content = "Job $${resource.label.job_name} failed. Its logs are in the Cloud Run console, under Jobs. The scraper runs again on the hour. The catalog runs again in a week: if it failed, run it by hand, because its data must stay under 30 days old."
   }
 }
 
