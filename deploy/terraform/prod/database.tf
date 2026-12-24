@@ -51,6 +51,14 @@ resource "google_sql_database_instance" "main" {
   }
 }
 
+locals {
+  # Login role => database URL. The password comes from PGPASSWORD.
+  database_urls = {
+    for role in local.db_roles :
+    role => "postgres://${role}@${google_sql_database_instance.main.private_ip_address}:5432/${google_sql_database.ah.name}?sslmode=require"
+  }
+}
+
 resource "google_sql_database" "ah" {
   name     = "ah"
   instance = google_sql_database_instance.main.name

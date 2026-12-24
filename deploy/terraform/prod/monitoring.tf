@@ -11,7 +11,7 @@ locals {
 # How long each scraper run took, from the summary it logs.
 resource "google_logging_metric" "scrape_seconds" {
   name            = "scraper/run_seconds"
-  filter          = "resource.type=\"cloud_run_job\" resource.labels.job_name=\"${google_cloud_run_v2_job.scraper.name}\" jsonPayload.msg=\"run finished\""
+  filter          = "resource.type=\"cloud_run_job\" resource.labels.job_name=\"${module.scraper.name}\" jsonPayload.msg=\"run finished\""
   value_extractor = "EXTRACT(jsonPayload.endpoints.took_seconds)"
 
   metric_descriptor {
@@ -63,7 +63,7 @@ resource "google_monitoring_alert_policy" "scraper_silent" {
   conditions {
     display_name = "No scraper run succeeded"
     condition_absent {
-      filter   = "${local.job_runs} resource.labels.job_name=\"${google_cloud_run_v2_job.scraper.name}\" metric.labels.result=\"succeeded\""
+      filter   = "${local.job_runs} resource.labels.job_name=\"${module.scraper.name}\" metric.labels.result=\"succeeded\""
       duration = "9000s" # two missed runs
       aggregations {
         alignment_period   = "300s"
@@ -109,6 +109,6 @@ resource "google_monitoring_dashboard" "overview" {
     disk_used        = local.disk_used
     disk_limit_bytes = local.disk_limit_bytes
     scrape_seconds   = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.scrape_seconds.name}\" resource.type=\"cloud_run_job\""
-    scraper          = "resource.labels.job_name=\"${google_cloud_run_v2_job.scraper.name}\""
+    scraper          = "resource.labels.job_name=\"${module.scraper.name}\""
   })
 }

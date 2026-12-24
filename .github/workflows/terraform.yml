@@ -50,7 +50,7 @@ jobs:
         with:
           terraform_version: ${{ env.TERRAFORM_VERSION }}
           terraform_wrapper: false
-      - run: terraform fmt -check -diff
+      - run: terraform fmt -check -diff -recursive .. # modules too
       - run: terraform init -backend=false -lockfile=readonly
       - run: terraform validate
 

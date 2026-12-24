@@ -11,7 +11,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 ### Before the analyzer
 
 - probe: measure listing lifetimes and `time_left` bands from payload files ([brief](docs/briefs.md#measure-listing-lifetimes))
-- gcp: Terraform module for Cloud Run jobs ([brief](docs/briefs.md#terraform-job-module))
 - gcp: catalog as a weekly Cloud Run job
 - make: one `verify` command that matches CI ([brief](docs/briefs.md#make-verify))
 - docs: fix statements that contradict the code ([brief](docs/briefs.md#docs-that-contradict-the-code))
