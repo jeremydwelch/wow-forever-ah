@@ -29,7 +29,7 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 - gcp: analyzer as a Cloud Run job, every 15 minutes
 - analysis: synthetic market generator for tests
 - analysis: market value with confidence
-- analysis: flip deals (needs the AH cut and deposit formula)
+- analysis: flip deals (needs the deposit formula)
 - analyzer: `reprocess` command and versioned rebuilds ([design](docs/design/analyzer.md#reprocessing))
 
 ### After Analyzer v1

@@ -89,7 +89,9 @@ their PC. When you're blocked on one, add a line there, under where it can be do
   `static-classic1x-us`.
 - Vendor reagents are a hand-kept list: `internal/catalog/vendor_items.json`.
   Unit vendor price = `purchase_price / purchase_quantity`.
-- Still open: the AH cut/deposit formula.
+- Auctions last 2, 8 or 24 hours. The AH cut is 5%, or 15% at the neutral house
+  (Blackwater), where the deposit is also 5 times higher. Still open: the deposit
+  formula.
 
 ## API terms (must hold)
 

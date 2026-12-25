@@ -5,6 +5,9 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-25 | A listing that vanishes when it would expire counts as not sold, even if it was the cheapest | A rare item's only listing is always the cheapest, so price alone would count every expiry as a sale. Risk: some real sales are missed ([rules](sales-inference.md)) |
+| 2026-12-25 | Daily stats use local days: Pacific for US, Paris for EU | UTC midnight splits the US evening peak in two. Days can't be recut once their raw data is deleted |
+| 2026-12-25 | Item variants ("of the Bear") get separate stats | Mixing them blurs prices and breaks the "was it the cheapest?" test. Cost: about 2.6 times the rows |
 | 2026-12-24 | Keep scraped data under 30 days, and daily price stats without a limit | The stats are our own analysis, not copies of API data, and identify no player. Risk: §2(r) says "all Data" with no exception for anonymous data, and §9 says Blizzard owns derivatives. We still [ask Blizzard](../PLAN.md#open-questions) before going public |
 | 2026-12-24 | Leave out recipe reagents that Blizzard lists with quantity 0, with a warning | One such reagent stopped the whole catalog run. 30 recipes have one, always item 11082 or 11175 (an enchanting essence). If a 0 is wrong, that recipe's cost is too low |
 | 2026-12-24 | When a payload has a listing twice, keep the last entry | Rejecting the payload lost the house's whole hour. In the payloads checked, only the bid differed, and the later one was higher |

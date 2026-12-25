@@ -13,41 +13,45 @@ never sales, so every outcome is a guess with a confidence. The backtest
 - `time_left` is stored when a listing first appears and again when its quantity
   or bid changes. Band drops alone aren't stored.
 - Nobody's name is in the data, so a sale and a cancellation look the same.
+- Auctions are posted for 2, 8 or 24 hours (owner, 2026-12-25).
 
-**Not verified for Forever** (from third-party guides:
-[durations](https://loreforeverwow.com/guides/wow-forever-auction-house-deposit-and-fees),
-[bands](https://warcraft.wiki.gg/wiki/API:C_AuctionHouse.GetTimeLeftBandInfo)):
+**Not verified for Forever:**
 
-- Auctions are posted for 12, 24 or 48 hours.
-- Time left: SHORT under 30 min, MEDIUM 30 min to 2 h, LONG 2 to 12 h, VERY_LONG
-  12 to 48 h.
+- Time left: SHORT under 30 min, MEDIUM 30 min to 2 h, LONG 2 h to 8 or 12 h,
+  VERY_LONG above that. The rules work with either limit.
 - Commodity buyers always get the cheapest units first.
 
-There is a reason to doubt the first two. If they hold and posting is steady, LONG
-should be at least 5 times as common as MEDIUM and SHORT together (10 hours against
-2). We saw about 3 times (60% against 22%, `docs/discovery.md`). Posting may just
-vary by time of day. Measure before writing the rules in code
-([brief](briefs.md#measure-listing-lifetimes)). Durations and bands are constants
-in one place, so a wrong value is a small fix.
+The durations fit the mix of listings we saw (`docs/discovery.md`). With steady
+posting, no 2-hour auctions and LONG ending at 8 h, 30% of listings being 24-hour
+auctions gives:
 
-## Step 1: when could it expire?
+| | VERY_LONG | LONG | MEDIUM | SHORT |
+|---|---|---|---|---|
+| Seen | 20% | 60% | 17% | 5% |
+| Predicted | 20% | 60% | 15% | 5% |
 
-A listing was posted between the last `ok` snapshot without it and the first
-snapshot with it. For each duration (12, 24, 48 h), expiry = posting time +
-duration. Every stored `time_left` must agree with that, which rules out some
-durations. What's left is one or more **expiry windows**.
+That supports the durations but doesn't prove them.
+[Measure](briefs.md#measure-listing-lifetimes) before writing the rules in code. Keep
+durations and bands as constants in one place.
 
-| Listing | Expiry windows |
+## Step 1: when does it expire?
+
+A listing was posted between the last `ok` snapshot without it and the first one with
+it. If those are at most 2 h apart, its first `time_left` gives the duration:
+
+| First seen as | Duration |
 |---|---|
-| New at 10:15, LONG | 21:15–22:15 (must be a 12 h auction) |
-| New at 10:15, VERY_LONG | 09:15–10:15 tomorrow (24 h) or the day after (48 h) |
-| No earlier `ok` snapshot, LONG at 10:15 | 12:15–22:15 (age unknown) |
-| New at 16:15 after six missed hours, VERY_LONG | 10:15–16:15 tomorrow or the day after |
+| SHORT or MEDIUM | 2 h |
+| LONG | 8 h |
+| VERY_LONG | 24 h |
 
-If nothing is left (new at 10:15 but already MEDIUM), an assumption is wrong. The
-outcome is `unknown` and the run logs how many there were.
+**Expiry window** = when it was posted + duration. It is as wide as the gap between
+those two snapshots, normally an hour.
 
-## Step 2: why did it go?
+If they are more than 2 h apart, or there is no earlier snapshot, the **age is
+unknown** and there is no window.
+
+## Step 2: did it sell?
 
 Compare each `ok` snapshot with the `ok` one before it. A listing is gone if its
 **ID** is missing. A closed version isn't enough: a changed listing closes one too.
@@ -58,37 +62,39 @@ The first rule that fits wins.
 | 1 | Commodity still listed, with a lower quantity | `sold`, the difference | high |
 | 2 | More than half the previous snapshot's listings are gone, and it had at least 100 | `unknown` for all | low |
 | 3 | Has a bid, or no buyout | `unknown` | low |
-| 4 | No expiry window, or all of them have passed | `unknown` | low |
-| 5 | An expiry window overlaps the gap, and is at most 2 h wide | `expired` | medium; low if a later window is still possible |
-| 6 | An expiry window overlaps the gap, but is wider | `unknown` | low |
-| 7 | Too early to expire, and a cheaper listing of the same item was there before and still is | `cancelled` | medium for commodities, low for regular |
-| 8 | Too early to expire, anything else | `sold`, the whole quantity | medium for commodities, low for regular |
+| 4 | A cheaper listing of the same item was there before and still is | `not_sold` | medium for commodities, low for regular |
+| 5 | Age unknown, or the expiry window ended before the gap | `unknown` | low |
+| 6 | The expiry window overlaps the gap by more than a minute | `not_sold` | medium |
+| 7 | Anything else: too early to expire, and nothing cheaper left | `sold`, the whole quantity | medium for commodities, low for regular |
 
+- **Why rule 6:** a rare item with one listing is always the cheapest. By price alone,
+  every one that expires would count as a sale.
+- **Expired and cancelled are both `not_sold`:** nothing we compute needs the difference.
 - **Gap longer than 2 h:** medium becomes low. Prices may have moved in
-  between, so rule 7 is weaker. High stays high.
+  between, so rule 4 is weaker. High stays high.
 - **Same item** means the same item ID, bonus lists and other item fields.
   **Cheaper** compares price per unit. Equal prices don't count.
 - `est_sold_qty` is 0 unless the outcome is `sold`. The sale is counted in the later
-  snapshot.
+  snapshot, so its time is known to the hour.
 
 ## Examples
 
-Snapshots are hourly at :15. Listing A is new at 10:15 with LONG, so it expires
-21:15–22:15.
+Snapshots are hourly at :15. Listing A is new at 10:15 with LONG, so it is an 8-hour
+auction that expires 17:15–18:15.
 
 | What happens | Rule | Result |
 |---|---|---|
-| A is gone at 15:15 and was the cheapest | 8 | `sold` |
-| A is gone at 15:15, but a cheaper one from 14:15 is still there | 7 | `cancelled` |
-| A is gone at 22:15 | 5 | `expired`, medium |
-| A is gone at 23:15, an hour after it had to expire | 4 | `unknown` |
-| VERY_LONG listing, new at 10:15, gone at 10:15 tomorrow | 5 | `expired`, low: it may be a 48 h auction that sold |
-| The same listing, gone at 15:15 tomorrow | 8 | `sold`: it must be a 48 h auction |
-| Age unknown, LONG at 10:15, gone at 15:15 | 6 | `unknown` |
+| A is gone at 15:15 and was the cheapest | 7 | `sold` |
+| A is gone at 15:15, but a cheaper one from 14:15 is still there | 4 | `not_sold` |
+| A is gone at 18:15 and was the cheapest | 6 | `not_sold` |
+| A is gone at 19:15, an hour after it had to expire, and was the cheapest | 5 | `unknown` |
+| New at 10:15 with MEDIUM (2 h), the cheapest, gone at 11:15 | 7 | `sold` |
+| The same listing, gone at 12:15 | 6 | `not_sold` |
+| Age unknown, the cheapest, gone at 15:15 | 5 | `unknown` |
 | Commodity drops from 200 to 150 | 1 | `sold` 50, high |
 | **Suspect snapshot:** A is missing at 11:15 (suspect) and back at 12:15 | none | nothing: only 10:15 and 12:15 are compared |
-| **Suspect snapshot:** A is missing at 11:15 (suspect) and still at 12:15 | 8 | `sold`, gap 2 h |
-| **Missed runs:** nothing between 10:15 and 16:15, and commodity B is gone, too early to expire | 8 | `sold`, low because of the gap |
+| **Suspect snapshot:** A is missing at 11:15 (suspect) and still at 12:15 | 7 | `sold`, gap 2 h |
+| **Missed runs:** nothing between 10:15 and 16:15, and A is gone and was the cheapest | 7 | `sold`, low because of the gap |
 | **Lasting drop:** 1,000 listings, four suspect snapshots, then 300 accepted as `ok` | 2 | `unknown` for all that went |
 
 ## Known limits
@@ -96,10 +102,12 @@ Snapshots are hourly at :15. Listing A is new at 10:15 with LONG, so it expires
 - A listing posted and sold between two snapshots is never seen, so sales are
   undercounted.
 - A seller who cancels the cheapest listing to repost it counts as a sale. Regular
-  `sold` is low for that reason.
-- A sale in the hour a listing would expire counts as `expired`.
+  `sold` is low for that reason. Possible fix, once measured: `unknown` when a new
+  listing of the same item and quantity appears slightly cheaper in the same hour.
+- A sale in the hour a listing would expire counts as `not_sold`. This hits 2-hour
+  auctions hardest: they're seen only once or twice.
 - An outcome is final once written, so a reprocess gives the same answer. If an `ok`
   snapshot misses a listing that later returns, the outcome is wrong. The run logs
   how many returned.
 - After the oldest stored snapshot, or a long outage, ages are unknown and many
-  outcomes are `unknown` for up to 48 hours.
+  outcomes are `unknown` for up to 24 hours.
