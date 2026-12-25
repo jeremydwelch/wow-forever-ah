@@ -1,6 +1,6 @@
 # Analyzer plan
 
-The owner agreed on the facts, tables and typical price
+The owner agreed on the facts, tables and what "worth" means
 ([answers](#answers-so-far)). Flips, flexible pages and the unanswered
 [questions](#questions-for-the-owner) are still open.
 
@@ -56,8 +56,8 @@ Hourly for commodities, daily for everything. Exact columns:
   we haven't thought of, such as "what do 200 of these cost?"
 - **The day's price is the median of its hourly lows.** One cheap listing that lasts an
   hour then barely moves it.
-- **Averages are stored as sum, sum of squares and count,** so days combine into weeks.
-  Daily medians can't be combined exactly.
+- **Sales are stored as units sold at each price,** so any median, average or spread can
+  be worked out later, over any number of days.
 - **Hours of data** keeps a scraper outage from looking like a day without sales.
 - **Worked out from these when needed:** day of the week, days of supply (units listed ÷
   units sold per day), trends.
@@ -118,10 +118,10 @@ It must serve only our own site: the API terms don't allow a public data API.
 
 1. Agree on this plan.
 2. Facts: hourly and daily prices, quantities and the price ladder.
-3. Market value, from facts.
-4. A first page: search an item, see its price and history.
-5. Sales guesses, once listing lifetimes are measured (possible from about
+3. Sales guesses, once listing lifetimes are measured (possible from about
    2026-12-30, [steps](../../OWNER_TASKS.md#pc)).
+4. Market value, from sales.
+5. A first page: search an item, see its worth, current price and history.
 6. Flips, once the deposit formula is known. Then crafting.
 
 Prices come first because they need no guessing. Waiting costs little: raw data from
@@ -155,8 +155,10 @@ Answer in any order; 1 matters most.
 - **Facts:** the list above is complete.
 - **First question** the site answers: "What is this worth?" (question 1).
 - **History:** hourly for commodities for 29 days, daily for everything (question 3).
-- **Typical price:** the median of the daily prices over the last 14 days. The item page
-  shows it beside the current price, with a graph of the last 30 days.
+- **Worth** is the median *sale* price over the last 14 days, not a listing price, so
+  overpriced listings can't raise it. A median also ignores the odd cancelled listing that
+  we mistake for a sale. The item page shows it beside the current lowest listing, with a
+  graph of the last 30 days.
 - **Postgres only** to start. BigQuery can be added later with the same facts (question 4).
 - **Sales:** three outcomes, `sold`, `not_sold` and `unknown`. A listing that vanishes
   when it would expire is `not_sold`, even if it was the cheapest.

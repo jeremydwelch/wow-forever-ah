@@ -43,7 +43,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 
 ## Derived layer: rebuildable
 
-The tables exist (`migrations/00008_analyzer.sql`), but nothing fills them yet. All prices are copper per unit. A **variant** is an item's bonus lists,
+The tables exist (migrations 00008 and 00009), but nothing fills them yet. All prices are copper per unit. A **variant** is an item's bonus lists,
 sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
 `item.modifiers` aren't part of it, because we don't know what they mean yet.
 
@@ -68,24 +68,30 @@ are commodities hasn't been counted.
 | Price of many | `ladder_price[]`, `ladder_units[]`: the 50 cheapest price steps | `cost_10`, `cost_100`, `cost_1000`: average price per unit when buying that many, NULL if fewer are listed | same as hours, median |
 | `units`, `listings`, `units_near_low` (within 10% of `low`) | yes | yes | median of the day's hours |
 | `units_new` | no | yes | total |
-| `sold_units`, `sold_value`, `unsold_units`, `unknown_units` | no | yes | total, plus `unsold_value` |
-| `sold_sure_units` (a commodity listing shrank), `sold_value_sq`, `sold_median`, `sell_hours_median` | no | no | yes |
+| `sold_units`, `unsold_units`, `unknown_units` | no | yes, plus `sold_value` | total, plus `unsold_value` |
+| `sold_prices[]`, `sold_at_price[]`: units sold at each price | no | no | yes |
+| `sold_sure_units` (a commodity listing shrank), `sell_hours_median` | no | no | yes |
 | `hours_listed` | no | no | yes |
 
 - **Percentiles** count units, not listings, and are always a price someone asks. Prices per
   unit round up, so a stack never looks cheaper than it is. Bid-only listings count as
   supply but have no price.
-- **Average sale price** is `sold_value / sold_units`. With `sold_value_sq` (the sum of
-  units × price²) it also gives the standard deviation, over any number of days.
+- **Sales by price** give the exact median, average, spread and gold total over any number
+  of days. Daily medians couldn't be combined. Measured size per row with sales, against
+  the three totals they replaced: about 40 bytes more for one price, 110 for five, 850
+  for 50.
 - **Hours out of stock** is the house's hours of data that day minus `hours_listed`.
 - **`house_hours`** (house_key, observed_at, snapshot_id, analysis_version) and
   **`house_days`** (house_key, day, regular_hours, commodity_hours, analysis_version,
   built_at) record what's done, and tell "no data" from "none listed". They live here, not
   in `app`, so emptying `derived` also resets progress.
-- **`market_values`** (house_key, item_id, variant_key, value, days_used,
-  computed_at): the typical price, which is the median of `low` in `item_days` over the
-  last 14 finished days. Under 5 `days_used` means low
-  confidence.
+- **`market_values`** (house_key, item_id, variant_key, sale_median, units_sold,
+  low_median, days_listed, computed_at) sums up the last 14 finished days.
+  - `sale_median` is what the item is **worth**: the median price of the units sold. Under
+    5 `units_sold` means low confidence. NULL means nothing sold, so the site says "no
+    recent sales" and shows the lowest listing as an asking price.
+  - `low_median` is what it's usually listed at. It isn't worth: once the cheap listings
+    sell, only the overpriced ones are left.
 - **No table of single sales.** A house's day is computed from raw in one pass. Any
   outcome can be worked out again while its raw data exists.
 - **`item_days` can't be fully rebuilt.** Days older than raw retention exist only here

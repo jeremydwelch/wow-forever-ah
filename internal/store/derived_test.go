@@ -147,3 +147,28 @@ func TestDerivedRetention(t *testing.T) {
 		}
 	}
 }
+
+// Sales are either not computed, none, or listed by price.
+func TestItemDaysSales(t *testing.T) {
+	pool := storetest.New(t)
+	names(t, pool, ensureDerived, "2027-01-31", 1)
+	const insert = `INSERT INTO derived.item_days (day, units, units_near_low, units_new, item_id, listings, house_key, hours_listed, variant_key,
+		sold_units, sold_sure_units, unsold_units, unsold_value, unknown_units, sold_prices, sold_at_price)
+		VALUES ('2027-01-31', 0, 0, 0, 1, 0, 1, 0, '', `
+	ok, bad := "", "23514"
+	for _, tt := range []struct{ name, values, want string }{
+		{"not computed", `NULL, NULL, NULL, NULL, NULL, NULL, NULL`, ok},
+		{"none sold", `0, 0, 0, 0, 0, NULL, NULL`, ok},
+		{"sold", `10, 0, 0, 0, 0, '{5000,5500}', '{8,2}'`, ok},
+		{"sold without prices", `10, 0, 0, 0, 0, NULL, NULL`, bad},
+		{"prices without units", `10, 0, 0, 0, 0, '{5000}', NULL`, bad},
+		{"uneven arrays", `10, 0, 0, 0, 0, '{5000,5500}', '{10}'`, bad},
+		{"prices but none sold", `0, 0, 0, 0, 0, '{5000}', '{1}'`, bad},
+		{"partly computed", `0, 0, NULL, 0, 0, NULL, NULL`, bad},
+	} {
+		if got := asRole(t, pool, store.RoleAnalyzer, insert+tt.values+`)`); got != tt.want {
+			t.Errorf("%s: SQLSTATE %q, want %q", tt.name, got, tt.want)
+		}
+		mustExec(t, pool, `DELETE FROM derived.item_days`)
+	}
+}

@@ -11,7 +11,7 @@ A run-once job, started after each hourly scrape; locally, compose or `make anal
 Each house's now, hour or day is one transaction, so a stopped run resumes cleanly and the site never shows half of one. The job also creates and drops the partitions.
 
 - **Sales inference:** compare each `ok` snapshot with the previous `ok` one and guess whether missing listings sold. Rules, examples and limits: [sales inference](../sales-inference.md).
-- **Market value:** the typical listing price, a [14-day median](data-model.md#derived-layer-rebuildable). The site compares it with the current price from `item_now`.
+- **Market value:** the median sale price over [14 days](data-model.md#derived-layer-rebuildable). The site shows it beside the current price from `item_now`.
 - **Flips:** buy price below market value after **AH cut + deposit × (1 − sell probability)**. Output expected profit, ROI, estimated days to sell, and capital needed. Guard against outliers, thin markets and price manipulation. Rank by risk-adjusted profit.
 - **Craft profit:** reagent cost = min(AH cost at the depth needed, vendor price). Vendor price applies only to items in the **vendor item list** (`internal/catalog/vendor_items.json`, compiled in; the analyzer will read a replacement from `VENDOR_ITEMS_FILE` without a rebuild, planned) and is `purchase_price / purchase_quantity` from the API (vials are priced per 5, arrows per 200). Output value = max(AH net, vendor sell). Profit per craft, with confidence. Rank per profession per house.
 - Economics (cut %, deposit rules, Blackwater differences) live in `settings`.
