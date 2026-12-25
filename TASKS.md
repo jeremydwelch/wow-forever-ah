@@ -16,7 +16,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
-- analyzer: commodity hours, without sales
 - analyzer: finished days from raw, without sales
 - analysis: pure sales inference, after the lifetimes are measured ([rules](docs/sales-inference.md))
 - analyzer: `reprocess` command ([design](docs/design/analyzer.md#reprocessing))

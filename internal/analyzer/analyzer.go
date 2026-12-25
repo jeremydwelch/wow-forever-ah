@@ -23,87 +23,115 @@ const (
 
 // Summary is what one run did.
 type Summary struct {
-	Houses  int // updated
-	Failed  int
-	Items   int // rows in item_now
-	Created []string
-	Dropped []string
-	Took    time.Duration
+	Houses    int // current prices updated
+	Failed    int // houses with an error
+	Items     int // rows in item_now
+	Hours     int // commodity hours added
+	HoursLeft int // still to do, because time ran out
+	Created   []string
+	Dropped   []string
+	Took      time.Duration
 }
 
 // LogValue makes a Summary one JSON object in the log.
 func (s Summary) LogValue() slog.Value {
 	return slog.GroupValue(
 		slog.Int("houses", s.Houses), slog.Int("failed", s.Failed), slog.Int("items", s.Items),
+		slog.Int("hours", s.Hours), slog.Int("hours_left", s.HoursLeft),
 		slog.Int("partitions_created", len(s.Created)), slog.Int("partitions_dropped", len(s.Dropped)),
 		slog.Int("took_seconds", int(s.Took.Round(time.Second).Seconds())),
 	)
 }
 
-// Run brings the derived tables up to date once. A failed house doesn't stop
-// the others; the error joins all failures.
-func Run(ctx context.Context, raw *store.Raw, derived *store.Derived, now time.Time) (Summary, error) {
+// run is the state of one Run.
+type run struct {
+	raw     *store.Raw
+	derived *store.Derived
+	now     time.Time
+	stopAt  time.Time // start no more history after this
+	sum     Summary
+}
+
+// Run brings the derived tables up to date once. Current prices come first.
+// Then it adds missing history until budget is used up, and leaves the rest to
+// the next run. A failed house doesn't stop the others; the error joins all
+// failures.
+func Run(ctx context.Context, raw *store.Raw, derived *store.Derived, now time.Time, budget time.Duration) (Summary, error) {
 	start := time.Now()
-	var sum Summary
-	err := errors.Join(maintain(ctx, derived, now, &sum), updateHouses(ctx, raw, derived, &sum))
-	sum.Took = time.Since(start)
-	return sum, err
+	r := &run{raw: raw, derived: derived, now: now, stopAt: start.Add(budget)}
+	err := r.all(ctx)
+	r.sum.Took = time.Since(start)
+	return r.sum, err
 }
 
-// maintain creates the partitions this run may need and applies retention.
-func maintain(ctx context.Context, derived *store.Derived, now time.Time, sum *Summary) error {
-	var err error
-	if sum.Created, err = derived.EnsurePartitions(ctx, now.AddDate(0, 0, -partitionsBack), partitionDays); err != nil {
-		return fmt.Errorf("creating partitions: %w", err)
-	}
-	if sum.Dropped, err = derived.ApplyRetention(ctx); err != nil {
-		return fmt.Errorf("retention: %w", err)
-	}
-	return nil
-}
-
-func updateHouses(ctx context.Context, raw *store.Raw, derived *store.Derived, sum *Summary) error {
-	houses, err := raw.HouseKeys(ctx)
+func (r *run) all(ctx context.Context) error {
+	houses, err := r.raw.HouseKeys(ctx)
 	if err != nil {
 		return fmt.Errorf("listing houses: %w", err)
 	}
+	since, err := r.hoursSince(ctx)
+	if err != nil {
+		return err
+	}
+	return errors.Join(
+		r.maintain(ctx),
+		r.eachHouse(ctx, houses, r.updateNow),
+		r.eachHouse(ctx, houses, func(ctx context.Context, key int16) error { return r.addHours(ctx, key, since) }),
+	)
+}
+
+// eachHouse calls update for every house and joins the errors.
+func (r *run) eachHouse(ctx context.Context, houses []int16, update func(context.Context, int16) error) error {
 	var errs []error
 	for _, key := range houses {
 		if ctx.Err() != nil {
 			return errors.Join(append(errs, ctx.Err())...)
 		}
-		items, err := updateNow(ctx, raw, derived, key)
-		if err != nil {
-			sum.Failed++
+		if err := update(ctx, key); err != nil {
+			r.sum.Failed++
 			errs = append(errs, fmt.Errorf("house key %d: %w", key, err))
-			continue
 		}
-		sum.Houses++
-		sum.Items += items
 	}
 	return errors.Join(errs...)
 }
 
-// updateNow rewrites a house's current prices and returns how many items it
-// has. A house whose snapshots have all been deleted gets none, so its last
-// prices don't outlive the raw data they came from.
-func updateNow(ctx context.Context, raw *store.Raw, derived *store.Derived, houseKey int16) (int, error) {
-	snaps, err := raw.LatestSnapshots(ctx, houseKey)
+// maintain creates the partitions this run may need and applies retention.
+func (r *run) maintain(ctx context.Context) error {
+	var err error
+	if r.sum.Created, err = r.derived.EnsurePartitions(ctx, r.now.AddDate(0, 0, -partitionsBack), partitionDays); err != nil {
+		return fmt.Errorf("creating partitions: %w", err)
+	}
+	if r.sum.Dropped, err = r.derived.ApplyRetention(ctx); err != nil {
+		return fmt.Errorf("retention: %w", err)
+	}
+	return nil
+}
+
+// updateNow rewrites a house's current prices. A house whose snapshots have all
+// been deleted gets none, so its last prices don't outlive the raw data they
+// came from.
+func (r *run) updateNow(ctx context.Context, houseKey int16) error {
+	snaps, err := r.raw.LatestSnapshots(ctx, houseKey)
 	if err != nil {
-		return 0, fmt.Errorf("finding snapshots: %w", err)
+		return fmt.Errorf("finding snapshots: %w", err)
 	}
 	var listings []auction.Listing
 	for _, s := range snaps {
-		found, err := raw.SnapshotListings(ctx, s)
+		found, err := r.raw.SnapshotListings(ctx, s)
 		if err != nil {
-			return 0, fmt.Errorf("reading snapshot %d: %w", s.ID, err)
+			return fmt.Errorf("reading snapshot %d: %w", s.ID, err)
 		}
 		for _, l := range found {
 			listings = append(listings, l)
 		}
 	}
 	items := analysis.Snapshot(listings)
-	return len(items), derived.ReplaceItemNow(ctx, houseKey, oldest(snaps), items)
+	if err := r.derived.ReplaceItemNow(ctx, houseKey, oldest(snaps), items); err != nil {
+		return err
+	}
+	r.sum.Houses++
+	r.sum.Items += len(items)
+	return nil
 }
 
 // oldest returns when the older snapshot was published: the two kinds update
