@@ -14,7 +14,7 @@ precomputes results, and a Go API + React/Vite/TS web app serve them. US first;
 
 Layout: `cmd/` (scraper, catalog, analyzer, migrate, probe), `internal/` (auction,
 blizzard, ingest, analysis, analyzer, job, scraper, catalog, catalogsync, store, money,
-config), `migrations/` (goose SQL, embedded), `deploy/compose.yaml`, `deploy/terraform/` (Google Cloud).
+config; markettest is for tests only), `migrations/` (goose SQL, embedded), `deploy/compose.yaml`, `deploy/terraform/` (Google Cloud).
 
 ## Keep it simple
 
