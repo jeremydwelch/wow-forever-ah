@@ -19,18 +19,18 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
-- store: migration for the outcome, stats and progress tables, with daily partitions
-- analysis: pure price stats per item and snapshot
-- analysis: pure sales inference ([rules](docs/sales-inference.md))
-- store: query for the earlier versions of listings that went away
-- analyzer: run-once job over unprocessed snapshots, oldest first
-- analyzer: create and drop derived partitions
-- analyzer: daily rollups, built from raw
-- gcp: analyzer as a Cloud Run job, every 15 minutes
-- analysis: synthetic market generator for tests
+- store: migration for the [derived tables](docs/design/data-model.md#derived-layer-rebuildable), their partitions and retention; reuse what fits from PR #58
+- analysis: pure price and supply facts for one snapshot
+- analyzer: run-once job that rewrites `item_now` and creates and drops partitions
+- gcp: analyzer as a Cloud Run job, after each hourly scrape
+- analyzer: commodity hours, without sales
+- analyzer: finished days from raw, without sales
 - analysis: market value with confidence
+- analysis: pure sales inference, after the lifetimes are measured ([rules](docs/sales-inference.md))
+- analyzer: `reprocess` command ([design](docs/design/analyzer.md#reprocessing))
+- analyzer: sales in hours and days, then reprocess all raw data; from about 2027-01-21 the oldest days are lost
+- analysis: synthetic market generator for tests
 - analysis: flip deals (needs the deposit formula)
-- analyzer: `reprocess` command and versioned rebuilds ([design](docs/design/analyzer.md#reprocessing))
 
 ### After Analyzer v1
 

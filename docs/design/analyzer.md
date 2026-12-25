@@ -2,17 +2,21 @@
 
 **Under review:** see the [draft plan](analyzer-plan.md). Not built yet. Tables: [data model](data-model.md#derived-layer-rebuildable).
 
-A run-once job: processes every `raw.snapshots` row with no matching `app.snapshot_progress` row, oldest first, then exits. Cloud Scheduler runs it every ~15 min; locally, compose or `make analyze`. Reads `raw` and `catalog` only; writes `derived` only. Also owns derived maintenance: create upcoming partitions, drop expired derived partitions, daily rollups (from raw). Supports [`reprocess`](#reprocessing). Every function in `internal/analysis` is pure and unit-tested with golden fixtures.
-- **Per-snapshot stats:** price percentiles and depth per item/variant per house.
+A run-once job, started after each hourly scrape; locally, compose or `make analyze`. Reads `raw`, `catalog` and `app.settings`; writes `derived` only. Every function in `internal/analysis` is pure and unit-tested with golden fixtures. Each run, for each house:
+
+1. **Now:** rewrite `item_now` from the latest `ok` snapshots.
+2. **Hours:** add `item_hours` for each commodity snapshot not in `house_hours`, oldest first.
+3. **Days:** build `item_days` from raw for each finished local day not in `house_days`, then refresh `market_values`. A day is finished once the house has an `ok` snapshot from a later day, because the first scrape after midnight still returns the hour before it.
+
+Each house's now, hour or day is one transaction, so a stopped run resumes cleanly and the site never shows half of one. The job also creates and drops the partitions.
+
 - **Sales inference:** compare each `ok` snapshot with the previous `ok` one and guess whether missing listings sold. Rules, examples and limits: [sales inference](../sales-inference.md).
-- **Market value:** trimmed median of recent lows plus 7/14/30-day baselines, volatility, and confidence (thin markets or few snapshots mean low confidence).
+- **Market value:** the typical listing price, a [14-day median](data-model.md#derived-layer-rebuildable). The site compares it with the current price from `item_now`.
 - **Flips:** buy price below market value after **AH cut + deposit × (1 − sell probability)**. Output expected profit, ROI, estimated days to sell, and capital needed. Guard against outliers, thin markets and price manipulation. Rank by risk-adjusted profit.
 - **Craft profit:** reagent cost = min(AH cost at the depth needed, vendor price). Vendor price applies only to items in the **vendor item list** (`internal/catalog/vendor_items.json`, compiled in; the analyzer will read a replacement from `VENDOR_ITEMS_FILE` without a rebuild, planned) and is `purchase_price / purchase_quantity` from the API (vials are priced per 5, arrows per 200). Output value = max(AH net, vendor sell). Profit per craft, with confidence. Rank per profession per house.
-- Writes `derived.*` tagged with `analysis_version` and `run_id`; records progress in `app.snapshot_progress`.
 - Economics (cut %, deposit rules, Blackwater differences) live in `settings`.
 
 ## Reprocessing
-- `analyzer reprocess --house all --from 2027-01-01 --to 2027-02-01` (also an admin command): replays snapshots in order from `raw`, recomputes every derived table for that range, and records an `analysis_runs` row.
-- **Small fixes:** delete and recompute per snapshot inside a transaction (the site never shows half-written data for a snapshot).
-- **Full rebuilds after a logic change:** write into a new `analysis_version` alongside the old one; the API reads the version named in `app.settings.active_analysis_version`; flip the pointer when the rebuild finishes, then delete the old version. No downtime, and an easy rollback.
-- Analysis that depends on settings (cut %, thresholds) is reproducible because the run records the settings it used.
+- `analyzer reprocess --house all --from 2027-01-01 --to 2027-02-01` (also an admin command): deletes and rebuilds those hours and days from `raw`, one house and day per transaction. Days older than raw are refused.
+- `analysis_version` is a constant in the code, raised when the logic changes. It says which logic built a day. During a long reprocess the site shows old and new days side by side.
+- There is no second copy to switch to: a new version could only cover the 29 days raw has, so switching would lose older history.

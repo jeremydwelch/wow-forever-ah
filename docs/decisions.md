@@ -5,6 +5,10 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-25 | Hourly history for commodities only; gear gets daily rows and the latest hour | Hourly rows for every variant take about 22 GB, and most gear barely trades |
+| 2026-12-25 | No table of single sales; each day is computed from raw in one pass | It would be the largest derived table, and nothing on the site reads it |
+| 2026-12-25 | Redo days in place instead of building a second version and switching to it | A new version could only cover the 29 days raw has, so switching would lose older days |
+| 2026-12-25 | Analyzer progress lives in `derived`, not `app` | Emptying `derived` then also resets progress, so the two can't disagree |
 | 2026-12-25 | A listing that vanishes when it would expire counts as not sold, even if it was the cheapest | A rare item's only listing is always the cheapest, so price alone would count every expiry as a sale. Risk: some real sales are missed ([rules](sales-inference.md)) |
 | 2026-12-25 | Daily stats use local days: Pacific for US, Paris for EU | UTC midnight splits the US evening peak in two. Days can't be recut once their raw data is deleted |
 | 2026-12-25 | Item variants ("of the Bear") get separate stats | Mixing them blurs prices and breaks the "was it the cheapest?" test. Cost: about 2.6 times the rows |

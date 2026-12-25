@@ -26,8 +26,8 @@ partitions are dropped, not deleted from.
 |---|---|---|---|---|
 | `raw` | scraper only | analyzer, admin tools | exactly what the API returned, normalized but uninterpreted | append-only (the only update is closing a listing version's validity range); **no inference, no stats** |
 | `catalog` | catalog job only | all | items, media, professions, recipes | re-fetchable from the API at any time |
-| `derived` | analyzer only | api | sales inference, stats, rollups, market values, deals, crafts | **disposable**: can be truncated and rebuilt from `raw` + `catalog` + `app.settings` |
-| `app` | api (admin), services | all | settings, commands, house labels, analysis runs | small operational state |
+| `derived` | analyzer only | api | stats, estimated sales, market values, deals, crafts, analyzer progress | rebuildable from `raw` + `catalog` + `app.settings`, except `item_days` older than raw |
+| `app` | api (admin), services | all | settings, commands, house labels | small operational state |
 
 DB roles: `ah_scraper` (write `raw` only), `ah_catalog` (write `catalog`, read item IDs from `raw.listing_versions`), `ah_analyzer` (read-only on `raw`/`catalog`, write `derived`), `ah_api` (read-only on `derived`/`catalog`, write `app`). A buggy analyzer physically can't damage raw data. With a hosted DB, create the same roles (all providers support plain `CREATE ROLE`/`GRANT`).
 
@@ -42,18 +42,59 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 - **Retention:** `raw.listing_versions` is **partitioned daily**; a retention job drops partitions older than `app.settings.raw_retention_days` (default **29**, so nothing passes the 30 days in API terms §2(r)). A listing lives at most 24h, so a version's `observed_from` is never far from its close. No long-term archive.
 
 ## Derived layer: rebuildable
-Every derived row carries `analysis_version` (a code-defined constant, bumped whenever logic changes) and `run_id`.
-- `derived.listing_outcomes` (house_id, kind, listing_id, snapshot_id, outcome sold|not_sold|unknown, est_sold_qty, confidence low|medium|high). One row per listing that went away or was partly bought, keyed to the snapshot that showed it
-- `derived.item_stats_snapshot` (snapshot_id, observed_at, house_id, item_id, variant_key, min, p10, p25, median, total_qty, listing_count, est_sold_qty). **Partitioned daily; retention 30 days** (setting).
-- `derived.item_stats_daily`. Built from raw, not from the hourly stats. Retention is a setting (`daily_stats_retention_days`, default unlimited): they are our analysis, not scraped data ([decision](../decisions.md)). If Blizzard [says otherwise](../../PLAN.md#open-questions), set it to 30. Days older than raw retention can't be rebuilt, so a full reprocess only rewrites the raw window and leaves older daily rows untouched.
-- `derived.market_values` (house_id, item_id, variant_key, value, baseline_7/14/30d, volatility, confidence, computed_at)
-- `derived.flip_deals`, `derived.craft_profits` (house_id, …, computed_at, snapshot_id). Replaced on each analysis run.
-- `app.analysis_runs` (run_id, analysis_version, scope house/time range, started, finished, status)
+
+Not built yet. All prices are copper per unit. A **variant** is an item's bonus lists,
+sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
+`item.modifiers` aren't part of it, because we don't know what they mean yet.
+
+| Table | One row per | Kept | Size |
+|---|---|---|---|
+| `derived.item_now` | house, item, variant | latest hour only, rewritten each run | 165,000 rows, 63 MB |
+| `derived.item_hours` | house, commodity, hour | 29 days, daily partitions | 1.4 GB per 10,000 house + commodity pairs |
+| `derived.item_days` | house, item, variant, local day | no limit, monthly partitions | at least 14 GB a year |
+| `derived.house_hours`, `derived.house_days` | house and hour or day | with the rows they describe | tiny |
+| `derived.market_values` | house, item, variant | rewritten when a day is added | small |
+
+Sizes are row sizes measured in Postgres 17 with made-up rows, indexes included, times
+the counts from one snapshot of every house (2026-12-24). A day sees more items than one
+snapshot does, so `item_days` will be larger. How many of the 63,000 house + item pairs
+are commodities hasn't been counted.
+
+**Columns**
+
+| Facts | `item_now` | `item_hours` | `item_days` |
+|---|---|---|---|
+| `low`, `p10`, `p25`, `median` | yes | yes | median of the day's hours, plus `low_min` and `low_max`, the range of the hourly lows |
+| Price of many | `ladder_price[]`, `ladder_units[]`: the 50 cheapest price steps | `cost_10`, `cost_100`, `cost_1000`: average price per unit when buying that many, NULL if fewer are listed | same as hours, median |
+| `units`, `listings`, `units_near_low` (within 10% of `low`) | yes | yes | median of the day's hours |
+| `units_new` | no | yes | total |
+| `sold_units`, `sold_value`, `unsold_units`, `unknown_units` | no | yes | total, plus `unsold_value` |
+| `sold_sure_units` (a commodity listing shrank), `sold_value_sq`, `sold_median`, `sell_hours_median` | no | no | yes |
+| `hours_listed` | no | no | yes |
+
+- **Average sale price** is `sold_value / sold_units`. With `sold_value_sq` (the sum of
+  units × price²) it also gives the standard deviation, over any number of days.
+- **Hours out of stock** is the house's hours of data that day minus `hours_listed`.
+- **`house_hours`** (house_key, observed_at, snapshot_id, analysis_version) and
+  **`house_days`** (house_key, day, regular_hours, commodity_hours, analysis_version,
+  built_at) record what's done, and tell "no data" from "none listed". They live here, not
+  in `app`, so emptying `derived` also resets progress.
+- **`market_values`** (house_key, item_id, variant_key, value, confidence, days_used,
+  computed_at): the typical price, which is the median of `low` in `item_days` over the
+  last 14 finished days. Confidence is low with fewer than 5 days.
+- **No table of single sales.** A house's day is computed from raw in one pass. Any
+  outcome can be worked out again while its raw data exists.
+- **`item_days` can't be fully rebuilt.** Days older than raw retention exist only here
+  and in the 7 days of backups. The analyzer may delete rows, to redo a day, but not
+  `TRUNCATE` it. `daily_stats_retention_days` limits it if Blizzard
+  [says so](../../PLAN.md#open-questions).
+- **Partitions** are created and dropped with functions that run as the owner, as for raw.
+- `derived.flip_deals` and `derived.craft_profits` come with those features.
 
 Catalog and app:
 - `catalog.items` (id, name, quality, class, subclass, icon_url, vendor_sell_price, purchase_price, purchase_quantity, is_commodity, source_namespace, static_build, fetched_at), `catalog.professions`, `catalog.skill_tiers`, `catalog.recipes` (id, name, profession, skill tier, crafted_item_id, crafted_quantity), `catalog.recipe_reagents` (recipe_id, item_id, quantity); all tagged with the `static_build` they came from
 - `app.house_rulesets` (house_id, ruleset_id, confirmed_by, confirmed_at). Admin-editable, because the API doesn't say which ruleset a house belongs to; confirmed in game. The UI shows "Normal · Horde" instead of "house 113"; an unmapped house shows "House 114 · Horde" (faction from the API name).
-- `app.settings` (AH cut %, deposit rules, thresholds; per-house overrides), `app.commands`, `app.snapshot_progress` (snapshot_id, analyzed_at, analysis_version). Analyzer bookkeeping lives here, not in `raw`.
+- `app.settings` (AH cut %, deposit rules, thresholds; per-house overrides), `app.commands`
 
 ## Storage and backups
 
