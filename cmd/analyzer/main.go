@@ -1,6 +1,6 @@
 // Command analyzer updates the derived schema from raw once and exits
-// (docs/design/analyzer.md). It rewrites every house's current prices, and creates
-// and drops the derived partitions. It never calls Blizzard. It connects as
+// (docs/design/analyzer.md). It rewrites every house's current prices, adds the
+// commodity hours that are missing, and creates and drops the derived partitions. It never calls Blizzard. It connects as
 // ah_analyzer, and exits at once if another run holds the lock.
 //
 // Environment (real env vars win over the -env file):
@@ -22,6 +22,10 @@ import (
 	"github.com/jeremydwelch/wow-forever-ah/internal/store"
 )
 
+// historyBudget is how long a run may spend catching up. Cloud Run stops it
+// after 25 minutes, and what's left waits for the next hour.
+const historyBudget = 15 * time.Minute
+
 func main() {
 	job.Job{Name: "analyzer", MaxConns: 2, Work: analyze}.Main() // one at a time, and the lock
 }
@@ -38,6 +42,6 @@ func analyze(ctx context.Context, pool *pgxpool.Pool, _ *slog.Logger) ([]slog.At
 	}
 	defer unlock()
 
-	sum, err := analyzer.Run(ctx, store.NewRaw(pool, region), derived, time.Now())
+	sum, err := analyzer.Run(ctx, store.NewRaw(pool, region), derived, time.Now(), historyBudget)
 	return []slog.Attr{slog.String("region", region), slog.Any("analyzer", sum)}, err
 }

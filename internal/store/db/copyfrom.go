@@ -9,6 +9,51 @@ import (
 	"context"
 )
 
+// iteratorForInsertItemHours implements pgx.CopyFromSource.
+type iteratorForInsertItemHours struct {
+	rows                 []InsertItemHoursParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForInsertItemHours) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForInsertItemHours) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].ObservedAt,
+		r.rows[0].Low,
+		r.rows[0].P10,
+		r.rows[0].P25,
+		r.rows[0].Median,
+		r.rows[0].Cost10,
+		r.rows[0].Cost100,
+		r.rows[0].Cost1000,
+		r.rows[0].Units,
+		r.rows[0].UnitsNearLow,
+		r.rows[0].UnitsNew,
+		r.rows[0].ItemID,
+		r.rows[0].Listings,
+		r.rows[0].HouseKey,
+	}, nil
+}
+
+func (r iteratorForInsertItemHours) Err() error {
+	return nil
+}
+
+func (q *Queries) InsertItemHours(ctx context.Context, arg []InsertItemHoursParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"derived", "item_hours"}, []string{"observed_at", "low", "p10", "p25", "median", "cost_10", "cost_100", "cost_1000", "units", "units_near_low", "units_new", "item_id", "listings", "house_key"}, &iteratorForInsertItemHours{rows: arg})
+}
+
 // iteratorForInsertItemNow implements pgx.CopyFromSource.
 type iteratorForInsertItemNow struct {
 	rows                 []InsertItemNowParams

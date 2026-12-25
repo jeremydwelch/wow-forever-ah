@@ -71,7 +71,13 @@ func (e env) scrape(house int16, kind auction.Kind, hours int, status string, li
 
 func (e env) run() analyzer.Summary {
 	e.t.Helper()
-	sum, err := analyzer.Run(context.Background(), e.raw, e.derived, time.Now())
+	return e.runFor(time.Minute)
+}
+
+// runFor runs the job with a time budget for history.
+func (e env) runFor(budget time.Duration) analyzer.Summary {
+	e.t.Helper()
+	sum, err := analyzer.Run(context.Background(), e.raw, e.derived, time.Now(), budget)
 	if err != nil {
 		e.t.Fatal(err)
 	}

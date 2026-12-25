@@ -43,7 +43,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 
 ## Derived layer: rebuildable
 
-The tables exist (migrations 00008 and 00009), but only `item_now` is filled so far. All prices are copper per unit. A **variant** is an item's bonus lists,
+The tables exist (migrations 00008 and 00009), but only `item_now` and `item_hours` are filled so far. All prices are copper per unit. A **variant** is an item's bonus lists,
 sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
 `item.modifiers` aren't part of it, because we don't know what they mean yet.
 

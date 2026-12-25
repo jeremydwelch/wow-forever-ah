@@ -1,0 +1,39 @@
+package analysis
+
+import "github.com/jeremydwelch/wow-forever-ah/internal/auction"
+
+// Version is raised when the logic here changes, so stored rows say which
+// logic made them.
+const Version int16 = 1
+
+// HourFacts is what one item did in one hour.
+type HourFacts struct {
+	Facts
+	UnitsNew int64 // units in listings that weren't in the previous snapshot
+}
+
+// Hour compares a snapshot with the one before it, both keyed by listing ID. An
+// item that was only in the previous one gets an entry without units, to show
+// that it ran out.
+func Hour(previous, current map[int64]auction.Listing) map[Key]HourFacts {
+	out := map[Key]HourFacts{}
+	for _, l := range previous {
+		out[KeyOf(l)] = HourFacts{}
+	}
+	listings := make([]auction.Listing, 0, len(current))
+	for _, l := range current {
+		listings = append(listings, l)
+	}
+	for k, f := range Snapshot(listings) {
+		out[k] = HourFacts{Facts: f}
+	}
+	for id, l := range current {
+		if _, listed := previous[id]; !listed {
+			k := KeyOf(l)
+			h := out[k]
+			h.UnitsNew += int64(l.Quantity)
+			out[k] = h
+		}
+	}
+	return out
+}
