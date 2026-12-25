@@ -32,8 +32,9 @@ auctions gives:
 | Predicted | 20% | 60% | 15% | 5% |
 
 That supports the durations but doesn't prove them.
-[Measure](briefs.md#measure-listing-lifetimes) before writing the rules in code. Keep
-durations and bands as constants in one place.
+The rules are in code (`internal/analysis/sales.go`), with the durations as constants
+in one place, but the analyzer doesn't use them yet:
+[measure](briefs.md#measure-listing-lifetimes) first.
 
 ## Step 1: when does it expire?
 
@@ -64,7 +65,7 @@ The first rule that fits wins.
 | 2 | More than half the previous snapshot's listings are gone, and it had at least 100 | `unknown` for all | low |
 | 3 | Has a bid, or no buyout | `unknown` | low |
 | 4 | A cheaper listing of the same item was there before and still is | `not_sold` | medium for commodities, low for regular |
-| 5 | Age unknown, or the expiry window ended before the gap | `unknown` | low |
+| 5 | Age unknown, or the expiry window ended before the gap, or at most a minute into it | `unknown` | low |
 | 6 | The expiry window overlaps the gap by more than a minute | `not_sold` | medium |
 | 7 | Anything else: too early to expire, and nothing cheaper left | `sold`, the whole quantity | medium for commodities, low for regular |
 
@@ -75,8 +76,8 @@ The first rule that fits wins.
   between, so rule 4 is weaker. High stays high.
 - **Same item** means the same item ID and bonus lists.
   **Cheaper** compares price per unit. Equal prices don't count.
-- `est_sold_qty` is 0 unless the outcome is `sold`. The sale is counted in the later
-  snapshot, so its time is known to the hour.
+- Every outcome has the units that left, but only `sold` ones count as sales. A sale is
+  counted in the later snapshot, so its time is known to the hour.
 
 ## Examples
 
@@ -108,7 +109,7 @@ auction that expires 17:15–18:15.
 - A sale in the hour a listing would expire counts as `not_sold`. This hits 2-hour
   auctions hardest: they're seen only once or twice.
 - An outcome is final once written, so a reprocess gives the same answer. If an `ok`
-  snapshot misses a listing that later returns, the outcome is wrong. The run logs
-  how many returned.
+  snapshot misses a listing that later returns, the outcome is wrong. The run will log
+  how many returned. A listing that returns keeps its first age.
 - After the oldest stored snapshot, or a long outage, ages are unknown and many
   outcomes are `unknown` for up to 24 hours.
