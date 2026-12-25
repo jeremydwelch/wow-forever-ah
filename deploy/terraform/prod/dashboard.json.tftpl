@@ -89,7 +89,55 @@
       },
       {
         "yPos": 8,
-        "width": 24,
+        "width": 12,
+        "height": 8,
+        "widget": {
+          "title": "Analyzer runs succeeded, last 24 h",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "timeSeriesFilter": {
+                "filter": ${jsonencode("${job_runs} ${analyzer} metric.labels.result=\"succeeded\"")},
+                "aggregation": {
+                  "alignmentPeriod": "86400s",
+                  "perSeriesAligner": "ALIGN_SUM",
+                  "crossSeriesReducer": "REDUCE_SUM"
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "xPos": 12,
+        "yPos": 8,
+        "width": 12,
+        "height": 8,
+        "widget": {
+          "title": "Analyzer runs failed, last 24 h",
+          "scorecard": {
+            "timeSeriesQuery": {
+              "timeSeriesFilter": {
+                "filter": ${jsonencode("${job_runs} ${analyzer} metric.labels.result=\"failed\"")},
+                "aggregation": {
+                  "alignmentPeriod": "86400s",
+                  "perSeriesAligner": "ALIGN_SUM",
+                  "crossSeriesReducer": "REDUCE_SUM"
+                }
+              }
+            },
+            "thresholds": [
+              {
+                "color": "RED",
+                "direction": "ABOVE"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "xPos": 24,
+        "yPos": 8,
+        "width": 12,
         "height": 8,
         "widget": {
           "title": "Catalog runs succeeded, last 8 days",
@@ -108,9 +156,9 @@
         }
       },
       {
-        "xPos": 24,
+        "xPos": 36,
         "yPos": 8,
-        "width": 24,
+        "width": 12,
         "height": 8,
         "widget": {
           "title": "Catalog runs failed, last 8 days",
