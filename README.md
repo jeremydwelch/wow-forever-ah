@@ -2,7 +2,7 @@
 
 Unofficial auction house analyzer for WoW Forever: scrapes Blizzard's Game Data API, keeps price history, and shows price charts, flip deals and crafting profit for every auction house.
 
-Status: the scraper runs hourly on Google Cloud and the catalog job is built. The analyzer is next, then the API and website. See [PLAN.md](PLAN.md) and [TASKS.md](TASKS.md).
+Status: the scraper runs hourly on Google Cloud and the catalog job is built. The analyzer is being built, then the API and website. See [PLAN.md](PLAN.md) and [TASKS.md](TASKS.md).
 
 Not affiliated with or endorsed by Blizzard Entertainment.
 

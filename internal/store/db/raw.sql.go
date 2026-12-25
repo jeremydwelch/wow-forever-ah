@@ -42,6 +42,30 @@ func (q *Queries) CloseListingVersions(ctx context.Context, arg CloseListingVers
 	return result.RowsAffected(), nil
 }
 
+const houseKeys = `-- name: HouseKeys :many
+SELECT house_key FROM raw.houses WHERE region = $1 ORDER BY house_key
+`
+
+func (q *Queries) HouseKeys(ctx context.Context, region string) ([]int16, error) {
+	rows, err := q.db.Query(ctx, houseKeys, region)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int16
+	for rows.Next() {
+		var house_key int16
+		if err := rows.Scan(&house_key); err != nil {
+			return nil, err
+		}
+		items = append(items, house_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 type InsertListingVersionsParams struct {
 	HouseKey          int16
 	Kind              auction.Kind
@@ -112,6 +136,47 @@ func (q *Queries) LatestLastModified(ctx context.Context, arg LatestLastModified
 	var last_modified *time.Time
 	err := row.Scan(&last_modified)
 	return last_modified, err
+}
+
+const latestSnapshots = `-- name: LatestSnapshots :many
+SELECT DISTINCT ON (kind) id, kind, fetched_at, COALESCE(last_modified, fetched_at)::timestamptz AS observed_at
+FROM raw.snapshots
+WHERE house_key = $1 AND status <> 'suspect'
+ORDER BY kind, fetched_at DESC
+`
+
+type LatestSnapshotsRow struct {
+	ID         int64
+	Kind       auction.Kind
+	FetchedAt  time.Time
+	ObservedAt time.Time
+}
+
+// A house's newest usable snapshot of each kind. An empty one counts: the house
+// really had no listings, or it would be suspect.
+func (q *Queries) LatestSnapshots(ctx context.Context, houseKey int16) ([]LatestSnapshotsRow, error) {
+	rows, err := q.db.Query(ctx, latestSnapshots, houseKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LatestSnapshotsRow
+	for rows.Next() {
+		var i LatestSnapshotsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.FetchedAt,
+			&i.ObservedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const notifySnapshotIngested = `-- name: NotifySnapshotIngested :exec
@@ -325,8 +390,8 @@ type UpsertRulesetParams struct {
 	FetchedAt time.Time
 }
 
-// Queries against the raw schema. The scraper (role ah_scraper) runs all but
-// SnapshotListings, which the analyzer (role ah_analyzer) runs.
+// Queries against the raw schema. The analyzer (role ah_analyzer) runs HouseKeys,
+// LatestSnapshots and SnapshotListings; the scraper (role ah_scraper) runs the rest.
 func (q *Queries) UpsertRuleset(ctx context.Context, arg UpsertRulesetParams) error {
 	_, err := q.db.Exec(ctx, upsertRuleset,
 		arg.Region,

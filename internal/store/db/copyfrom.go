@@ -9,6 +9,50 @@ import (
 	"context"
 )
 
+// iteratorForInsertItemNow implements pgx.CopyFromSource.
+type iteratorForInsertItemNow struct {
+	rows                 []InsertItemNowParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForInsertItemNow) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForInsertItemNow) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].ObservedAt,
+		r.rows[0].Low,
+		r.rows[0].P10,
+		r.rows[0].P25,
+		r.rows[0].Median,
+		r.rows[0].Units,
+		r.rows[0].UnitsNearLow,
+		r.rows[0].LadderPrice,
+		r.rows[0].LadderUnits,
+		r.rows[0].ItemID,
+		r.rows[0].Listings,
+		r.rows[0].HouseKey,
+		r.rows[0].VariantKey,
+	}, nil
+}
+
+func (r iteratorForInsertItemNow) Err() error {
+	return nil
+}
+
+func (q *Queries) InsertItemNow(ctx context.Context, arg []InsertItemNowParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"derived", "item_now"}, []string{"observed_at", "low", "p10", "p25", "median", "units", "units_near_low", "ladder_price", "ladder_units", "item_id", "listings", "house_key", "variant_key"}, &iteratorForInsertItemNow{rows: arg})
+}
+
 // iteratorForInsertListingVersions implements pgx.CopyFromSource.
 type iteratorForInsertListingVersions struct {
 	rows                 []InsertListingVersionsParams

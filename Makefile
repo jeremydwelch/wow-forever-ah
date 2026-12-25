@@ -6,7 +6,7 @@ LOAD_ENV := set -a; . ./.env; set +a
 SQLC := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
-.PHONY: help up down db migrate scrape catalog psql logs sqlc test test-db verify
+.PHONY: help up down db migrate scrape catalog analyze psql logs sqlc test test-db verify
 
 help: ## Show targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -28,6 +28,9 @@ scrape: ## Get the current hour's listings once (stores nothing new if already d
 
 catalog: ## Sync the item/recipe catalog once and log a summary
 	$(COMPOSE) run --rm --build catalog
+
+analyze: ## Analyze new data once and log a summary
+	$(COMPOSE) run --rm --build analyzer
 
 psql: ## Open psql as the owner
 	$(COMPOSE) exec db psql -U ah_owner -d ah

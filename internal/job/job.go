@@ -1,5 +1,5 @@
 // Package job is the shared startup of the run-once jobs (cmd/scraper,
-// cmd/catalog): settings, JSON logs, signals, the database and the exit code.
+// cmd/catalog, cmd/analyzer): settings, JSON logs, signals, the database and the exit code.
 package job
 
 import (

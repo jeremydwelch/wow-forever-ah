@@ -17,7 +17,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
-- analyzer: run-once job that rewrites `item_now` and creates and drops partitions
 - gcp: analyzer as a Cloud Run job, after each hourly scrape
 - analyzer: commodity hours, without sales
 - analyzer: finished days from raw, without sales

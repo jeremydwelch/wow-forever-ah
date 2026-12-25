@@ -83,7 +83,7 @@ func (r *Raw) OpenListings(ctx context.Context, houseKey int16, kind auction.Kin
 }
 
 // maxVersionAge is how far before a snapshot its listing versions may have
-// started. Listings last at most 48 hours; the rest is margin.
+// started. Listings last at most 24 hours; the rest is margin.
 const maxVersionAge = 72 * time.Hour
 
 // Snapshot identifies one stored snapshot.
@@ -92,6 +92,28 @@ type Snapshot struct {
 	HouseKey  int16
 	Kind      auction.Kind
 	FetchedAt time.Time
+	// ObservedAt is when Blizzard published it: Last-Modified, or FetchedAt
+	// without one.
+	ObservedAt time.Time
+}
+
+// HouseKeys returns every house in the region.
+func (r *Raw) HouseKeys(ctx context.Context) ([]int16, error) {
+	return r.q.HouseKeys(ctx, r.region)
+}
+
+// LatestSnapshots returns a house's newest snapshot of each kind, skipping
+// suspect ones. Kinds without one are left out.
+func (r *Raw) LatestSnapshots(ctx context.Context, houseKey int16) ([]Snapshot, error) {
+	rows, err := r.q.LatestSnapshots(ctx, houseKey)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Snapshot, len(rows))
+	for i, row := range rows {
+		out[i] = Snapshot{ID: row.ID, HouseKey: houseKey, Kind: row.Kind, FetchedAt: row.FetchedAt, ObservedAt: row.ObservedAt}
+	}
+	return out, nil
 }
 
 // SnapshotListings returns the listings that were in a snapshot, keyed by
