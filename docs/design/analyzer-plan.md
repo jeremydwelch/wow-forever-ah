@@ -1,12 +1,10 @@
-# Analyzer plan (draft)
+# Analyzer plan
 
-Being worked out with the owner. **Nothing here is decided** unless it says so. Once
-agreed, it replaces [analyzer.md](analyzer.md) and the analyzer tasks. Don't build
-analyzer code or merge PR #58 before that. Settled points are under
-[Answers so far](#answers-so-far).
+The owner agreed on the facts, tables and typical price
+([answers](#answers-so-far)). Flips, flexible pages and the unanswered
+[questions](#questions-for-the-owner) are still open.
 
-Next step: agree on the [tables](data-model.md#derived-layer-rebuildable), then build
-them.
+Next step: the analyzer tasks in [TASKS.md](../../TASKS.md).
 
 ## The whole system
 
@@ -133,7 +131,7 @@ Prices come first because they need no guessing. Waiting costs little: raw data 
 
 - **PR #58** makes hourly rows for gear, a table of single sales and progress tables in
   `app`, which the [tables](data-model.md#derived-layer-rebuildable) no longer have.
-  Replace it. Its partition functions and their tests can be reused.
+  `migrations/00008_analyzer.sql` replaces it.
 - Flips have no thresholds yet.
 
 ## Questions for the owner

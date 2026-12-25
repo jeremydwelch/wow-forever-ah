@@ -11,15 +11,12 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 ### Before the analyzer
 
 - probe: measure listing lifetimes and `time_left` bands from payload files ([brief](docs/briefs.md#measure-listing-lifetimes))
-- claude: correct the `add-migration` and `add-job` skills after their first real use
+- claude: correct the `add-job` skill after its first real use
 
 ### Analyzer v1
 
-**On hold** until the owner agrees on the [plan](docs/design/analyzer-plan.md): don't start these.
-
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
-- store: migration for the [derived tables](docs/design/data-model.md#derived-layer-rebuildable), their partitions and retention; reuse what fits from PR #58
 - analysis: pure price and supply facts for one snapshot
 - analyzer: run-once job that rewrites `item_now` and creates and drops partitions
 - gcp: analyzer as a Cloud Run job, after each hourly scrape

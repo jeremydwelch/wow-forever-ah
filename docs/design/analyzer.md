@@ -1,6 +1,6 @@
 # Analyzer (`cmd/analyzer`)
 
-**Under review:** see the [draft plan](analyzer-plan.md). Not built yet. Tables: [data model](data-model.md#derived-layer-rebuildable).
+Not built yet, except the tables. Background: [plan](analyzer-plan.md). Tables: [data model](data-model.md#derived-layer-rebuildable).
 
 A run-once job, started after each hourly scrape; locally, compose or `make analyze`. Reads `raw`, `catalog` and `app.settings`; writes `derived` only. Every function in `internal/analysis` is pure and unit-tested with golden fixtures. Each run, for each house:
 
