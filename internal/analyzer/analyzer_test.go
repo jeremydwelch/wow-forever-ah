@@ -24,7 +24,8 @@ type env struct {
 	raw        *store.Raw
 	derived    *store.Derived
 	start      time.Time
-	horde, bay int16 // house keys
+	zone       *time.Location // midnight is an hour after start
+	horde, bay int16          // house keys
 }
 
 func newEnv(t *testing.T) env {
@@ -32,6 +33,8 @@ func newEnv(t *testing.T) env {
 	ctx := context.Background()
 	owner := storetest.New(t)
 	e := env{t: t, owner: owner, start: time.Now().UTC().Truncate(time.Second).Add(-3 * time.Hour)}
+	midnight := e.start.Add(time.Hour)
+	e.zone = time.FixedZone("test", int(midnight.Truncate(24*time.Hour).Add(24*time.Hour).Sub(midnight).Seconds()))
 	e.scraper = store.NewRaw(storetest.AsRole(t, owner, store.RoleScraper), "us")
 	as := storetest.AsRole(t, owner, store.RoleAnalyzer)
 	e.raw, e.derived = store.NewRaw(as, "us"), store.NewDerived(as, "us")
@@ -77,7 +80,7 @@ func (e env) run() analyzer.Summary {
 // runFor runs the job with a time budget for history.
 func (e env) runFor(budget time.Duration) analyzer.Summary {
 	e.t.Helper()
-	sum, err := analyzer.Run(context.Background(), e.raw, e.derived, time.Now(), budget)
+	sum, err := analyzer.Run(context.Background(), e.raw, e.derived, e.zone, time.Now(), budget)
 	if err != nil {
 		e.t.Fatal(err)
 	}

@@ -14,12 +14,12 @@ import (
 // first day can lack listings that were posted the day before.
 const historyDays = 28
 
-// hoursSince returns the oldest time to add hours for: any older and they'd be
-// incomplete, or retention would delete them again.
-func (r *run) hoursSince(ctx context.Context) (time.Time, error) {
-	keep, limited, err := r.derived.HourlyRetentionDays(ctx)
+// since returns the oldest time to add history for: any older and it would be
+// incomplete, or the retention setting would delete it again.
+func (r *run) since(ctx context.Context, retention string) (time.Time, error) {
+	keep, limited, err := r.derived.RetentionDays(ctx, retention)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("reading hourly retention: %w", err)
+		return time.Time{}, fmt.Errorf("reading %s: %w", retention, err)
 	}
 	days := historyDays
 	if limited {
@@ -30,7 +30,11 @@ func (r *run) hoursSince(ctx context.Context) (time.Time, error) {
 
 // addHours adds a house's missing commodity hours, oldest first, until the
 // run's time is up.
-func (r *run) addHours(ctx context.Context, houseKey int16, since time.Time) error {
+func (r *run) addHours(ctx context.Context, houseKey int16) error {
+	since, err := r.since(ctx, store.HourlyRetention)
+	if err != nil {
+		return err
+	}
 	pending, err := r.derived.PendingHours(ctx, houseKey, since)
 	if err != nil {
 		return fmt.Errorf("finding pending hours: %w", err)

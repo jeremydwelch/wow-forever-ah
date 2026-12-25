@@ -1,7 +1,8 @@
 // Command analyzer updates the derived schema from raw once and exits
 // (docs/design/analyzer.md). It rewrites every house's current prices, adds the
-// commodity hours that are missing, and creates and drops the derived partitions. It never calls Blizzard. It connects as
-// ah_analyzer, and exits at once if another run holds the lock.
+// commodity hours and finished days that are missing, and creates and drops the
+// derived partitions. It never calls Blizzard. It connects as ah_analyzer, and
+// exits at once if another run holds the lock.
 //
 // Environment (real env vars win over the -env file):
 //
@@ -35,6 +36,10 @@ func analyze(ctx context.Context, pool *pgxpool.Pool, _ *slog.Logger) ([]slog.At
 	if err != nil {
 		return nil, err
 	}
+	zone, err := analyzer.Zone(region)
+	if err != nil {
+		return nil, err
+	}
 	derived := store.NewDerived(pool, region)
 	unlock, err := derived.Lock(ctx)
 	if err != nil {
@@ -42,6 +47,6 @@ func analyze(ctx context.Context, pool *pgxpool.Pool, _ *slog.Logger) ([]slog.At
 	}
 	defer unlock()
 
-	sum, err := analyzer.Run(ctx, store.NewRaw(pool, region), derived, time.Now(), historyBudget)
+	sum, err := analyzer.Run(ctx, store.NewRaw(pool, region), derived, zone, time.Now(), historyBudget)
 	return []slog.Attr{slog.String("region", region), slog.Any("analyzer", sum)}, err
 }

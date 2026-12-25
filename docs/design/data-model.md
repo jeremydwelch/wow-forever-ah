@@ -43,7 +43,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 
 ## Derived layer: rebuildable
 
-The tables exist (migrations 00008 and 00009), but only `item_now` and `item_hours` are filled so far. All prices are copper per unit. A **variant** is an item's bonus lists,
+The tables exist (migrations 00008 and 00009), but `market_values` and the sales columns are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
 sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
 `item.modifiers` aren't part of it, because we don't know what they mean yet.
 
@@ -64,9 +64,9 @@ are commodities hasn't been counted.
 
 | Facts | `item_now` | `item_hours` | `item_days` |
 |---|---|---|---|
-| `low`, `p10`, `p25`, `median` | yes | yes | median of the day's hours, plus `low_min` and `low_max`, the range of the hourly lows |
-| Price of many | `ladder_price[]`, `ladder_units[]`: the 50 cheapest price steps | `cost_10`, `cost_100`, `cost_1000`: average price per unit when buying that many, NULL if fewer are listed | same as hours, median |
-| `units`, `listings`, `units_near_low` (within 10% of `low`) | yes | yes | median of the day's hours |
+| `low`, `p10`, `p25`, `median` | yes | yes | median of the hours it was listed, plus `low_min` and `low_max`, the range of the hourly lows |
+| Price of many | `ladder_price[]`, `ladder_units[]`: the 50 cheapest price steps | `cost_10`, `cost_100`, `cost_1000`: average price per unit when buying that many, NULL if fewer are listed | same as hours, median; NULL for gear |
+| `units`, `listings`, `units_near_low` (within 10% of `low`) | yes | yes | median of the hours it was listed |
 | `units_new` | no | yes | total |
 | `sold_units`, `unsold_units`, `unknown_units` | no | yes, plus `sold_value` | total, plus `unsold_value` |
 | `sold_prices[]`, `sold_at_price[]`: units sold at each price | no | no | yes |

@@ -16,6 +16,7 @@ module "analyzer" {
   env = {
     BLIZZARD_REGION = "us"
   }
+  memory = "1Gi" # a day of one house is held in memory: 562 MB measured with 300,000 listings
   # Two attempts must end before the next hour's run.
   timeout = "1500s"
   schedule = {

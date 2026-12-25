@@ -179,6 +179,73 @@ func (q *Queries) LatestSnapshots(ctx context.Context, houseKey int16) ([]Latest
 	return items, nil
 }
 
+const listingVersions = `-- name: ListingVersions :many
+SELECT listing_id, item_id, bonus_lists, quantity, unit_price, buyout, valid_from_snapshot, valid_to_snapshot
+FROM raw.listing_versions
+WHERE house_key = $1 AND kind = $2
+  AND observed_from >= $3::timestamptz AND observed_from <= $4::timestamptz
+  AND valid_from_snapshot <= $5::bigint
+  AND (valid_to_snapshot IS NULL OR valid_to_snapshot > $6::bigint)
+`
+
+type ListingVersionsParams struct {
+	HouseKey int16
+	Kind     auction.Kind
+	Since    time.Time
+	Until    time.Time
+	LastID   int64
+	FirstID  int64
+}
+
+type ListingVersionsRow struct {
+	ListingID         int64
+	ItemID            int32
+	BonusLists        []int32
+	Quantity          int32
+	UnitPrice         *int64
+	Buyout            *int64
+	ValidFromSnapshot int64
+	ValidToSnapshot   *int64
+}
+
+// Every listing version that was open in some snapshot from first to last. The
+// times skip other days' partitions, as in SnapshotListings.
+func (q *Queries) ListingVersions(ctx context.Context, arg ListingVersionsParams) ([]ListingVersionsRow, error) {
+	rows, err := q.db.Query(ctx, listingVersions,
+		arg.HouseKey,
+		arg.Kind,
+		arg.Since,
+		arg.Until,
+		arg.LastID,
+		arg.FirstID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListingVersionsRow
+	for rows.Next() {
+		var i ListingVersionsRow
+		if err := rows.Scan(
+			&i.ListingID,
+			&i.ItemID,
+			&i.BonusLists,
+			&i.Quantity,
+			&i.UnitPrice,
+			&i.Buyout,
+			&i.ValidFromSnapshot,
+			&i.ValidToSnapshot,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const notifySnapshotIngested = `-- name: NotifySnapshotIngested :exec
 SELECT pg_notify('snapshot_ingested', $1::text)
 `
@@ -401,4 +468,49 @@ func (q *Queries) UpsertRuleset(ctx context.Context, arg UpsertRulesetParams) er
 		arg.FetchedAt,
 	)
 	return err
+}
+
+const usableSnapshots = `-- name: UsableSnapshots :many
+SELECT id, kind, fetched_at, COALESCE(last_modified, fetched_at)::timestamptz AS observed_at
+FROM raw.snapshots
+WHERE house_key = $1 AND status = 'ok' AND COALESCE(last_modified, fetched_at) >= $2::timestamptz
+ORDER BY fetched_at, id
+`
+
+type UsableSnapshotsParams struct {
+	HouseKey int16
+	Since    time.Time
+}
+
+type UsableSnapshotsRow struct {
+	ID         int64
+	Kind       auction.Kind
+	FetchedAt  time.Time
+	ObservedAt time.Time
+}
+
+// A house's ok snapshots observed at or after since, oldest first.
+func (q *Queries) UsableSnapshots(ctx context.Context, arg UsableSnapshotsParams) ([]UsableSnapshotsRow, error) {
+	rows, err := q.db.Query(ctx, usableSnapshots, arg.HouseKey, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UsableSnapshotsRow
+	for rows.Next() {
+		var i UsableSnapshotsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.FetchedAt,
+			&i.ObservedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

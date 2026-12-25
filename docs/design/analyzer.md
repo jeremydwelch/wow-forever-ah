@@ -1,6 +1,6 @@
 # Analyzer (`cmd/analyzer`)
 
-Built so far: steps 1 and 2 below, without sales, and the partitions. Background: [plan](analyzer-plan.md). Tables: [data model](data-model.md#derived-layer-rebuildable).
+Built so far: steps 1 to 3 below, without sales or `market_values`, and the partitions. Background: [plan](analyzer-plan.md). Tables: [data model](data-model.md#derived-layer-rebuildable).
 
 A run-once job, started at 20 past each hour, after the scrape, by Cloud Scheduler; locally, compose or `make analyze`. Reads `raw`, `catalog` and `app.settings`; writes `derived` only. Every function in `internal/analysis` is pure and unit-tested with golden fixtures. Each run, for each house:
 
@@ -8,8 +8,12 @@ A run-once job, started at 20 past each hour, after the scrape, by Cloud Schedul
 2. **Hours:** add `item_hours` for each `ok` commodity snapshot not in `house_hours`, oldest first.
    - Each is compared with the `ok` one before it, so the oldest snapshot gets no row. An item that ran out gets a row with 0 units.
    - It goes back 28 days, not 29: the oldest day raw keeps can lack listings posted the day before.
-   - After 15 minutes it stops, logs `hours_left`, and the next run carries on.
 3. **Days:** build `item_days` from raw for each finished local day not in `house_days`, then refresh `market_values`. A day is finished once the house has an `ok` snapshot from a later day, because the first scrape after midnight still returns the hour before it.
+   - It reads each day's listing versions once and replays the snapshots in memory. Days go back 28 days, like hours.
+   - Prices, units and listings are medians of the hours the item was listed. Of two middle values it takes the lower. An item never listed that day gets no row.
+   - Measured with made-up data, in a cloud session: about 3 seconds per day for a house with 110,000 listings.
+
+History (steps 2 and 3) gets 15 minutes per run. Then the job stops, logs `hours_left` and `days_left`, and the next run carries on.
 
 Each house's now, hour or day is one transaction, so a stopped run resumes cleanly and the site never shows half of one. The job also creates and drops the partitions.
 

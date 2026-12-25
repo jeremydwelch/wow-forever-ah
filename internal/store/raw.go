@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jeremydwelch/wow-forever-ah/internal/analysis"
 	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/store/db"
 )
@@ -132,6 +133,47 @@ func (r *Raw) SnapshotListings(ctx context.Context, s Snapshot) (map[int64]aucti
 		listings[row.ListingID] = listingFromRow(db.OpenListingsRow(row))
 	}
 	return listings, nil
+}
+
+// UsableSnapshots returns a house's ok snapshots of both kinds observed at or
+// after since, oldest first.
+func (r *Raw) UsableSnapshots(ctx context.Context, houseKey int16, since time.Time) ([]Snapshot, error) {
+	rows, err := r.q.UsableSnapshots(ctx, db.UsableSnapshotsParams{HouseKey: houseKey, Since: since})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Snapshot, len(rows))
+	for i, row := range rows {
+		out[i] = Snapshot{ID: row.ID, HouseKey: houseKey, Kind: row.Kind, FetchedAt: row.FetchedAt, ObservedAt: row.ObservedAt}
+	}
+	return out, nil
+}
+
+// ListingVersions returns the versions needed to rebuild every snapshot from
+// first to last, which are of the same house and kind. Only what prices need is
+// filled in: no bid, time left or extra.
+func (r *Raw) ListingVersions(ctx context.Context, first, last Snapshot) ([]analysis.ListingVersion, error) {
+	rows, err := r.q.ListingVersions(ctx, db.ListingVersionsParams{
+		HouseKey: first.HouseKey, Kind: first.Kind, FirstID: first.ID, LastID: last.ID,
+		Since: first.FetchedAt.Add(-maxVersionAge), Until: last.FetchedAt,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]analysis.ListingVersion, len(rows))
+	for i, row := range rows {
+		out[i] = analysis.ListingVersion{
+			Listing: auction.Listing{
+				ID: row.ListingID, ItemID: row.ItemID, BonusLists: row.BonusLists,
+				Quantity: row.Quantity, UnitPrice: row.UnitPrice, Buyout: row.Buyout,
+			},
+			From: row.ValidFromSnapshot,
+		}
+		if row.ValidToSnapshot != nil {
+			out[i].To = *row.ValidToSnapshot
+		}
+	}
+	return out, nil
 }
 
 // RecentRowCounts returns the row counts of the house's latest n

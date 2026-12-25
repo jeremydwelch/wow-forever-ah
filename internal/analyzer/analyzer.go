@@ -28,6 +28,8 @@ type Summary struct {
 	Items     int // rows in item_now
 	Hours     int // commodity hours added
 	HoursLeft int // still to do, because time ran out
+	Days      int // house-days added
+	DaysLeft  int
 	Created   []string
 	Dropped   []string
 	Took      time.Duration
@@ -38,6 +40,7 @@ func (s Summary) LogValue() slog.Value {
 	return slog.GroupValue(
 		slog.Int("houses", s.Houses), slog.Int("failed", s.Failed), slog.Int("items", s.Items),
 		slog.Int("hours", s.Hours), slog.Int("hours_left", s.HoursLeft),
+		slog.Int("days", s.Days), slog.Int("days_left", s.DaysLeft),
 		slog.Int("partitions_created", len(s.Created)), slog.Int("partitions_dropped", len(s.Dropped)),
 		slog.Int("took_seconds", int(s.Took.Round(time.Second).Seconds())),
 	)
@@ -48,6 +51,7 @@ type run struct {
 	raw     *store.Raw
 	derived *store.Derived
 	now     time.Time
+	zone    *time.Location
 	stopAt  time.Time // start no more history after this
 	sum     Summary
 }
@@ -55,10 +59,10 @@ type run struct {
 // Run brings the derived tables up to date once. Current prices come first.
 // Then it adds missing history until budget is used up, and leaves the rest to
 // the next run. A failed house doesn't stop the others; the error joins all
-// failures.
-func Run(ctx context.Context, raw *store.Raw, derived *store.Derived, now time.Time, budget time.Duration) (Summary, error) {
+// failures. Days start at midnight in zone.
+func Run(ctx context.Context, raw *store.Raw, derived *store.Derived, zone *time.Location, now time.Time, budget time.Duration) (Summary, error) {
 	start := time.Now()
-	r := &run{raw: raw, derived: derived, now: now, stopAt: start.Add(budget)}
+	r := &run{raw: raw, derived: derived, now: now, zone: zone, stopAt: start.Add(budget)}
 	err := r.all(ctx)
 	r.sum.Took = time.Since(start)
 	return r.sum, err
@@ -69,14 +73,11 @@ func (r *run) all(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("listing houses: %w", err)
 	}
-	since, err := r.hoursSince(ctx)
-	if err != nil {
-		return err
-	}
 	return errors.Join(
 		r.maintain(ctx),
 		r.eachHouse(ctx, houses, r.updateNow),
-		r.eachHouse(ctx, houses, func(ctx context.Context, key int16) error { return r.addHours(ctx, key, since) }),
+		r.eachHouse(ctx, houses, r.addHours),
+		r.eachHouse(ctx, houses, r.addDays),
 	)
 }
 

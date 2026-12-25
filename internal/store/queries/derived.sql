@@ -8,11 +8,11 @@ INSERT INTO derived.item_now (observed_at, low, p10, p25, median, units, units_n
                               item_id, listings, house_key, variant_key)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13);
 
--- name: HourlyRetentionDays :one
+-- name: RetentionDays :one
 -- No rows means no limit: the setting is missing or null.
 SELECT (value #>> '{}')::integer AS days
 FROM app.settings
-WHERE key = 'hourly_stats_retention_days' AND value <> 'null';
+WHERE key = @key AND value <> 'null';
 
 -- name: PendingHours :many
 -- A house's ok commodity snapshots without a house_hours row, oldest first, each
@@ -45,3 +45,22 @@ INSERT INTO derived.house_hours (house_key, observed_at, snapshot_id, analysis_v
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (house_key, observed_at) DO UPDATE
 SET snapshot_id = EXCLUDED.snapshot_id, analysis_version = EXCLUDED.analysis_version;
+
+-- name: BuiltDays :many
+SELECT day FROM derived.house_days WHERE house_key = $1;
+
+-- name: DeleteItemDays :exec
+DELETE FROM derived.item_days WHERE house_key = $1 AND day = $2;
+
+-- name: InsertItemDays :copyfrom
+-- The sales columns stay NULL: not computed.
+INSERT INTO derived.item_days (low, low_min, low_max, p10, p25, median, cost_10, cost_100, cost_1000, units, units_near_low,
+                               units_new, day, item_id, listings, house_key, hours_listed, variant_key)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18);
+
+-- name: UpsertHouseDay :exec
+INSERT INTO derived.house_days (house_key, day, regular_hours, commodity_hours, analysis_version, built_at)
+VALUES ($1, $2, $3, $4, $5, now())
+ON CONFLICT (house_key, day) DO UPDATE
+SET regular_hours = EXCLUDED.regular_hours, commodity_hours = EXCLUDED.commodity_hours,
+    analysis_version = EXCLUDED.analysis_version, built_at = EXCLUDED.built_at;

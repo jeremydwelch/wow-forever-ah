@@ -8,7 +8,47 @@ package db
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const builtDays = `-- name: BuiltDays :many
+SELECT day FROM derived.house_days WHERE house_key = $1
+`
+
+func (q *Queries) BuiltDays(ctx context.Context, houseKey int16) ([]pgtype.Date, error) {
+	rows, err := q.db.Query(ctx, builtDays, houseKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.Date
+	for rows.Next() {
+		var day pgtype.Date
+		if err := rows.Scan(&day); err != nil {
+			return nil, err
+		}
+		items = append(items, day)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteItemDays = `-- name: DeleteItemDays :exec
+DELETE FROM derived.item_days WHERE house_key = $1 AND day = $2
+`
+
+type DeleteItemDaysParams struct {
+	HouseKey int16
+	Day      pgtype.Date
+}
+
+func (q *Queries) DeleteItemDays(ctx context.Context, arg DeleteItemDaysParams) error {
+	_, err := q.db.Exec(ctx, deleteItemDays, arg.HouseKey, arg.Day)
+	return err
+}
 
 const deleteItemHours = `-- name: DeleteItemHours :exec
 DELETE FROM derived.item_hours WHERE house_key = $1 AND observed_at = $2
@@ -35,18 +75,25 @@ func (q *Queries) DeleteItemNow(ctx context.Context, houseKey int16) error {
 	return err
 }
 
-const hourlyRetentionDays = `-- name: HourlyRetentionDays :one
-SELECT (value #>> '{}')::integer AS days
-FROM app.settings
-WHERE key = 'hourly_stats_retention_days' AND value <> 'null'
-`
-
-// No rows means no limit: the setting is missing or null.
-func (q *Queries) HourlyRetentionDays(ctx context.Context) (int32, error) {
-	row := q.db.QueryRow(ctx, hourlyRetentionDays)
-	var days int32
-	err := row.Scan(&days)
-	return days, err
+type InsertItemDaysParams struct {
+	Low          *int64
+	LowMin       *int64
+	LowMax       *int64
+	P10          *int64
+	P25          *int64
+	Median       *int64
+	Cost10       *int64
+	Cost100      *int64
+	Cost1000     *int64
+	Units        int64
+	UnitsNearLow int64
+	UnitsNew     int64
+	Day          pgtype.Date
+	ItemID       int32
+	Listings     int32
+	HouseKey     int16
+	HoursListed  int16
+	VariantKey   string
 }
 
 type InsertItemHoursParams struct {
@@ -138,6 +185,47 @@ func (q *Queries) PendingHours(ctx context.Context, arg PendingHoursParams) ([]P
 		return nil, err
 	}
 	return items, nil
+}
+
+const retentionDays = `-- name: RetentionDays :one
+SELECT (value #>> '{}')::integer AS days
+FROM app.settings
+WHERE key = $1 AND value <> 'null'
+`
+
+// No rows means no limit: the setting is missing or null.
+func (q *Queries) RetentionDays(ctx context.Context, key string) (int32, error) {
+	row := q.db.QueryRow(ctx, retentionDays, key)
+	var days int32
+	err := row.Scan(&days)
+	return days, err
+}
+
+const upsertHouseDay = `-- name: UpsertHouseDay :exec
+INSERT INTO derived.house_days (house_key, day, regular_hours, commodity_hours, analysis_version, built_at)
+VALUES ($1, $2, $3, $4, $5, now())
+ON CONFLICT (house_key, day) DO UPDATE
+SET regular_hours = EXCLUDED.regular_hours, commodity_hours = EXCLUDED.commodity_hours,
+    analysis_version = EXCLUDED.analysis_version, built_at = EXCLUDED.built_at
+`
+
+type UpsertHouseDayParams struct {
+	HouseKey        int16
+	Day             pgtype.Date
+	RegularHours    int16
+	CommodityHours  int16
+	AnalysisVersion int16
+}
+
+func (q *Queries) UpsertHouseDay(ctx context.Context, arg UpsertHouseDayParams) error {
+	_, err := q.db.Exec(ctx, upsertHouseDay,
+		arg.HouseKey,
+		arg.Day,
+		arg.RegularHours,
+		arg.CommodityHours,
+		arg.AnalysisVersion,
+	)
+	return err
 }
 
 const upsertHouseHour = `-- name: UpsertHouseHour :exec
