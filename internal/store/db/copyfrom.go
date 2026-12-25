@@ -9,6 +9,56 @@ import (
 	"context"
 )
 
+// iteratorForInsertItemDays implements pgx.CopyFromSource.
+type iteratorForInsertItemDays struct {
+	rows                 []InsertItemDaysParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForInsertItemDays) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForInsertItemDays) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].Low,
+		r.rows[0].LowMin,
+		r.rows[0].LowMax,
+		r.rows[0].P10,
+		r.rows[0].P25,
+		r.rows[0].Median,
+		r.rows[0].Cost10,
+		r.rows[0].Cost100,
+		r.rows[0].Cost1000,
+		r.rows[0].Units,
+		r.rows[0].UnitsNearLow,
+		r.rows[0].UnitsNew,
+		r.rows[0].Day,
+		r.rows[0].ItemID,
+		r.rows[0].Listings,
+		r.rows[0].HouseKey,
+		r.rows[0].HoursListed,
+		r.rows[0].VariantKey,
+	}, nil
+}
+
+func (r iteratorForInsertItemDays) Err() error {
+	return nil
+}
+
+// The sales columns stay NULL: not computed.
+func (q *Queries) InsertItemDays(ctx context.Context, arg []InsertItemDaysParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"derived", "item_days"}, []string{"low", "low_min", "low_max", "p10", "p25", "median", "cost_10", "cost_100", "cost_1000", "units", "units_near_low", "units_new", "day", "item_id", "listings", "house_key", "hours_listed", "variant_key"}, &iteratorForInsertItemDays{rows: arg})
+}
+
 // iteratorForInsertItemHours implements pgx.CopyFromSource.
 type iteratorForInsertItemHours struct {
 	rows                 []InsertItemHoursParams

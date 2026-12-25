@@ -40,6 +40,23 @@ WHERE house_key = @house_key AND kind = @kind
   AND valid_from_snapshot <= @snapshot_id::bigint
   AND (valid_to_snapshot IS NULL OR valid_to_snapshot > @snapshot_id::bigint);
 
+-- name: UsableSnapshots :many
+-- A house's ok snapshots observed at or after since, oldest first.
+SELECT id, kind, fetched_at, COALESCE(last_modified, fetched_at)::timestamptz AS observed_at
+FROM raw.snapshots
+WHERE house_key = @house_key AND status = 'ok' AND COALESCE(last_modified, fetched_at) >= @since::timestamptz
+ORDER BY fetched_at, id;
+
+-- name: ListingVersions :many
+-- Every listing version that was open in some snapshot from first to last. The
+-- times skip other days' partitions, as in SnapshotListings.
+SELECT listing_id, item_id, bonus_lists, quantity, unit_price, buyout, valid_from_snapshot, valid_to_snapshot
+FROM raw.listing_versions
+WHERE house_key = @house_key AND kind = @kind
+  AND observed_from >= @since::timestamptz AND observed_from <= @until::timestamptz
+  AND valid_from_snapshot <= @last_id::bigint
+  AND (valid_to_snapshot IS NULL OR valid_to_snapshot > @first_id::bigint);
+
 -- name: RecentRowCounts :many
 -- Row counts of the latest snapshots, newest first, for the suspect check.
 -- Suspect ones count too, so a lasting drop becomes the new normal.

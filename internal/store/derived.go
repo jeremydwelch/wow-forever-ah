@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/analysis"
@@ -48,10 +49,16 @@ func (d *Derived) ApplyRetention(ctx context.Context) ([]string, error) {
 	return queryStrings(ctx, d.pool, `SELECT derived.apply_retention()`)
 }
 
-// HourlyRetentionDays returns how many days item_hours is kept, or false for no
+// Settings that limit how many days derived data is kept.
+const (
+	HourlyRetention = "hourly_stats_retention_days"
+	DailyRetention  = "daily_stats_retention_days"
+)
+
+// RetentionDays returns the value of a retention setting, or false for no
 // limit.
-func (d *Derived) HourlyRetentionDays(ctx context.Context) (int, bool, error) {
-	days, err := d.q.HourlyRetentionDays(ctx)
+func (d *Derived) RetentionDays(ctx context.Context, setting string) (int, bool, error) {
+	days, err := d.q.RetentionDays(ctx, setting)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, false, nil
 	}
@@ -106,13 +113,72 @@ func (d *Derived) SaveHour(ctx context.Context, s Snapshot, items map[analysis.K
 }
 
 func itemHourRow(s Snapshot, k analysis.Key, h analysis.HourFacts) db.InsertItemHoursParams {
+	f := h.Sample(s.Kind)
 	return db.InsertItemHoursParams{
 		ObservedAt: s.ObservedAt, HouseKey: s.HouseKey, ItemID: k.ItemID,
-		Low: percentile(h.Facts, 0), P10: percentile(h.Facts, 10), P25: percentile(h.Facts, 25), Median: percentile(h.Facts, 50),
-		Cost10: cost(h.Facts, 10), Cost100: cost(h.Facts, 100), Cost1000: cost(h.Facts, 1000),
-		Units: h.Units, UnitsNearLow: h.UnitsNearLow(), UnitsNew: h.UnitsNew, Listings: h.Listings,
+		Low: f.Low, P10: f.P10, P25: f.P25, Median: f.Median,
+		Cost10: f.Cost10, Cost100: f.Cost100, Cost1000: f.Cost1000,
+		Units: f.Units, UnitsNearLow: f.UnitsNearLow, UnitsNew: f.UnitsNew, Listings: f.Listings,
 	}
 }
+
+// HouseDay is one finished day of one house.
+type HouseDay struct {
+	HouseKey                     int16
+	Day                          time.Time // local date, as midnight UTC
+	RegularHours, CommodityHours int       // hours of data
+	Items                        map[analysis.Key]analysis.DayFacts
+}
+
+// BuiltDays returns the days a house already has.
+func (d *Derived) BuiltDays(ctx context.Context, houseKey int16) (map[time.Time]bool, error) {
+	days, err := d.q.BuiltDays(ctx, houseKey)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[time.Time]bool, len(days))
+	for _, day := range days {
+		out[day.Time] = true
+	}
+	return out, nil
+}
+
+// SaveDay stores one day and marks it done, in one transaction. It replaces
+// the day if it was stored before.
+func (d *Derived) SaveDay(ctx context.Context, h HouseDay) error {
+	day := pgtype.Date{Time: h.Day, Valid: true}
+	rows := make([]db.InsertItemDaysParams, 0, len(h.Items))
+	for k, f := range h.Items {
+		rows = append(rows, itemDayRow(h.HouseKey, day, k, f))
+	}
+	return pgx.BeginFunc(ctx, d.pool, func(tx pgx.Tx) error {
+		q := d.q.WithTx(tx)
+		if err := q.DeleteItemDays(ctx, db.DeleteItemDaysParams{HouseKey: h.HouseKey, Day: day}); err != nil {
+			return fmt.Errorf("deleting item_days: %w", err)
+		}
+		if _, err := q.InsertItemDays(ctx, rows); err != nil {
+			return fmt.Errorf("copying item_days: %w", err)
+		}
+		return q.UpsertHouseDay(ctx, db.UpsertHouseDayParams{
+			HouseKey: h.HouseKey, Day: day, AnalysisVersion: analysis.Version,
+			RegularHours: dayHours(h.RegularHours), CommodityHours: dayHours(h.CommodityHours),
+		})
+	})
+}
+
+func itemDayRow(houseKey int16, day pgtype.Date, k analysis.Key, f analysis.DayFacts) db.InsertItemDaysParams {
+	return db.InsertItemDaysParams{
+		HouseKey: houseKey, Day: day, ItemID: k.ItemID, VariantKey: k.Variant,
+		Low: f.Low, LowMin: f.LowMin, LowMax: f.LowMax, P10: f.P10, P25: f.P25, Median: f.Median,
+		Cost10: f.Cost10, Cost100: f.Cost100, Cost1000: f.Cost1000,
+		Units: f.Units, UnitsNearLow: f.UnitsNearLow, UnitsNew: f.UnitsNew, Listings: f.Listings,
+		HoursListed: dayHours(f.HoursListed),
+	}
+}
+
+// dayHours caps a count of snapshots at the 25 hours the longest day has. The
+// update minute drifts, so a day can get one more.
+func dayHours(n int) int16 { return int16(min(n, 25)) } //nolint:gosec // at most 25
 
 // ReplaceItemNow makes items the house's current prices, in one transaction.
 func (d *Derived) ReplaceItemNow(ctx context.Context, houseKey int16, observedAt time.Time, items map[analysis.Key]analysis.Facts) error {
@@ -149,14 +215,6 @@ func itemNowRow(houseKey int16, observedAt time.Time, k analysis.Key, f analysis
 // percentile is f's price at percentile p, or nil (SQL NULL) without a price.
 func percentile(f analysis.Facts, p int64) *int64 {
 	if price, ok := f.Percentile(p); ok {
-		return &price
-	}
-	return nil
-}
-
-// cost is f's average price for n units, or nil (SQL NULL) if fewer are listed.
-func cost(f analysis.Facts, n int64) *int64 {
-	if price, ok := f.Cost(n); ok {
 		return &price
 	}
 	return nil
