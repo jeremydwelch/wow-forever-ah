@@ -1,8 +1,8 @@
 # Analyzer (`cmd/analyzer`)
 
-Built so far: step 1 below and the partitions. It isn't deployed yet. Background: [plan](analyzer-plan.md). Tables: [data model](data-model.md#derived-layer-rebuildable).
+Built so far: step 1 below and the partitions. Background: [plan](analyzer-plan.md). Tables: [data model](data-model.md#derived-layer-rebuildable).
 
-A run-once job, started after each hourly scrape; locally, compose or `make analyze`. Reads `raw`, `catalog` and `app.settings`; writes `derived` only. Every function in `internal/analysis` is pure and unit-tested with golden fixtures. Each run, for each house:
+A run-once job, started at 20 past each hour, after the scrape, by Cloud Scheduler; locally, compose or `make analyze`. Reads `raw`, `catalog` and `app.settings`; writes `derived` only. Every function in `internal/analysis` is pure and unit-tested with golden fixtures. Each run, for each house:
 
 1. **Now:** rewrite `item_now` from the latest snapshot of each kind that isn't `suspect`. A house whose raw data is gone gets no rows, so prices never outlive the 29 days. Measured with 1.33 million made-up listings in 12 houses, in a cloud session: about 10 seconds and 90 MB of memory. The production database is much smaller, so expect longer.
 2. **Hours:** add `item_hours` for each commodity snapshot not in `house_hours`, oldest first.

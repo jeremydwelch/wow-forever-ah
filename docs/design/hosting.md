@@ -11,7 +11,7 @@ One region, `us-west1`.
 | Web (static files) | **Firebase Hosting**: CDN, free TLS on the custom domain, `/api/*` rewrite to Cloud Run |
 | API | **Cloud Run** service, scales to zero |
 | Scraper, analyzer, catalog, migrate | **Cloud Run Jobs** |
-| Schedules | **Cloud Scheduler**: scraper on the hour, analyzer hourly after it, catalog weekly |
+| Schedules | **Cloud Scheduler**: scraper on the hour, analyzer at 20 past, catalog weekly |
 | Database | **Cloud SQL for PostgreSQL 17**, smallest shared-core, single zone, automated backups (7 days). Private address only, reached from Cloud Run through Direct VPC egress |
 | Payload files | **Cloud Storage**, private bucket, 7-day lifecycle delete |
 | Secrets | **Secret Manager**: Blizzard credentials, DB role passwords, admin token |
