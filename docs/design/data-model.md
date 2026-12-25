@@ -43,7 +43,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 
 ## Derived layer: rebuildable
 
-Not built yet. All prices are copper per unit. A **variant** is an item's bonus lists,
+The tables exist (`migrations/00008_analyzer.sql`), but nothing fills them yet. All prices are copper per unit. A **variant** is an item's bonus lists,
 sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
 `item.modifiers` aren't part of it, because we don't know what they mean yet.
 
@@ -79,16 +79,20 @@ are commodities hasn't been counted.
   **`house_days`** (house_key, day, regular_hours, commodity_hours, analysis_version,
   built_at) record what's done, and tell "no data" from "none listed". They live here, not
   in `app`, so emptying `derived` also resets progress.
-- **`market_values`** (house_key, item_id, variant_key, value, confidence, days_used,
+- **`market_values`** (house_key, item_id, variant_key, value, days_used,
   computed_at): the typical price, which is the median of `low` in `item_days` over the
-  last 14 finished days. Confidence is low with fewer than 5 days.
+  last 14 finished days. Under 5 `days_used` means low
+  confidence.
 - **No table of single sales.** A house's day is computed from raw in one pass. Any
   outcome can be worked out again while its raw data exists.
 - **`item_days` can't be fully rebuilt.** Days older than raw retention exist only here
   and in the 7 days of backups. The analyzer may delete rows, to redo a day, but not
   `TRUNCATE` it. `daily_stats_retention_days` limits it if Blizzard
   [says so](../../PLAN.md#open-questions).
-- **Partitions** are created and dropped with functions that run as the owner, as for raw.
+- **Sales columns are NULL** until the analyzer computes sales, so "not computed" never
+  looks like "none sold".
+- **Partitions:** the analyzer calls `derived.ensure_partitions` and
+  `derived.apply_retention`, which run as the owner, as for raw.
 - `derived.flip_deals` and `derived.craft_profits` come with those features.
 
 Catalog and app:

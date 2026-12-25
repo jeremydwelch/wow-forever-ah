@@ -7,6 +7,7 @@ package db
 import (
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 )
 
@@ -93,6 +94,98 @@ type CatalogSkillTier struct {
 	MaxSkill     int16
 	StaticBuild  string
 	FetchedAt    time.Time
+}
+
+type DerivedHouseDay struct {
+	HouseKey        int16
+	Day             pgtype.Date
+	RegularHours    int16
+	CommodityHours  int16
+	AnalysisVersion int16
+	BuiltAt         time.Time
+}
+
+type DerivedHouseHour struct {
+	HouseKey        int16
+	ObservedAt      time.Time
+	SnapshotID      int64
+	AnalysisVersion int16
+}
+
+type DerivedItemDay struct {
+	Low             *int64
+	LowMin          *int64
+	LowMax          *int64
+	P10             *int64
+	P25             *int64
+	Median          *int64
+	Cost10          *int64
+	Cost100         *int64
+	Cost1000        *int64
+	Units           int64
+	UnitsNearLow    int64
+	UnitsNew        int64
+	SoldUnits       *int64
+	SoldSureUnits   *int64
+	SoldValue       *int64
+	SoldValueSq     *float64
+	UnsoldUnits     *int64
+	UnsoldValue     *int64
+	UnknownUnits    *int64
+	SoldMedian      *int64
+	SellHoursMedian *float32
+	Day             pgtype.Date
+	ItemID          int32
+	Listings        int32
+	HouseKey        int16
+	HoursListed     int16
+	VariantKey      string
+}
+
+type DerivedItemHour struct {
+	ObservedAt   time.Time
+	Low          *int64
+	P10          *int64
+	P25          *int64
+	Median       *int64
+	Cost10       *int64
+	Cost100      *int64
+	Cost1000     *int64
+	Units        int64
+	UnitsNearLow int64
+	UnitsNew     int64
+	SoldUnits    *int64
+	SoldValue    *int64
+	UnsoldUnits  *int64
+	UnknownUnits *int64
+	ItemID       int32
+	Listings     int32
+	HouseKey     int16
+}
+
+type DerivedItemNow struct {
+	ObservedAt   time.Time
+	Low          *int64
+	P10          *int64
+	P25          *int64
+	Median       *int64
+	Units        int64
+	UnitsNearLow int64
+	LadderPrice  []int64
+	LadderUnits  []int64
+	ItemID       int32
+	Listings     int32
+	HouseKey     int16
+	VariantKey   string
+}
+
+type DerivedMarketValue struct {
+	Value      int64
+	ComputedAt time.Time
+	ItemID     int32
+	HouseKey   int16
+	DaysUsed   int16
+	VariantKey string
 }
 
 type RawHouse struct {

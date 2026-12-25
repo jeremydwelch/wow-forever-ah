@@ -20,7 +20,7 @@ Read `docs/design/data-model.md` first. Skip steps 1-2 if only a query changes.
    (`migrations/00001_schemas_roles.sql`). Tables in `raw` and `app`, and all
    functions, need explicit grants. Each schema has one writer.
 3. **Queries:** `internal/store/queries/<schema>.sql`, then `make sqlc`. Never edit
-   `internal/store/db`.
+   `internal/store/db`. A new table alone needs it too: its Go type is generated.
    - Compute times in Go and pass them in; sqlc mistypes `@time - interval '...'`.
    - Filter partitioned tables on the partition column, so other days are skipped.
 4. **Store method:** in that schema's file in `internal/store`. It takes and returns
