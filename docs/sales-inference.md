@@ -72,7 +72,7 @@ The first rule that fits wins.
 - **Expired and cancelled are both `not_sold`:** nothing we compute needs the difference.
 - **Gap longer than 2 h:** medium becomes low. Prices may have moved in
   between, so rule 4 is weaker. High stays high.
-- **Same item** means the same item ID, bonus lists and other item fields.
+- **Same item** means the same item ID and bonus lists.
   **Cheaper** compares price per unit. Equal prices don't count.
 - `est_sold_qty` is 0 unless the outcome is `sold`. The sale is counted in the later
   snapshot, so its time is known to the hour.

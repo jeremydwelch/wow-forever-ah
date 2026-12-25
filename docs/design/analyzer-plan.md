@@ -5,7 +5,8 @@ agreed, it replaces [analyzer.md](analyzer.md) and the analyzer tasks. Don't bui
 analyzer code or merge PR #58 before that. Settled points are under
 [Answers so far](#answers-so-far).
 
-Next step: [question 1](#questions-for-the-owner).
+Next step: agree on the [tables](data-model.md#derived-layer-rebuildable), then the market
+value formula.
 
 ## The whole system
 
@@ -40,9 +41,10 @@ We don't know every question we'll want to ask, so split what the analyzer write
 didn't record is gone for that period. So record more facts than we need today. A
 new kind of answer can always be added later.
 
-### Suggested facts
+### Facts
 
-One row per house, item, variant and hour, then one per day:
+Hourly for commodities, daily for everything. Exact columns:
+[data model](data-model.md#derived-layer-rebuildable).
 
 | Group | Facts |
 |---|---|
@@ -66,6 +68,9 @@ One row per house, item, variant and hour, then one per day:
 
 A variant is the same item with different bonus stats, such as "of the Bear". Each has
 its own rows.
+
+Sales columns stay empty until the sale rules are built. Reprocessing then fills them in
+for the days raw still has.
 
 ## How long can we keep it?
 
@@ -93,56 +98,10 @@ Counted from one snapshot of every house, 2026-12-24 (15 houses, 3 of them empty
 | House + item + bonus stats | 165,000 |
 | House + item + every variant field | 224,000 |
 
-At 165,000 rows an hour and 192 bytes a row (measured in Postgres 17 with the table
-from PR #58, indexes included, no price ladder):
-
-| Table | Rows | Size |
-|---|---|---|
-| Hourly facts, 29 days | 115 million | about 22 GB |
-| Daily facts, 1 year | 60 million | about 12 GB |
-| Raw, 29 days, for comparison | | very roughly 45 GB, from one day's growth |
-
-This is a problem for the current database: it is Google's smallest size, and it has
-shown 100% memory use since it was created. Hourly facts for every variant are the
-expensive part. Keeping them only for commodities, or only per item, cuts them by
-more than half.
-
-## Which tools answer the questions?
-
-Two separate needs:
-
-1. **The website** asks known questions, many times, and must be fast.
-2. **We** ask new questions, rarely, over a lot of data.
-
-| Tool | Good at | Against it here |
-|---|---|---|
-| **Postgres** (have it) | Fast lookups for the site. Runs the same on a laptop | Slow for large scans, and ours is tiny |
-| **BigQuery** | Any SQL over billions of rows, no server. On Google Cloud already. Can delete data by age | Each query takes about a second or more, so not for every page view. Nothing official to run locally |
-| **DuckDB** | The same kind of queries inside our own program or on a laptop, over files. Free | One writer at a time. We'd manage the files |
-| **ClickHouse** | Both needs, very fast | Another service to run. Their example for the smallest cloud plan is about $67 a month |
-| **Metabase** | Charts and dashboards for us, without code, on Postgres or BigQuery | Needs hosting. For us, not for visitors |
-| **Cube** | Define "median price" once, then any page can ask for it by item, house or day | Another service. Worth it only with many kinds of query |
-
-**BigQuery cost:** the first 1 TiB of queries and 10 GiB of storage each month are free,
-then $6.25 per TiB and about $0.02 per GiB. Every query counts as at least 10 MB for
-each table. Our hourly facts would be roughly 10 GB there (estimate), so probably close to
-free if only we use it.
-Prices from web search on 2026-12-24: check
-[BigQuery](https://cloud.google.com/bigquery/pricing) and
-[ClickHouse](https://clickhouse.com/docs/cloud/manage/billing/overview) before
-deciding.
-
-### Suggestion
-
-- **Postgres** keeps raw, daily facts and answers, and serves the website.
-- **BigQuery** gets the hourly facts, for exploring. A question that proves useful
-  becomes an answer in Postgres, and then a page.
-- **Try it before committing:** load one day of facts, ask five real questions, and
-  compare speed and cost with Postgres.
-
-The catch is a second database, which can't run in our local Docker setup. The
-simpler start is Postgres only, with hourly facts kept for a few days. The facts are
-the same either way, so we can add BigQuery later.
+Table sizes that follow from this are in the
+[data model](data-model.md#derived-layer-rebuildable). Raw takes very roughly 45 GB for
+29 days, from one day's growth. The database is Google's smallest size and has shown 100%
+memory use since it was created, so gear gets no hourly history.
 
 ## Flexible pages
 
@@ -172,24 +131,20 @@ Prices come first because they need no guessing. Waiting costs little: raw data 
 
 ## What this changes in the current design
 
-- **PR #58** makes hourly stats and sales outcome tables in Postgres. It has no price
-  ladder, and its outcomes differ from the agreed three. Hold it until questions 2 to 4
-  are answered.
-- **Every 15 minutes** is more than needed: data changes once an hour. Run it after
-  each scrape.
+- **PR #58** makes hourly rows for gear, a table of single sales and progress tables in
+  `app`, which the [tables](data-model.md#derived-layer-rebuildable) no longer have.
+  Replace it. Its partition functions and their tests can be reused.
 - **Market value** has no formula yet, and flips have no thresholds.
 
 ## Questions for the owner
 
 Answer in any order; 1 matters most.
 
-1. When you open the finished site, what is the first question it should answer? "What
-   is this worth?", "what should I flip?" or "what should I craft?"
+1. ~~Which question should the site answer first?~~ "What is this worth?"
 2. What would you like to ask that a normal price site can't answer? Three to five
    examples would test whether the facts above are enough.
-3. How fine should history be: hourly for the last month and daily after that, or is
-   daily enough for most items?
-4. Start with Postgres only, or try BigQuery now? Is a few more dollars a month fine?
+3. ~~How fine should history be?~~ Hourly for commodities, daily for gear.
+4. ~~Postgres or BigQuery?~~ Postgres only.
 5. ~~Is "Sword of the Bear" a different item from "Sword of the Monkey"?~~ Yes.
 6. What makes a flip worth it: smallest profit, how fast it sells, how much gold it ties
    up?
@@ -199,6 +154,10 @@ Answer in any order; 1 matters most.
 
 2026-12-25:
 
+- **Facts:** the list above is complete.
+- **First question** the site answers: "What is this worth?" (question 1).
+- **History:** hourly for commodities for 29 days, daily for everything (question 3).
+- **Postgres only** to start. BigQuery can be added later with the same facts (question 4).
 - **Sales:** three outcomes, `sold`, `not_sold` and `unknown`. A listing that vanishes
   when it would expire is `not_sold`, even if it was the cheapest.
 - **A day** starts at midnight Pacific (`America/Los_Angeles`) for US houses and Paris

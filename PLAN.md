@@ -34,15 +34,15 @@ Production (Google Cloud, one region; all jobs and the API run the same image):
 Cloud Scheduler ── hourly, :00 ──► scraper job ──► Blizzard API
                                         ├────────► Cloud Storage (payloads, 7 days)
                                         └─ write ─► Cloud SQL (Postgres 17)
-                ── every ~15 min ─► analyzer job ── raw → derived ─► Cloud SQL
+                ── hourly, later ─► analyzer job ── raw → derived ─► Cloud SQL
 
 browser ─► Firebase Hosting (React build) ── /api/* ─► api (Cloud Run) ── read ─► Cloud SQL
            (domain and DNS on Cloudflare)
 ```
 Locally, docker compose runs the same image: `db`, `migrate`, `scraper`, `analyzer`, `api`, `web`.
 
-- **Raw vs derived is the core invariant.** The scraper only writes the `raw` schema; the catalog job only writes `catalog` (static game data); the analyzer only reads `raw` and only writes `derived`. Every derived row can be deleted and recomputed from raw. Enforced with Postgres schemas and roles ([data model](docs/design/data-model.md)).
-- **The database is the contract between services.** No service calls another directly. The scraper writes snapshots. Each analyzer run processes the `raw.snapshots` not yet recorded in `app.snapshot_progress`, and writes results. The API reads. All processing is idempotent per snapshot ID.
+- **Raw vs derived is the core invariant.** The scraper only writes the `raw` schema; the catalog job only writes `catalog` (static game data); the analyzer only reads `raw` and only writes `derived`. Every derived row can be recomputed from raw, except daily stats older than the 29 days raw is kept. Enforced with Postgres schemas and roles ([data model](docs/design/data-model.md)).
+- **The database is the contract between services.** No service calls another directly. The scraper writes snapshots. Each analyzer run processes the hours and days not yet recorded in `derived`, and writes results. The API reads. All processing can be repeated safely.
 - **One Go module, one Docker image** containing all Go binaries; compose and Cloud Run pick the binary with the container command. The web build is static files: served by Firebase Hosting in production, by the `web` container locally.
 
 ## Repo layout
@@ -84,7 +84,7 @@ wow-forever-ah/
    - Save a few scrubbed payloads to `testdata/`.
    - *Done when:* `docs/discovery.md` answers each question above. **Done.**
 1. **Skeleton + scraper + DB:** repo, compose, migrations, `raw`/`catalog`/`derived`/`app` schemas with per-service DB roles, partitioned tables, token handling, all US houses ingested as listing versions, payload files, partition maintenance, alerts. Store tests run against real Postgres. *Acceptance:* **round-trip test: every snapshot reconstructed from `raw.listing_versions` matches the original payload, except `time_left`** ([why](docs/design/data-model.md#raw-layer-lossless-but-compact)); the analyzer role can't write to `raw` (test it); 24h of consecutive snapshots with no duplicates; restarts resume cleanly; the stack runs against both the docker DB and Cloud SQL by changing only `DATABASE_URL`; projected storage at the configured retention is documented and used to size Cloud SQL.
-2. **Analyzer v1:** per-snapshot stats, sales inference, market value, flips; run-once job over unanalyzed snapshots, rollups; synthetic market generator; golden-fixture tests. `reprocess` command and versioned rebuild with pointer flip. *Acceptance:* deterministic outputs on fixtures; reprocessing a snapshot is idempotent; **truncating `derived` and running a full reprocess gives identical results** to the live run.
+2. **Analyzer v1:** per-snapshot stats, sales inference, market value, flips; run-once job over unanalyzed snapshots, rollups; synthetic market generator; golden-fixture tests. `reprocess` command. *Acceptance:* deterministic outputs on fixtures; reprocessing a snapshot is idempotent; **emptying `derived` and reprocessing gives identical results** for the days raw still has.
 3. **API + Web v1:** OpenAPI contract, generated TS client, house picker, item search/detail charts, deals table, status page, admin area with commands. *Acceptance:* runs fully under `docker compose up` locally.
 4. **Catalog + crafting:** the `cmd/catalog` job: item metadata and icons; professions, skill tiers and recipes from `static-forever-us` (confirmed available); craft profit, using the vendor item list.
 5. **Go public:** Google Cloud setup ([hosting](docs/design/hosting.md)), domain on Cloudflare, CI image builds and deploys, a tested backup restore, uptime monitoring, API rate limiting, attribution ("Data from the Blizzard API; not affiliated with or endorsed by Blizzard"), privacy policy, registered Application on develop.battle.net, and a site name/domain with no Blizzard trademarks.
@@ -101,7 +101,7 @@ wow-forever-ah/
 - **Storage growth drives the Cloud SQL bill:** partition-based retention and rollups are mandatory, not optional (no compression). Keeping raw longer is the biggest consumer. Measured ~2.8 GB/day before PR #20; re-measure.
 - **Cost overrun:** Google Cloud bills by use. Billing budget alerts from day one; check the bill after the first month.
 - **Scraper bugs corrupt raw.** Raw is only as good as ingest. Mitigated by the round-trip reconstruction test, the 7-day payload files (replay ingest after a fix), and keeping the scraper's logic minimal (no interpretation).
-- **Long reprocess runs** over months of raw data could load a shared-core Cloud SQL instance. Run them with low priority, in chunks by house and month, and rebuild into a new `analysis_version` so the live site is unaffected.
+- **Long reprocess runs** over months of raw data could load a shared-core Cloud SQL instance. Run them with low priority, in chunks by house and month.
 - **Hosted-provider drift:** an extension or setting that only exists in the docker DB sneaks in. Mitigated by the no-extensions rule and the Phase 1 check against Cloud SQL.
 - **House↔ruleset mapping isn't in the API:** admin-confirmed `app.house_rulesets`, plus a "which ruleset is this?" note for visitors until all four are confirmed.
 - **Single-zone Cloud SQL:** no HA. Accepted at this budget; backups are the safety net.
