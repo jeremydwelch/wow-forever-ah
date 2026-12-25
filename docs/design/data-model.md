@@ -72,6 +72,9 @@ are commodities hasn't been counted.
 | `sold_sure_units` (a commodity listing shrank), `sold_value_sq`, `sold_median`, `sell_hours_median` | no | no | yes |
 | `hours_listed` | no | no | yes |
 
+- **Percentiles** count units, not listings, and are always a price someone asks. Prices per
+  unit round up, so a stack never looks cheaper than it is. Bid-only listings count as
+  supply but have no price.
 - **Average sale price** is `sold_value / sold_units`. With `sold_value_sq` (the sum of
   units × price²) it also gives the standard deviation, over any number of days.
 - **Hours out of stock** is the house's hours of data that day minus `hours_listed`.
