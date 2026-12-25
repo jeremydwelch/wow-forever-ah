@@ -5,8 +5,8 @@ agreed, it replaces [analyzer.md](analyzer.md) and the analyzer tasks. Don't bui
 analyzer code or merge PR #58 before that. Settled points are under
 [Answers so far](#answers-so-far).
 
-Next step: agree on the [tables](data-model.md#derived-layer-rebuildable), then the market
-value formula.
+Next step: agree on the [tables](data-model.md#derived-layer-rebuildable), then build
+them.
 
 ## The whole system
 
@@ -134,7 +134,7 @@ Prices come first because they need no guessing. Waiting costs little: raw data 
 - **PR #58** makes hourly rows for gear, a table of single sales and progress tables in
   `app`, which the [tables](data-model.md#derived-layer-rebuildable) no longer have.
   Replace it. Its partition functions and their tests can be reused.
-- **Market value** has no formula yet, and flips have no thresholds.
+- Flips have no thresholds yet.
 
 ## Questions for the owner
 
@@ -157,6 +157,8 @@ Answer in any order; 1 matters most.
 - **Facts:** the list above is complete.
 - **First question** the site answers: "What is this worth?" (question 1).
 - **History:** hourly for commodities for 29 days, daily for everything (question 3).
+- **Typical price:** the median of the daily prices over the last 14 days. The item page
+  shows it beside the current price, with a graph of the last 30 days.
 - **Postgres only** to start. BigQuery can be added later with the same facts (question 4).
 - **Sales:** three outcomes, `sold`, `not_sold` and `unknown`. A listing that vanishes
   when it would expire is `not_sold`, even if it was the cheapest.

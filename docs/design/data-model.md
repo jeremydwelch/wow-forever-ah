@@ -64,7 +64,7 @@ are commodities hasn't been counted.
 
 | Facts | `item_now` | `item_hours` | `item_days` |
 |---|---|---|---|
-| `low`, `p10`, `p25`, `median` | yes | yes | median of the day's hours, plus `low_min` |
+| `low`, `p10`, `p25`, `median` | yes | yes | median of the day's hours, plus `low_min` and `low_max`, the range of the hourly lows |
 | Price of many | `ladder_price[]`, `ladder_units[]`: the 50 cheapest price steps | `cost_10`, `cost_100`, `cost_1000`: average price per unit when buying that many, NULL if fewer are listed | same as hours, median |
 | `units`, `listings`, `units_near_low` (within 10% of `low`) | yes | yes | median of the day's hours |
 | `units_new` | no | yes | total |
@@ -80,7 +80,8 @@ are commodities hasn't been counted.
   built_at) record what's done, and tell "no data" from "none listed". They live here, not
   in `app`, so emptying `derived` also resets progress.
 - **`market_values`** (house_key, item_id, variant_key, value, confidence, days_used,
-  computed_at): the formula isn't decided.
+  computed_at): the typical price, which is the median of `low` in `item_days` over the
+  last 14 finished days. Confidence is low with fewer than 5 days.
 - **No table of single sales.** A house's day is computed from raw in one pass. Any
   outcome can be worked out again while its raw data exists.
 - **`item_days` can't be fully rebuilt.** Days older than raw retention exist only here
