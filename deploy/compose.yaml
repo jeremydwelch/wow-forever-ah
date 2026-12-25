@@ -80,6 +80,20 @@ services:
         condition: service_completed_successfully
     restart: "no"
 
+  # A run-once job: `make analyze`. Run it after `make scrape`.
+  analyzer:
+    build:
+      context: ..
+    command: ["analyzer"]
+    profiles: ["jobs"]
+    environment:
+      DATABASE_URL: postgres://ah_analyzer:${AH_ANALYZER_DB_PASSWORD}@db:5432/ah?sslmode=disable
+      BLIZZARD_REGION: ${BLIZZARD_REGION:-us}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
 volumes:
   db-data:
   payloads: # raw API documents, kept 7 days

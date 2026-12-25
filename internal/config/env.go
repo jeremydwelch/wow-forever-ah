@@ -82,10 +82,6 @@ func BlizzardFromEnv() (Blizzard, error) {
 	b := Blizzard{
 		ClientID:     os.Getenv("BLIZZARD_CLIENT_ID"),
 		ClientSecret: os.Getenv("BLIZZARD_CLIENT_SECRET"),
-		Region:       strings.ToLower(os.Getenv("BLIZZARD_REGION")),
-	}
-	if b.Region == "" {
-		b.Region = "us"
 	}
 	var missing []string
 	if b.ClientID == "" {
@@ -97,8 +93,18 @@ func BlizzardFromEnv() (Blizzard, error) {
 	if len(missing) > 0 {
 		return b, fmt.Errorf("missing %s (set them in .env; see .env.example)", strings.Join(missing, ", "))
 	}
-	if b.Region != "us" && b.Region != "eu" {
-		return b, fmt.Errorf("BLIZZARD_REGION must be us or eu")
+	var err error
+	b.Region, err = RegionFromEnv()
+	return b, err
+}
+
+// RegionFromEnv reads BLIZZARD_REGION: "us" (the default) or "eu".
+func RegionFromEnv() (string, error) {
+	switch r := strings.ToLower(os.Getenv("BLIZZARD_REGION")); r {
+	case "":
+		return "us", nil
+	case "us", "eu":
+		return r, nil
 	}
-	return b, nil
+	return "", errors.New("BLIZZARD_REGION must be us or eu")
 }

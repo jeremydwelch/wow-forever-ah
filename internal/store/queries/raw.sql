@@ -1,5 +1,5 @@
--- Queries against the raw schema. The scraper (role ah_scraper) runs all but
--- SnapshotListings, which the analyzer (role ah_analyzer) runs.
+-- Queries against the raw schema. The analyzer (role ah_analyzer) runs HouseKeys,
+-- LatestSnapshots and SnapshotListings; the scraper (role ah_scraper) runs the rest.
 
 -- name: UpsertRuleset :exec
 INSERT INTO raw.rulesets (region, ruleset_id, name, status, fetched_at)
@@ -18,6 +18,17 @@ RETURNING house_key;
 SELECT listing_id, item_id, bonus_lists, quantity, unit_price, buyout, bid, time_left, extra
 FROM raw.listing_versions
 WHERE house_key = $1 AND kind = $2 AND valid_to_snapshot IS NULL;
+
+-- name: HouseKeys :many
+SELECT house_key FROM raw.houses WHERE region = $1 ORDER BY house_key;
+
+-- name: LatestSnapshots :many
+-- A house's newest usable snapshot of each kind. An empty one counts: the house
+-- really had no listings, or it would be suspect.
+SELECT DISTINCT ON (kind) id, kind, fetched_at, COALESCE(last_modified, fetched_at)::timestamptz AS observed_at
+FROM raw.snapshots
+WHERE house_key = $1 AND status <> 'suspect'
+ORDER BY kind, fetched_at DESC;
 
 -- name: SnapshotListings :many
 -- The listings in one snapshot. Only versions that started between since and the

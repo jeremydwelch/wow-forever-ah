@@ -12,9 +12,9 @@ Blizzard's Game Data API hourly, Postgres keeps price history, an analyzer
 precomputes results, and a Go API + React/Vite/TS web app serve them. US first;
 `region` is on every record.
 
-Layout: `cmd/` (scraper, catalog, migrate, probe), `internal/` (auction, blizzard,
-ingest, analysis, job, scraper, catalog, catalogsync, store, money, config), `migrations/`
-(goose SQL, embedded), `deploy/compose.yaml`, `deploy/terraform/` (Google Cloud).
+Layout: `cmd/` (scraper, catalog, analyzer, migrate, probe), `internal/` (auction,
+blizzard, ingest, analysis, analyzer, job, scraper, catalog, catalogsync, store, money,
+config), `migrations/` (goose SQL, embedded), `deploy/compose.yaml`, `deploy/terraform/` (Google Cloud).
 
 ## Keep it simple
 
@@ -38,9 +38,10 @@ This covers replies, docs, PRs, comments and code.
   rebase with `git rebase --onto origin/main <old-base>` after the base merges.
   When the owner asks for a change, open its PR without asking again. Merge only
   with the owner's permission.
-- **One job per service.** E.g. the catalog is split from the scraper. Both are
-  run-once jobs (`make scrape`, `make catalog`), not services: no metrics, no
-  healthz, they log a summary. Both start through `internal/job`. Cloud Scheduler
+- **One job per service.** E.g. the catalog is split from the scraper. The scraper,
+  catalog and analyzer are run-once jobs (`make scrape`, `make catalog`,
+  `make analyze`), not services: no metrics, no healthz, they log a summary. All start
+  through `internal/job`. Cloud Scheduler
   runs them in production.
 - **No trivial tests.** Skip tests for log formats and cosmetic changes.
 - The owner is comfortable with Go, Postgres and Kubernetes but new to frontend:

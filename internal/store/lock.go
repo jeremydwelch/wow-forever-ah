@@ -16,6 +16,7 @@ var ErrLocked = errors.New("another run is in progress")
 const (
 	catalogLock int64 = 0x636174616c6f67   // "catalog"
 	scraperLock int64 = 0x7363726170657200 // "scraper", plus a byte for the region
+	analyzeLock int64 = 0x616e616c797a6500 // "analyze", plus a byte for the region
 )
 
 // takeLock takes advisory lock key, or returns ErrLocked. The lock is held on
