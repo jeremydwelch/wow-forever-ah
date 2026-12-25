@@ -1,8 +1,17 @@
 version: "2"
 linters:
   enable:
+    - depguard
     - gocognit
   settings:
+    depguard:
+      rules:
+        test-only-packages:
+          list-mode: lax # allow everything else
+          files: ["!$test"]
+          deny:
+            - pkg: github.com/jeremydwelch/wow-forever-ah/internal/markettest
+              desc: it makes up data, so only tests may use it
     gocognit:
       min-complexity: 15 # the highest score allowed
   exclusions:

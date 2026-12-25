@@ -1,8 +1,9 @@
 # Sales inference
 
 How the analyzer guesses why a listing went away. The API shows asking prices,
-never sales, so every outcome is a guess with a confidence. The backtest
-(Phase 6) is the only check.
+never sales, so every outcome is a guess with a confidence. Only the backtest
+(Phase 6) can check it against the real market. Until then, tests check the logic
+against a made-up market where the truth is known (`internal/markettest`).
 
 ## What we know
 
