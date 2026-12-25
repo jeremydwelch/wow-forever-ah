@@ -6,13 +6,13 @@ before you start.
 
 ## Measure listing lifetimes
 
-- **Why:** the [sales rules](sales-inference.md) assume auctions last 12, 24 or 48
-  hours and that the `time_left` bands are 30 min, 2 h and 12 h. Neither is
-  verified, and one measurement doesn't fit.
+- **Why:** the [sales rules](sales-inference.md) read an auction's duration (2, 8 or
+  24 hours) from the first `time_left` seen. The bands aren't verified: LONG may end at
+  8 or 12 h.
 - **First,** the owner runs `probe lifetimes` ([steps](../OWNER_TASKS.md#pc)) and
   pastes its output. Expiry shows as a jump in `gone %` at an age; a band's limit
-  as the age where listings move to the next band. There should be almost no new
-  SHORT or MEDIUM listings.
+  as the age where listings move to the next band. New
+  MEDIUM listings should be gone by 2 hours, LONG by 8 and VERY_LONG by 24.
 - **Done when:** `docs/sales-inference.md` states the measured values, and its rules
   and examples match them.
 

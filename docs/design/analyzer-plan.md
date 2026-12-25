@@ -2,7 +2,8 @@
 
 Being worked out with the owner. **Nothing here is decided** unless it says so. Once
 agreed, it replaces [analyzer.md](analyzer.md) and the analyzer tasks. Don't build
-analyzer code or merge PR #58 before that.
+analyzer code or merge PR #58 before that. Settled points are under
+[Answers so far](#answers-so-far).
 
 Next step: [question 1](#questions-for-the-owner).
 
@@ -43,17 +44,28 @@ new kind of answer can always be added later.
 
 One row per house, item, variant and hour, then one per day:
 
-- Lowest price, 10th and 25th percentile, median
-- Total quantity and number of listings
-- **A price ladder:** how many units are for sale at each price step. It answers
-  questions we haven't thought of, such as "what do 200 of these cost?" or "how much
-  gold to buy out everything under 5g?"
-- Listings that appeared and went away, by quantity and price. These are counts, not
-  guesses
-- Estimated sales, kept apart and marked as a guess ([rules](../sales-inference.md))
+| Group | Facts |
+|---|---|
+| Price | Lowest, 10th and 25th percentile, median, and a **price ladder** |
+| Supply | Units and listings; units newly listed; units near the lowest price (a seller's competition); hours out of stock |
+| Sales (a guess, [rules](../sales-inference.md)) | Units sold; average, standard deviation and median sale price; gold traded |
+| Selling odds (a guess) | Units not sold, and their prices; share that sells; time to sell |
+| Trust | Hours of data that day; units with an `unknown` outcome |
 
-A variant is the same item with different stats, probably "of the Bear" and so on. What counts
-as one is [question 5](#questions-for-the-owner).
+- **Price ladder:** how many units are for sale at each price step. It answers questions
+  we haven't thought of, such as "what do 200 of these cost?"
+- **The day's price is the median of its hourly lows.** One cheap listing that lasts an
+  hour then barely moves it.
+- **Averages are stored as sum, sum of squares and count,** so days combine into weeks.
+  Daily medians can't be combined exactly.
+- **Hours of data** keeps a scraper outage from looking like a day without sales.
+- **Worked out from these when needed:** day of the week, days of supply (units listed ÷
+  units sold per day), trends.
+- **Can't be known:** who bought or sold, how many sellers there are, the exact minute of
+  a sale, or the final price of an auction won by bid.
+
+A variant is the same item with different bonus stats, such as "of the Bear". Each has
+its own rows.
 
 ## How long can we keep it?
 
@@ -153,7 +165,7 @@ It must serve only our own site: the API terms don't allow a public data API.
 4. A first page: search an item, see its price and history.
 5. Sales guesses, once listing lifetimes are measured (possible from about
    2026-12-30, [steps](../../OWNER_TASKS.md#pc)).
-6. Flips, once the auction house cut and deposit are known. Then crafting.
+6. Flips, once the deposit formula is known. Then crafting.
 
 Prices come first because they need no guessing. Waiting costs little: raw data from
 2026-12-23 is kept until about 2027-01-21, and the analyzer can work through it later.
@@ -161,7 +173,8 @@ Prices come first because they need no guessing. Waiting costs little: raw data 
 ## What this changes in the current design
 
 - **PR #58** makes hourly stats and sales outcome tables in Postgres. It has no price
-  ladder. Hold it until questions 2 to 5 are answered.
+  ladder, and its outcomes differ from the agreed three. Hold it until questions 2 to 4
+  are answered.
 - **Every 15 minutes** is more than needed: data changes once an hour. Run it after
   each scrape.
 - **Market value** has no formula yet, and flips have no thresholds.
@@ -177,12 +190,19 @@ Answer in any order; 1 matters most.
 3. How fine should history be: hourly for the last month and daily after that, or is
    daily enough for most items?
 4. Start with Postgres only, or try BigQuery now? Is a few more dollars a month fine?
-5. Is "Sword of the Bear" a different item from "Sword of the Monkey"? Separate
-   histories are more accurate, but thin, and take about 2.6 times the rows.
+5. ~~Is "Sword of the Bear" a different item from "Sword of the Monkey"?~~ Yes.
 6. What makes a flip worth it: smallest profit, how fast it sells, how much gold it ties
    up?
 7. Should uncertain sales be shown with a label, or hidden?
 
 ## Answers so far
 
-None yet. Add them here with the date.
+2026-12-25:
+
+- **Sales:** three outcomes, `sold`, `not_sold` and `unknown`. A listing that vanishes
+  when it would expire is `not_sold`, even if it was the cheapest.
+- **A day** starts at midnight Pacific (`America/Los_Angeles`) for US houses and Paris
+  (`Europe/Paris`) for EU ones. When clocks change, a day has 23 or 25 hours.
+- **Variants** ("of the Bear", "of the Monkey") are separate items (question 5).
+- **Auctions** last 2, 8 or 24 hours. The cut is 5%, or 15% at the neutral house
+  (Blackwater), where the deposit is also 5 times higher.

@@ -92,7 +92,8 @@ Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/leg
 - Forum threads ("Clarification on Section 2(b) No Premiums", "API data licensing") have no Blizzard staff answers; community opinions only.
 
 ## Other
-- AH cut %, deposit rules, Blackwater differences (in game): a deposit of **1s** seen when posting (2026-12-15; item and duration not recorded yet). Cut not checked yet.
+- From the owner (2026-12-25): auctions last 2, 8 or 24 hours. The cut is 5%, or 15% at the neutral house (Blackwater), where the deposit is 5 times higher.
+- Deposit formula, still open: a deposit of **1s** seen when posting (2026-12-15; item and duration not recorded yet).
 
 ## Possible drop-rate sources (not evaluated, 2026-12-24)
 Blizzard's API has no drop rates or spawn locations. Community data that might fill the gap:

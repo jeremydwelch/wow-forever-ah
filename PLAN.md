@@ -112,7 +112,7 @@ wow-forever-ah/
 The numbers are referred to elsewhere: don't renumber.
 
 1. Which group is which ruleset? **B = Normal (confirmed).** A, C and D need players on PvP, Roleplay and Roleplay PvP. Needed for UI labels, not for scraping.
-2. AH cut, deposit rules and Blackwater differences on Forever? (verify in game)
+2. Deposit formula on Forever? (verify in game) Known from the owner: the cut is 5%, or 15% at Blackwater, where the deposit is 5 times higher.
 3. ~~Does `static-forever-us` serve items, media, professions and recipes?~~ **Yes** (Phase 0). Vendor-sold reagents: **decided**, a configurable list that starts from Classic's (see [discovery](docs/discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)). The Forever-only dyes, Sandpaper and Sulfuric Acid were checked in game: not vendor-sold.
 4. ~~What do Blizzard's API terms say?~~ **[Read](docs/discovery.md#blizzard-developer-api-terms-read-2026-12-15).** Still open: does the §2(r) 30-day limit cover anonymous auction data, and **aggregates** made from it (daily median/volume per item)? We keep daily stats without a limit meanwhile ([decision](docs/decisions.md)). Ask Blizzard (API forum or legal contact) before Phase 5.
 5. Project / site name and domain? (before Phase 5; **no Blizzard trademarks** such as WoW, Warcraft or Blizzard in the title or URL, §2(l))

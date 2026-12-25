@@ -15,9 +15,7 @@ is in [TASKS.md](TASKS.md).
 
 ## In game
 
-- Note which auction durations are offered. Guides say 12, 24 and 48 hours; the sales rules depend on it.
-- Note the deposit for one item at each duration, with its vendor price and quantity. Needed for flip deals.
-- Sell something and note the price and what arrived in the mail, which gives the auction house cut. Guides say 5%, or 15% at Blackwater. Needed for flip deals.
+- Note the deposit for one item at each duration (2, 8 and 24 hours), with its vendor price and quantity. Needed for flip deals.
 - Find out which houses are PvP, Roleplay and Roleplay PvP (PLAN.md, open question 1). Needs a player on each.
 
 ## PC
