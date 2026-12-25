@@ -42,6 +42,22 @@ func (q *Queries) CloseListingVersions(ctx context.Context, arg CloseListingVers
 	return result.RowsAffected(), nil
 }
 
+const houseKey = `-- name: HouseKey :one
+SELECT house_key FROM raw.houses WHERE region = $1 AND house_id = $2
+`
+
+type HouseKeyParams struct {
+	Region  string
+	HouseID int32
+}
+
+func (q *Queries) HouseKey(ctx context.Context, arg HouseKeyParams) (int16, error) {
+	row := q.db.QueryRow(ctx, houseKey, arg.Region, arg.HouseID)
+	var house_key int16
+	err := row.Scan(&house_key)
+	return house_key, err
+}
+
 const houseKeys = `-- name: HouseKeys :many
 SELECT house_key FROM raw.houses WHERE region = $1 ORDER BY house_key
 `
@@ -458,7 +474,8 @@ type UpsertRulesetParams struct {
 }
 
 // Queries against the raw schema. The analyzer (role ah_analyzer) runs HouseKeys,
-// LatestSnapshots and SnapshotListings; the scraper (role ah_scraper) runs the rest.
+// HouseKey, LatestSnapshots, SnapshotListings, UsableSnapshots and
+// ListingVersions; the scraper (role ah_scraper) runs the rest.
 func (q *Queries) UpsertRuleset(ctx context.Context, arg UpsertRulesetParams) error {
 	_, err := q.db.Exec(ctx, upsertRuleset,
 		arg.Region,

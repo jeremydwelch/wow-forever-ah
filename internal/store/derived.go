@@ -68,16 +68,16 @@ func (d *Derived) RetentionDays(ctx context.Context, setting string) (int, bool,
 	return int(days), true, nil
 }
 
-// PendingHour is a commodity snapshot not in item_hours yet, and the ok one
+// PendingHour is a commodity snapshot to add to item_hours, and the ok one
 // before it.
 type PendingHour struct {
 	Snapshot, Previous Snapshot
 }
 
-// PendingHours returns a house's pending hours observed at or after since,
-// oldest first.
-func (d *Derived) PendingHours(ctx context.Context, houseKey int16, since time.Time) ([]PendingHour, error) {
-	rows, err := d.q.PendingHours(ctx, db.PendingHoursParams{HouseKey: houseKey, Since: since})
+// PendingHours returns a house's missing hours, or with rebuild the ones marked
+// for a rebuild, observed at or after since, oldest first.
+func (d *Derived) PendingHours(ctx context.Context, houseKey int16, since time.Time, rebuild bool) ([]PendingHour, error) {
+	rows, err := d.q.PendingHours(ctx, db.PendingHoursParams{HouseKey: houseKey, Since: since, Rebuild: rebuild})
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +130,8 @@ type HouseDay struct {
 	Items                        map[analysis.Key]analysis.DayFacts
 }
 
-// BuiltDays returns the days a house already has.
+// BuiltDays returns the days a house has, each true unless it's marked for a
+// rebuild.
 func (d *Derived) BuiltDays(ctx context.Context, houseKey int16) (map[time.Time]bool, error) {
 	days, err := d.q.BuiltDays(ctx, houseKey)
 	if err != nil {
@@ -138,7 +139,7 @@ func (d *Derived) BuiltDays(ctx context.Context, houseKey int16) (map[time.Time]
 	}
 	out := make(map[time.Time]bool, len(days))
 	for _, day := range days {
-		out[day.Time] = true
+		out[day.Day.Time] = day.AnalysisVersion != 0
 	}
 	return out, nil
 }
@@ -146,7 +147,7 @@ func (d *Derived) BuiltDays(ctx context.Context, houseKey int16) (map[time.Time]
 // SaveDay stores one day and marks it done, in one transaction. It replaces
 // the day if it was stored before.
 func (d *Derived) SaveDay(ctx context.Context, h HouseDay) error {
-	day := pgtype.Date{Time: h.Day, Valid: true}
+	day := dateOf(h.Day)
 	rows := make([]db.InsertItemDaysParams, 0, len(h.Items))
 	for k, f := range h.Items {
 		rows = append(rows, itemDayRow(h.HouseKey, day, k, f))
@@ -179,6 +180,28 @@ func itemDayRow(houseKey int16, day pgtype.Date, k analysis.Key, f analysis.DayF
 // dayHours caps a count of snapshots at the 25 hours the longest day has. The
 // update minute drifts, so a day can get one more.
 func dayHours(n int) int16 { return int16(min(n, 25)) } //nolint:gosec // at most 25
+
+// MarkForRebuild marks the hours and days of some houses from start up to end,
+// both midnight in the zone days are cut in. It returns how many it marked. The
+// old rows stay until the analyzer replaces them.
+func (d *Derived) MarkForRebuild(ctx context.Context, houseKeys []int16, start, end time.Time) (hours, days int64, err error) {
+	err = pgx.BeginFunc(ctx, d.pool, func(tx pgx.Tx) error {
+		q := d.q.WithTx(tx)
+		if hours, err = q.MarkHours(ctx, db.MarkHoursParams{HouseKeys: houseKeys, FromTime: start, ToTime: end}); err != nil {
+			return fmt.Errorf("marking hours: %w", err)
+		}
+		if days, err = q.MarkDays(ctx, db.MarkDaysParams{HouseKeys: houseKeys, FromDay: dateOf(start), ToDay: dateOf(end)}); err != nil {
+			return fmt.Errorf("marking days: %w", err)
+		}
+		return nil
+	})
+	return hours, days, err
+}
+
+func dateOf(t time.Time) pgtype.Date {
+	y, m, d := t.Date()
+	return pgtype.Date{Time: time.Date(y, m, d, 0, 0, 0, 0, time.UTC), Valid: true}
+}
 
 // ReplaceItemNow makes items the house's current prices, in one transaction.
 func (d *Derived) ReplaceItemNow(ctx context.Context, houseKey int16, observedAt time.Time, items map[analysis.Key]analysis.Facts) error {

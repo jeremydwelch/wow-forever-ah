@@ -15,10 +15,10 @@ FROM app.settings
 WHERE key = @key AND value <> 'null';
 
 -- name: PendingHours :many
--- A house's ok commodity snapshots without a house_hours row, oldest first, each
--- with the ok one before it. The oldest has nothing to compare with, so it's
--- left out.
-SELECT id, fetched_at, observed_at::timestamptz AS observed_at,
+-- A house's ok commodity snapshots, oldest first, each with the ok one before it:
+-- the ones marked for a rebuild, or else the ones without a house_hours row. The
+-- oldest has nothing to compare with, so it's left out.
+SELECT id, fetched_at, s.observed_at::timestamptz AS observed_at,
        previous_id::bigint AS previous_id, previous_fetched_at::timestamptz AS previous_fetched_at
 FROM (
     SELECT id, house_key, fetched_at, COALESCE(last_modified, fetched_at) AS observed_at,
@@ -27,9 +27,10 @@ FROM (
     WHERE r.house_key = @house_key AND kind = 'c' AND status = 'ok'
     WINDOW w AS (ORDER BY fetched_at)
 ) s
+LEFT JOIN derived.house_hours h USING (house_key, observed_at)
 WHERE previous_id IS NOT NULL
-  AND observed_at >= @since::timestamptz
-  AND NOT EXISTS (SELECT FROM derived.house_hours h WHERE h.house_key = s.house_key AND h.observed_at = s.observed_at)
+  AND s.observed_at >= @since::timestamptz
+  AND CASE WHEN @rebuild::boolean THEN h.analysis_version = 0 ELSE h.analysis_version IS NULL END
 ORDER BY fetched_at;
 
 -- name: DeleteItemHours :exec
@@ -47,7 +48,7 @@ ON CONFLICT (house_key, observed_at) DO UPDATE
 SET snapshot_id = EXCLUDED.snapshot_id, analysis_version = EXCLUDED.analysis_version;
 
 -- name: BuiltDays :many
-SELECT day FROM derived.house_days WHERE house_key = $1;
+SELECT day, analysis_version FROM derived.house_days WHERE house_key = $1;
 
 -- name: DeleteItemDays :exec
 DELETE FROM derived.item_days WHERE house_key = $1 AND day = $2;
@@ -64,3 +65,11 @@ VALUES ($1, $2, $3, $4, $5, now())
 ON CONFLICT (house_key, day) DO UPDATE
 SET regular_hours = EXCLUDED.regular_hours, commodity_hours = EXCLUDED.commodity_hours,
     analysis_version = EXCLUDED.analysis_version, built_at = EXCLUDED.built_at;
+
+-- name: MarkHours :execrows
+UPDATE derived.house_hours SET analysis_version = 0
+WHERE house_key = ANY(@house_keys::smallint[]) AND observed_at >= @from_time::timestamptz AND observed_at < @to_time::timestamptz;
+
+-- name: MarkDays :execrows
+UPDATE derived.house_days SET analysis_version = 0
+WHERE house_key = ANY(@house_keys::smallint[]) AND day >= @from_day AND day < @to_day;

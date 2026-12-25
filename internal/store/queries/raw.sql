@@ -1,5 +1,6 @@
 -- Queries against the raw schema. The analyzer (role ah_analyzer) runs HouseKeys,
--- LatestSnapshots and SnapshotListings; the scraper (role ah_scraper) runs the rest.
+-- HouseKey, LatestSnapshots, SnapshotListings, UsableSnapshots and
+-- ListingVersions; the scraper (role ah_scraper) runs the rest.
 
 -- name: UpsertRuleset :exec
 INSERT INTO raw.rulesets (region, ruleset_id, name, status, fetched_at)
@@ -21,6 +22,9 @@ WHERE house_key = $1 AND kind = $2 AND valid_to_snapshot IS NULL;
 
 -- name: HouseKeys :many
 SELECT house_key FROM raw.houses WHERE region = $1 ORDER BY house_key;
+
+-- name: HouseKey :one
+SELECT house_key FROM raw.houses WHERE region = $1 AND house_id = $2;
 
 -- name: LatestSnapshots :many
 -- A house's newest usable snapshot of each kind. An empty one counts: the house

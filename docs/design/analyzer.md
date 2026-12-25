@@ -24,6 +24,8 @@ Each house's now, hour or day is one transaction, so a stopped run resumes clean
 - Economics (cut %, deposit rules, Blackwater differences) live in `settings`.
 
 ## Reprocessing
-- `analyzer reprocess --house all --from 2027-01-01 --to 2027-02-01` (also an admin command): deletes and rebuilds those hours and days from `raw`, one house and day per transaction. Days older than raw are refused.
+- `analyzer -reprocess-from 2027-01-01 [-reprocess-to 2027-01-07] [-house 114]` (later also an admin command) marks those hours and days and exits. The next runs rebuild them from `raw`, after any new data, so a long rebuild doesn't hold up current prices.
+- A mark is `analysis_version` 0. Old rows stay until their replacement is saved, in one transaction per house and hour or day.
+- Days whose raw data is incomplete or gone are refused. A marked day that gets too old before its turn keeps its old rows.
 - `analysis_version` is a constant in the code, raised when the logic changes. It says which logic built a day. During a long reprocess the site shows old and new days side by side.
 - There is no second copy to switch to: a new version could only cover the 29 days raw has, so switching would lose older history.

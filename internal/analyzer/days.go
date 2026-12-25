@@ -23,10 +23,10 @@ func Zone(region string) (*time.Location, error) {
 	return nil, fmt.Errorf("no time zone for region %q", region)
 }
 
-// addDays adds a house's missing finished days, oldest first, until the run's
-// time is up.
-func (r *run) addDays(ctx context.Context, houseKey int16) error {
-	since, err := r.since(ctx, store.DailyRetention)
+// addDays adds a house's missing or marked finished days, oldest first, until
+// the run's time is up.
+func (r *run) addDays(ctx context.Context, houseKey int16, rebuild bool) error {
+	since, err := historyStart(ctx, r.derived, r.now, store.DailyRetention)
 	if err != nil {
 		return err
 	}
@@ -38,7 +38,10 @@ func (r *run) addDays(ctx context.Context, houseKey int16) error {
 	if err != nil {
 		return fmt.Errorf("finding built days: %w", err)
 	}
-	pending := slices.DeleteFunc(finishedDays(snaps, r.zone, since), func(d time.Time) bool { return built[d] })
+	pending := slices.DeleteFunc(finishedDays(snaps, r.zone, since), func(d time.Time) bool {
+		current, exists := built[d]
+		return current || exists != rebuild
+	})
 	for i, day := range pending {
 		if !time.Now().Before(r.stopAt) {
 			r.sum.DaysLeft += len(pending) - i
