@@ -11,13 +11,11 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 ### Before the analyzer
 
 - probe: measure listing lifetimes and `time_left` bands from payload files ([brief](docs/briefs.md#measure-listing-lifetimes))
-- claude: correct the `add-job` skill after its first real use
 
 ### Analyzer v1
 
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
-- gcp: analyzer as a Cloud Run job, after each hourly scrape
 - analyzer: commodity hours, without sales
 - analyzer: finished days from raw, without sales
 - analysis: pure sales inference, after the lifetimes are measured ([rules](docs/sales-inference.md))

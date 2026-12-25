@@ -169,7 +169,7 @@ done
 
 The database has only a private address, so your PC can't reach it. The deploy
 workflow builds the image, runs `cmd/migrate` as a Cloud Run job, then gives the
-scraper and catalog jobs the same image:
+scraper, catalog and analyzer jobs the same image:
 
 ```sh
 gh workflow run deploy.yml --repo "$REPO" --ref main
@@ -194,7 +194,8 @@ gcloud logging read 'resource.type="cloud_run_job" resource.labels.job_name="scr
 The newest line should say `run finished` with `failed: 0`. A run started just
 before the houses update may wait up to 15 minutes for it.
 
-The catalog job runs on Wednesdays. Start its first run now; it can take hours,
+The analyzer runs at 20 past every hour and needs no first run. The catalog job runs
+on Wednesdays. Start its first run now; it can take hours,
 so this doesn't wait for it:
 
 ```sh

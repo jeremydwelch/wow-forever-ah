@@ -28,6 +28,8 @@ and add it to `store.ServiceRoles`, Compose, `.env.example`, `prod/migrate.tf` a
    public.
 6. **Deploy:** add the name to `JOBS` in `.github/workflows/deploy.yml`. Without it the
    job keeps its placeholder image.
+   Until the deploy step runs, a scheduled start fails and emails an alert. For an
+   hourly job, tell the owner to approve Terraform and the deploy between two starts.
 7. **Alert:** the job-failed alert in `prod/monitoring.tf` covers every job. Say in its
    text what to do when this one fails.
 8. **Docs:** `docs/design/hosting.md` and `docs/google-cloud-setup.md`. If its first run
