@@ -13,22 +13,27 @@ import (
 )
 
 const builtDays = `-- name: BuiltDays :many
-SELECT day FROM derived.house_days WHERE house_key = $1
+SELECT day, analysis_version FROM derived.house_days WHERE house_key = $1
 `
 
-func (q *Queries) BuiltDays(ctx context.Context, houseKey int16) ([]pgtype.Date, error) {
+type BuiltDaysRow struct {
+	Day             pgtype.Date
+	AnalysisVersion int16
+}
+
+func (q *Queries) BuiltDays(ctx context.Context, houseKey int16) ([]BuiltDaysRow, error) {
 	rows, err := q.db.Query(ctx, builtDays, houseKey)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []pgtype.Date
+	var items []BuiltDaysRow
 	for rows.Next() {
-		var day pgtype.Date
-		if err := rows.Scan(&day); err != nil {
+		var i BuiltDaysRow
+		if err := rows.Scan(&i.Day, &i.AnalysisVersion); err != nil {
 			return nil, err
 		}
-		items = append(items, day)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -129,8 +134,46 @@ type InsertItemNowParams struct {
 	VariantKey   string
 }
 
+const markDays = `-- name: MarkDays :execrows
+UPDATE derived.house_days SET analysis_version = 0
+WHERE house_key = ANY($1::smallint[]) AND day >= $2 AND day < $3
+`
+
+type MarkDaysParams struct {
+	HouseKeys []int16
+	FromDay   pgtype.Date
+	ToDay     pgtype.Date
+}
+
+func (q *Queries) MarkDays(ctx context.Context, arg MarkDaysParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markDays, arg.HouseKeys, arg.FromDay, arg.ToDay)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const markHours = `-- name: MarkHours :execrows
+UPDATE derived.house_hours SET analysis_version = 0
+WHERE house_key = ANY($1::smallint[]) AND observed_at >= $2::timestamptz AND observed_at < $3::timestamptz
+`
+
+type MarkHoursParams struct {
+	HouseKeys []int16
+	FromTime  time.Time
+	ToTime    time.Time
+}
+
+func (q *Queries) MarkHours(ctx context.Context, arg MarkHoursParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markHours, arg.HouseKeys, arg.FromTime, arg.ToTime)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const pendingHours = `-- name: PendingHours :many
-SELECT id, fetched_at, observed_at::timestamptz AS observed_at,
+SELECT id, fetched_at, s.observed_at::timestamptz AS observed_at,
        previous_id::bigint AS previous_id, previous_fetched_at::timestamptz AS previous_fetched_at
 FROM (
     SELECT id, house_key, fetched_at, COALESCE(last_modified, fetched_at) AS observed_at,
@@ -139,15 +182,17 @@ FROM (
     WHERE r.house_key = $1 AND kind = 'c' AND status = 'ok'
     WINDOW w AS (ORDER BY fetched_at)
 ) s
+LEFT JOIN derived.house_hours h USING (house_key, observed_at)
 WHERE previous_id IS NOT NULL
-  AND observed_at >= $2::timestamptz
-  AND NOT EXISTS (SELECT FROM derived.house_hours h WHERE h.house_key = s.house_key AND h.observed_at = s.observed_at)
+  AND s.observed_at >= $2::timestamptz
+  AND CASE WHEN $3::boolean THEN h.analysis_version = 0 ELSE h.analysis_version IS NULL END
 ORDER BY fetched_at
 `
 
 type PendingHoursParams struct {
 	HouseKey int16
 	Since    time.Time
+	Rebuild  bool
 }
 
 type PendingHoursRow struct {
@@ -158,11 +203,11 @@ type PendingHoursRow struct {
 	PreviousFetchedAt time.Time
 }
 
-// A house's ok commodity snapshots without a house_hours row, oldest first, each
-// with the ok one before it. The oldest has nothing to compare with, so it's
-// left out.
+// A house's ok commodity snapshots, oldest first, each with the ok one before it:
+// the ones marked for a rebuild, or else the ones without a house_hours row. The
+// oldest has nothing to compare with, so it's left out.
 func (q *Queries) PendingHours(ctx context.Context, arg PendingHoursParams) ([]PendingHoursRow, error) {
-	rows, err := q.db.Query(ctx, pendingHours, arg.HouseKey, arg.Since)
+	rows, err := q.db.Query(ctx, pendingHours, arg.HouseKey, arg.Since, arg.Rebuild)
 	if err != nil {
 		return nil, err
 	}

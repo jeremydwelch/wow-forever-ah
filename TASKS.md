@@ -17,7 +17,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
 - analysis: pure sales inference, after the lifetimes are measured ([rules](docs/sales-inference.md))
-- analyzer: `reprocess` command ([design](docs/design/analyzer.md#reprocessing))
 - analyzer: sales in hours and days, then reprocess all raw data; from about 2027-01-21 the oldest days are lost
 - analyzer: `market_values`, the median sale price over 14 days
 - analysis: synthetic market generator for tests

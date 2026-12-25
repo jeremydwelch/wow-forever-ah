@@ -103,6 +103,19 @@ func (r *Raw) HouseKeys(ctx context.Context) ([]int16, error) {
 	return r.q.HouseKeys(ctx, r.region)
 }
 
+// HouseKey returns the house_key of Blizzard's house ID, such as 114.
+func (r *Raw) HouseKey(ctx context.Context, houseID int64) (int16, error) {
+	id, err := toInt32(houseID, "house id")
+	if err != nil {
+		return 0, err
+	}
+	key, err := r.q.HouseKey(ctx, db.HouseKeyParams{Region: r.region, HouseID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, fmt.Errorf("no house %d in region %s", houseID, r.region)
+	}
+	return key, err
+}
+
 // LatestSnapshots returns a house's newest snapshot of each kind, skipping
 // suspect ones. Kinds without one are left out.
 func (r *Raw) LatestSnapshots(ctx context.Context, houseKey int16) ([]Snapshot, error) {

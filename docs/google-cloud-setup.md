@@ -215,6 +215,10 @@ gcloud run jobs execute catalog --region "$REGION" --project "$PROJECT_ID"
 - **Deploy anyway:** `gh workflow run deploy.yml --ref main` skips Terraform.
 - **Pause the scraper:** `gcloud scheduler jobs pause scraper --location "$REGION"`,
   and `resume` to restart it.
+- **Rebuild past prices** after a fix to the analyzer (leave out `-house` for all):
+  `gcloud run jobs execute analyzer --region "$REGION" --args=-reprocess-from=2027-01-01,-house=114 --wait`.
+  It only marks the days. The hourly runs do the work, and log `hours_left` and
+  `days_left`. If it fails with "another run is in progress", try again later.
 - **Change infrastructure:** open a pull request that edits
   `deploy/terraform/prod`, read the plan on the run's summary page, merge,
   approve. Never run `terraform apply` on `prod` by hand.
