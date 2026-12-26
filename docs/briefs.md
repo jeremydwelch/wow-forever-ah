@@ -14,7 +14,7 @@ before you start.
   as the age where listings move to the next band. New
   MEDIUM listings should be gone by 2 hours, LONG by 8 and VERY_LONG by 24.
 - **Done when:** `docs/sales-inference.md` states the measured values, and its rules
-  and examples match them.
+  and examples, and the constants in `internal/analysis/sales.go`, match them.
 
 ## Directory rules
 
