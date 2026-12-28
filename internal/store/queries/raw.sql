@@ -1,6 +1,7 @@
 -- Queries against the raw schema. The analyzer (role ah_analyzer) runs HouseKeys,
--- HouseKey, LatestSnapshots, SnapshotListings, UsableSnapshots and
--- ListingVersions; the scraper (role ah_scraper) runs the rest.
+-- HouseKey, LatestSnapshots, NewestSnapshotID, OpenListings, SnapshotListings,
+-- UsableSnapshots and ListingVersions; the scraper (role ah_scraper) runs
+-- OpenListings and the rest.
 
 -- name: UpsertRuleset :exec
 INSERT INTO raw.rulesets (region, ruleset_id, name, status, fetched_at)
@@ -34,29 +35,23 @@ FROM raw.snapshots
 WHERE house_key = $1 AND status <> 'suspect'
 ORDER BY kind, fetched_at DESC;
 
+-- name: NewestSnapshotID :one
+-- Any status: a suspect snapshot also opens and closes listing versions.
+SELECT id FROM raw.snapshots
+WHERE house_key = $1 AND kind = $2
+ORDER BY fetched_at DESC
+LIMIT 1;
+
 -- name: SnapshotListings :many
 -- The listings in one snapshot. Only versions that started between since and the
 -- snapshot's own fetched_at are read, so other days' partitions are skipped.
--- Versions still open come from their own small index. Closed ones mean reading
--- days of history, so that half is skipped for a house's newest snapshot: nothing
--- can have closed after it.
-SELECT o.listing_id, o.item_id, o.bonus_lists, o.quantity, o.unit_price, o.buyout, o.bid, o.time_left, o.extra
-FROM raw.listing_versions o
-WHERE o.house_key = @house_key AND o.kind = @kind
-  AND o.observed_from >= @since::timestamptz AND o.observed_from <= @fetched_at::timestamptz
-  AND o.valid_from_snapshot <= @snapshot_id::bigint
-  AND o.valid_to_snapshot IS NULL
-UNION ALL
-SELECT v.listing_id, v.item_id, v.bonus_lists, v.quantity, v.unit_price, v.buyout, v.bid, v.time_left, v.extra
-FROM raw.listing_versions v
-WHERE v.house_key = @house_key AND v.kind = @kind
-  AND v.observed_from >= @since::timestamptz AND v.observed_from <= @fetched_at::timestamptz
-  AND v.valid_from_snapshot <= @snapshot_id::bigint
-  AND v.valid_to_snapshot > @snapshot_id::bigint
-  AND EXISTS (
-      SELECT 1 FROM raw.snapshots newer
-      WHERE newer.house_key = @house_key AND newer.kind = @kind AND newer.id > @snapshot_id::bigint
-  );
+-- It still reads days of history: for the newest snapshot, use OpenListings.
+SELECT listing_id, item_id, bonus_lists, quantity, unit_price, buyout, bid, time_left, extra
+FROM raw.listing_versions
+WHERE house_key = @house_key AND kind = @kind
+  AND observed_from >= @since::timestamptz AND observed_from <= @fetched_at::timestamptz
+  AND valid_from_snapshot <= @snapshot_id::bigint
+  AND (valid_to_snapshot IS NULL OR valid_to_snapshot > @snapshot_id::bigint);
 
 -- name: UsableSnapshots :many
 -- A house's ok snapshots observed at or after since, oldest first.
