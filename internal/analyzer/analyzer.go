@@ -81,12 +81,13 @@ func (r *run) all(ctx context.Context) error {
 	)
 }
 
-// history adds the missing hours and days, or with rebuild redoes the ones
+// history adds the missing days and hours, or with rebuild redoes the ones
 // Reprocess marked.
 func (r *run) history(ctx context.Context, houses []int16, rebuild bool) error {
 	return errors.Join(
-		r.eachHouse(ctx, houses, func(ctx context.Context, key int16) error { return r.addHours(ctx, key, rebuild) }),
+		// Days first: there are few, while hours can use up all the time every run.
 		r.eachHouse(ctx, houses, func(ctx context.Context, key int16) error { return r.addDays(ctx, key, rebuild) }),
+		r.addHours(ctx, houses, rebuild),
 	)
 }
 
