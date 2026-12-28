@@ -46,7 +46,7 @@ variable "args" {
 }
 
 variable "timeout" {
-  description = "Longest one attempt may take, in seconds, such as 600s. A failed attempt is retried once."
+  description = "Longest one attempt may take, in seconds, such as 600s."
   type        = string
 }
 
@@ -66,4 +66,10 @@ variable "schedule" {
   description = "When Cloud Scheduler starts the job (cron, UTC), and the account it uses. Null means never."
   type        = object({ cron = string, service_account_email = string })
   default     = null
+}
+
+variable "max_retries" {
+  description = "How often a failed attempt is retried. Safe for every job: each takes a lock and skips finished work."
+  type        = number
+  default     = 1
 }

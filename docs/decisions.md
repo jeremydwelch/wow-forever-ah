@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-28 | A failed analyzer run is not retried | Its retry ran into the next scrape and slowed it from 1 minute to 15 or more. Hours the scraper misses are lost; the analyzer catches up an hour later |
 | 2026-12-25 | An item's worth is its median sale price over 14 days, not a listing price or an average | Overpriced listings would raise a listing price once the cheap ones sell. One cancelled 50g listing mistaken for a sale moves ten sales at 50s to an average of 5g; the median stays 50s |
 | 2026-12-25 | Daily rows store units sold at each price | Medians of days can't be combined, and this can't be filled in once raw data is gone |
 | 2026-12-25 | Hourly history for commodities only; gear gets daily rows and the latest hour | Hourly rows for every variant take about 22 GB, and most gear barely trades |
