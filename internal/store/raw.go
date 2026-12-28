@@ -134,18 +134,43 @@ func (r *Raw) LatestSnapshots(ctx context.Context, houseKey int16) ([]Snapshot, 
 // listing ID. TimeLeft is the band from when the version started, not from this
 // snapshot.
 func (r *Raw) SnapshotListings(ctx context.Context, s Snapshot) (map[int64]auction.Listing, error) {
-	rows, err := r.q.SnapshotListings(ctx, db.SnapshotListingsParams{
-		HouseKey: s.HouseKey, Kind: s.Kind, SnapshotID: s.ID,
-		Since: s.FetchedAt.Add(-maxVersionAge), FetchedAt: s.FetchedAt,
+	var rows []db.OpenListingsRow
+	// Repeatable read: a scrape in between must not change which listings are open.
+	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	err := pgx.BeginTxFunc(ctx, r.pool, opts, func(tx pgx.Tx) error {
+		var err error
+		rows, err = snapshotRows(ctx, r.q.WithTx(tx), s)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	listings := make(map[int64]auction.Listing, len(rows))
 	for _, row := range rows {
-		listings[row.ListingID] = listingFromRow(db.OpenListingsRow(row))
+		listings[row.ListingID] = listingFromRow(row)
 	}
 	return listings, nil
+}
+
+// snapshotRows reads a snapshot's listings. In the newest one those are the open
+// versions, which are much cheaper to read than days of history.
+func snapshotRows(ctx context.Context, q *db.Queries, s Snapshot) ([]db.OpenListingsRow, error) {
+	newest, err := q.NewestSnapshotID(ctx, db.NewestSnapshotIDParams{HouseKey: s.HouseKey, Kind: s.Kind})
+	if err != nil {
+		return nil, fmt.Errorf("finding the newest snapshot: %w", err)
+	}
+	if s.ID == newest {
+		return q.OpenListings(ctx, db.OpenListingsParams{HouseKey: s.HouseKey, Kind: s.Kind})
+	}
+	found, err := q.SnapshotListings(ctx, db.SnapshotListingsParams{
+		HouseKey: s.HouseKey, Kind: s.Kind, SnapshotID: s.ID,
+		Since: s.FetchedAt.Add(-maxVersionAge), FetchedAt: s.FetchedAt,
+	})
+	rows := make([]db.OpenListingsRow, len(found))
+	for i, row := range found {
+		rows[i] = db.OpenListingsRow(row)
+	}
+	return rows, err
 }
 
 // UsableSnapshots returns a house's ok snapshots of both kinds observed at or
