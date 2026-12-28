@@ -67,6 +67,27 @@ func TestHours(t *testing.T) {
 	}
 }
 
+// Several hours in one run share one read of the listings.
+func TestHoursCatchUp(t *testing.T) {
+	e := newEnv(t)
+	e.scrape(e.horde, auction.KindCommodity, 0, auction.StatusOK, cloth(1, 20, 55), wool(2, 5, 70))
+	e.scrape(e.horde, auction.KindCommodity, 1, auction.StatusOK, cloth(1, 15, 55), cloth(3, 5, 45))
+	e.scrape(e.horde, auction.KindCommodity, 2, auction.StatusSuspect)
+	e.scrape(e.horde, auction.KindCommodity, 3, auction.StatusOK, cloth(1, 15, 50), wool(4, 2, 80))
+	if sum := e.run(); sum.Hours != 2 || sum.HoursLeft != 0 {
+		t.Errorf("%+v, want 2 hours", sum)
+	}
+	want := []hourRow{
+		{1, 2589, 45, 50, 20, 5},
+		{1, 2592, -1, -1, 0, 0},  // ran out
+		{3, 2589, 50, 50, 15, 0}, // the price changed; the listing isn't new
+		{3, 2592, 80, -1, 2, 2},
+	}
+	if got := e.hours(e.horde); !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}
+
 func TestHoursStopWhenTimeIsUp(t *testing.T) {
 	e := newEnv(t)
 	for h := range 3 {
