@@ -362,12 +362,23 @@ func (q *Queries) RecentRowCounts(ctx context.Context, arg RecentRowCountsParams
 }
 
 const snapshotListings = `-- name: SnapshotListings :many
-SELECT listing_id, item_id, bonus_lists, quantity, unit_price, buyout, bid, time_left, extra
-FROM raw.listing_versions
-WHERE house_key = $1 AND kind = $2
-  AND observed_from >= $3::timestamptz AND observed_from <= $4::timestamptz
-  AND valid_from_snapshot <= $5::bigint
-  AND (valid_to_snapshot IS NULL OR valid_to_snapshot > $5::bigint)
+SELECT o.listing_id, o.item_id, o.bonus_lists, o.quantity, o.unit_price, o.buyout, o.bid, o.time_left, o.extra
+FROM raw.listing_versions o
+WHERE o.house_key = $1 AND o.kind = $2
+  AND o.observed_from >= $3::timestamptz AND o.observed_from <= $4::timestamptz
+  AND o.valid_from_snapshot <= $5::bigint
+  AND o.valid_to_snapshot IS NULL
+UNION ALL
+SELECT v.listing_id, v.item_id, v.bonus_lists, v.quantity, v.unit_price, v.buyout, v.bid, v.time_left, v.extra
+FROM raw.listing_versions v
+WHERE v.house_key = $1 AND v.kind = $2
+  AND v.observed_from >= $3::timestamptz AND v.observed_from <= $4::timestamptz
+  AND v.valid_from_snapshot <= $5::bigint
+  AND v.valid_to_snapshot > $5::bigint
+  AND EXISTS (
+      SELECT 1 FROM raw.snapshots newer
+      WHERE newer.house_key = $1 AND newer.kind = $2 AND newer.id > $5::bigint
+  )
 `
 
 type SnapshotListingsParams struct {
@@ -392,6 +403,9 @@ type SnapshotListingsRow struct {
 
 // The listings in one snapshot. Only versions that started between since and the
 // snapshot's own fetched_at are read, so other days' partitions are skipped.
+// Versions still open come from their own small index. Closed ones mean reading
+// days of history, so that half is skipped for a house's newest snapshot: nothing
+// can have closed after it.
 func (q *Queries) SnapshotListings(ctx context.Context, arg SnapshotListingsParams) ([]SnapshotListingsRow, error) {
 	rows, err := q.db.Query(ctx, snapshotListings,
 		arg.HouseKey,
