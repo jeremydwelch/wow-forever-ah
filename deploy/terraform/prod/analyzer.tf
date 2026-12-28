@@ -17,8 +17,11 @@ module "analyzer" {
     BLIZZARD_REGION = "us"
   }
   memory = "1Gi" # a day of one house is held in memory: 562 MB measured with 300,000 listings
-  # Two attempts must end before the next hour's run.
-  timeout = "1500s"
+  # Must end before the scraper starts on the hour: together they overload the
+  # database, and hours the scraper misses are lost. So no retry; the next run
+  # picks up what's left.
+  timeout     = "1500s"
+  max_retries = 0
   schedule = {
     # The scraper starts on the hour and waits up to 15 minutes for late
     # updates. If it takes longer, the next run picks up what this one missed.

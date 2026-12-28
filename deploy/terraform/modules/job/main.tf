@@ -38,7 +38,7 @@ resource "google_cloud_run_v2_job" "job" {
     template {
       service_account = google_service_account.job.email
       timeout         = var.timeout
-      max_retries     = 1 # every job takes a lock and skips finished work, so a retry is safe
+      max_retries     = var.max_retries
 
       containers {
         # Placeholder until the first deploy sets the real image.
