@@ -31,10 +31,10 @@ function BackToSearch() {
 }
 
 function ItemLoader() {
-  const { houseId, itemId } = useParams()
+  const { houseId = '', itemId = '' } = useParams()
   const { data: item, error, isPending } = useQuery({
     queryKey: ['item', houseId, itemId],
-    queryFn: () => getItem(Number(houseId), Number(itemId)),
+    queryFn: ({ signal }) => getItem(houseId, itemId, signal),
   })
 
   if (isPending) return <p className="note">Loading…</p>
@@ -203,7 +203,10 @@ function HistoryTable({ points, step }: { points: Point[]; step: 'hour' | 'day' 
   )
 }
 
-function Ladder({ steps, total }: { steps: LadderStep[]; total: number }) {
+const LADDER_ROWS = 12
+
+function Ladder({ steps: all, total }: { steps: LadderStep[]; total: number }) {
+  const steps = all.slice(0, LADDER_ROWS)
   const most = Math.max(...steps.map((s) => s.units))
   const shown = steps.reduce((sum, s) => sum + s.units, 0)
   return (

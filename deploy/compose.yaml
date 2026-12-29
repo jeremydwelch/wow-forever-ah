@@ -94,6 +94,21 @@ services:
         condition: service_completed_successfully
     restart: "no"
 
+  # The website's API. Runs until stopped, unlike the jobs above.
+  api:
+    build:
+      context: ..
+    command: ["api"]
+    environment:
+      DATABASE_URL: postgres://ah_api:${AH_API_DB_PASSWORD}@db:5432/ah?sslmode=disable
+      BLIZZARD_REGION: ${BLIZZARD_REGION:-us}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
 volumes:
   db-data:
   payloads: # raw API documents, kept 7 days

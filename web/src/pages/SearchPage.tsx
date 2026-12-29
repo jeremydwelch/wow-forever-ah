@@ -24,7 +24,7 @@ export function NotFound() {
 
 // The search text lives in the URL, so Back and shared links work.
 export function SearchPage() {
-  const houseId = Number(useParams().houseId)
+  const { houseId = '' } = useParams()
   const [params, setParams] = useSearchParams()
   const text = params.get('search') ?? ''
 
@@ -35,6 +35,7 @@ export function SearchPage() {
         className="search"
         type="search"
         aria-label="Item name"
+        maxLength={100}
         placeholder="Try “cloth” or “copper”"
         autoFocus
         value={text}
@@ -46,11 +47,11 @@ export function SearchPage() {
   )
 }
 
-function Results({ houseId, text }: { houseId: number; text: string }) {
+function Results({ houseId, text }: { houseId: string; text: string }) {
   const wanted = useDeferredValue(text)
   const { data, error } = useQuery({
     queryKey: ['search', houseId, wanted],
-    queryFn: () => searchItems(houseId, wanted),
+    queryFn: ({ signal }) => searchItems(houseId, wanted, signal), // typing on cancels it
     enabled: wanted.length >= MIN_LETTERS,
     placeholderData: keepPreviousData, // no flicker between letters
   })
@@ -71,7 +72,7 @@ function Results({ houseId, text }: { houseId: number; text: string }) {
   )
 }
 
-function Result({ houseId, item, text }: { houseId: number; item: ItemSummary; text: string }) {
+function Result({ houseId, item, text }: { houseId: string; item: ItemSummary; text: string }) {
   return (
     <li>
       <Link to={`/houses/${houseId}/items/${item.id}`} state={{ search: text }}>

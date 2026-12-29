@@ -12,7 +12,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 Two screens, private at first: [web](docs/design/web.md), [API](docs/design/api.md).
 
-- api: the three endpoints the screens use, and connect the site to them
 - hosting: API on Cloud Run, site on Firebase Hosting, behind a password
 
 ### Before the analyzer
