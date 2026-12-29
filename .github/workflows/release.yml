@@ -14,6 +14,7 @@ on:
       - cmd/**
       - internal/**
       - migrations/**
+      - web/**
       - go.mod
       - go.sum
       - Dockerfile
@@ -64,7 +65,7 @@ jobs:
           }
           {
             echo "terraform=$(changed deploy/terraform .github/workflows/terraform.yml)"
-            echo "app=$(changed cmd internal migrations go.mod go.sum Dockerfile .github/workflows/deploy.yml)"
+            echo "app=$(changed cmd internal migrations web go.mod go.sum Dockerfile .github/workflows/deploy.yml)"
           } | tee -a "$GITHUB_OUTPUT"
 
   terraform:

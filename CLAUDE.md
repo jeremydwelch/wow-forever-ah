@@ -105,6 +105,7 @@ their PC. When you're blocked on one, add a line there, under where it can be do
 
 ## Secrets
 
+- The website's password is only in Secret Manager. Never write it in the repo.
 - Credentials live only in the git-ignored `.env` (mode 0600, see
   `.env.example`). Never commit, print or paste them.
 - **Cloud sessions have no Blizzard credentials and no production database.**

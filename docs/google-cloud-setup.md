@@ -165,11 +165,19 @@ for name in BLIZZARD_CLIENT_ID BLIZZARD_CLIENT_SECRET; do
 done
 ```
 
+Set the website's password the same way. It starts as a random one, so until you
+do this nobody can get in. The repository is public: don't write the password in it.
+
+```sh
+read -rs SITE_PASSWORD    # type it, then Enter; it isn't shown
+printf %s "$SITE_PASSWORD" | gcloud secrets versions add site-password --data-file=- --project="$PROJECT_ID"
+```
+
 ## 8. Deploy
 
 The database has only a private address, so your PC can't reach it. The deploy
 workflow builds the image, runs `cmd/migrate` as a Cloud Run job, then gives the
-scraper, catalog and analyzer jobs the same image:
+scraper, catalog and analyzer jobs and the website the same image:
 
 ```sh
 gh workflow run deploy.yml --repo "$REPO" --ref main
@@ -202,8 +210,16 @@ so this doesn't wait for it:
 gcloud run jobs execute catalog --region "$REGION" --project "$PROJECT_ID"
 ```
 
+The website's address:
+
+```sh
+gcloud run services describe site --region "$REGION" --project "$PROJECT_ID" --format 'value(status.url)'
+```
+
 ## From now on
 
+- **Change the website's password:** add a version as in step 7, then run the deploy
+  workflow, because a running site keeps the old one. Everyone has to sign in again.
 - **Dashboard:** <https://console.cloud.google.com/monitoring/dashboards>, named
   "WoW Forever AH". Alerts are emailed when a job fails, when no scrape has
   succeeded for 2.5 hours, and when the database disk nears its limit.
