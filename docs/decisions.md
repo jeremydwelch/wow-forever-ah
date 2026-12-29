@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-29 | Until launch, one Cloud Run service serves the site and the API, behind a shared password. Firebase Hosting comes at launch | One thing to deploy. The password lets the Blizzard question, privacy policy and domain wait |
 | 2026-12-29 | Build the site as an MVP first: item search and an item page, without "worth" | Prices and history are ready and useful alone. Worth needs sales |
 | 2026-12-29 | The API has only the endpoints the screens use, with hand-written TypeScript types. No OpenAPI or flexible query endpoint yet | Three endpoints with one caller don't need a generated client |
 | 2026-12-29 | Plain CSS instead of Tailwind and shadcn/ui | Two screens need about 300 lines, and there's less to learn |

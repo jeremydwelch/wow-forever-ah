@@ -15,6 +15,12 @@ Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
   ID, faction and ruleset number.
 - **Search** returns up to 25 items this house has or had, the most listed first.
 - **History** leaves out hours and days without data. 0 units means none were listed.
+- **Password:** until launch, everything but `POST /api/login` answers 401 without the
+  session cookie, which login sets for 90 days. The cookie is derived from the password
+  (`SITE_PASSWORD`), so nothing is stored and a new password signs everyone out. A wrong
+  password takes a second to answer, to slow down guessing.
+- **The built site** is served by the same program, from `WEB_DIR`. Its files are public,
+  as they are in this repository, and hold no prices.
 - **Errors** are `{"error": "..."}`. Database errors are logged, not shown.
 - Answers may be kept 5 minutes by the browser, but not by shared caches, while the site is
   private.

@@ -99,6 +99,49 @@ select {
   padding: 0 10px;
 }
 
+/* Password page */
+.locked {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px;
+  background: var(--band);
+  color: #fff;
+}
+.locked form {
+  width: 100%;
+  max-width: 440px;
+}
+.locked label {
+  display: block;
+  margin: 24px 0 6px;
+  font-weight: 600;
+}
+.locked [role='alert'] {
+  min-height: 1.5em;
+}
+.entry {
+  display: flex;
+  gap: 10px;
+}
+.entry input {
+  flex: 1;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+}
+.entry button {
+  min-height: 48px;
+  padding: 0 22px;
+  border: 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* Search */
 .search {
   width: 100%;

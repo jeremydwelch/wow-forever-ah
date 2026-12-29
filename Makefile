@@ -32,7 +32,7 @@ catalog: ## Sync the item/recipe catalog once and log a summary
 analyze: ## Analyze new data once and log a summary
 	$(COMPOSE) run --rm --build analyzer
 
-api: ## Start the website's API at http://localhost:8080
+api: ## Start the built site and its API at http://localhost:8080
 	$(COMPOSE) up -d --build api
 
 psql: ## Open psql as the owner

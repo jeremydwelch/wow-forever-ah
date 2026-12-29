@@ -8,12 +8,6 @@ What only the owner can do is in [OWNER_TASKS.md](OWNER_TASKS.md).
 
 One PR each. The PR that finishes a task deletes its line, and its brief.
 
-### MVP site
-
-Two screens, private at first: [web](docs/design/web.md), [API](docs/design/api.md).
-
-- hosting: API on Cloud Run, site on Firebase Hosting, behind a password
-
 ### Before the analyzer
 
 - probe: measure listing lifetimes and `time_left` bands from payload files ([brief](docs/briefs.md#measure-listing-lifetimes))

@@ -16,5 +16,5 @@ The MVP has two screens:
 - All requests are in `src/api/client.ts`, and the shapes they return in `src/api/types.ts`.
 - **Later:** deals, crafting (by profession, with cost breakdown), status (freshness per
   house), admin (token login, commands, settings, house labels).
-- **Production:** `npm run build` makes static files for Firebase Hosting, which also
-  forwards `/api/*` to the Cloud Run API.
+- **Password page:** shown instead of any screen while the API answers 401.
+- **Production:** the image holds the built files, and `cmd/api` serves them beside the API.

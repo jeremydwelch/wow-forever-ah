@@ -94,7 +94,7 @@ services:
         condition: service_completed_successfully
     restart: "no"
 
-  # The website's API. Runs until stopped, unlike the jobs above.
+  # The website and its API. Runs until stopped, unlike the jobs above.
   api:
     build:
       context: ..
@@ -102,6 +102,7 @@ services:
     environment:
       DATABASE_URL: postgres://ah_api:${AH_API_DB_PASSWORD}@db:5432/ah?sslmode=disable
       BLIZZARD_REGION: ${BLIZZARD_REGION:-us}
+      SITE_PASSWORD: ${SITE_PASSWORD:-} # none unless .env has one
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
