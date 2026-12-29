@@ -34,6 +34,33 @@ export function toPoints(history: HistoryPoint[], step: 'hour' | 'day', days: nu
   return points
 }
 
+export interface WeekdayPrice {
+  weekday: number // 0 = Sunday, as in Date
+  average: number
+  days: number // how many of this weekday it's based on
+}
+
+const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length
+
+function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>()
+  for (const item of items) groups.set(key(item), [...(groups.get(key(item)) ?? []), item])
+  return groups
+}
+
+// The average lowest price for each weekday that has one, Monday first. Each
+// day is averaged first, so a day with missing hours counts as much as a full one.
+export function weekdayPrices(history: HistoryPoint[]): WeekdayPrice[] {
+  const prices = history.flatMap((p) => (p.low === null ? [] : [{ date: new Date(parseAt(p.at)), low: p.low }]))
+  const days = [...groupBy(prices, (p) => p.date.toDateString()).values()].map((day) => ({
+    weekday: day[0]!.date.getDay(),
+    low: mean(day.map((p) => p.low)),
+  }))
+  return [...groupBy(days, (d) => d.weekday)]
+    .map(([weekday, group]) => ({ weekday, average: mean(group.map((d) => d.low)), days: group.length }))
+    .sort((a, b) => ((a.weekday + 6) % 7) - ((b.weekday + 6) % 7))
+}
+
 // An SVG path for a small graph. Nulls break the line; a flat line sits in the middle.
 export function sparklinePath(values: (number | null)[], width: number, height: number): string {
   const known = values.filter((v) => v !== null)

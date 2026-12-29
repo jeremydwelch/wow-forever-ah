@@ -67,13 +67,16 @@ function options(points: Point[], step: 'hour' | 'day', element: HTMLElement): e
     lineStyle: { width: 2 },
   }
 
+  // Without 'none', ECharts narrows one chart to fit its labels and the times no longer line up.
+  const sides = { left: 78, right: 24, outerBoundsMode: 'none' }
+
   return {
     animation: false,
     textStyle: { fontFamily: getComputedStyle(element).fontFamily },
     axisPointer: { link: [{ xAxisIndex: 'all' }], lineStyle: { color: muted } },
     grid: [
-      { left: 78, right: 12, top: 12, height: 210 },
-      { left: 78, right: 12, top: 280, height: 90 },
+      { ...sides, top: 12, height: 210 },
+      { ...sides, top: 280, height: 90 },
     ],
     xAxis: [
       { ...timeAxis, gridIndex: 0, axisLabel: { show: false } },

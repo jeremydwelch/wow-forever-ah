@@ -44,7 +44,7 @@ function noise(seed: number): number {
 }
 
 function priceAt(seed: Seed, salt: number, hour: number): number {
-  const wave = Math.sin(hour / 60 + salt) * 0.16 + Math.sin((hour / 24) * 2 * Math.PI) * 0.05
+  const wave = Math.sin(hour / 60 + salt) * 0.16 + Math.sin((hour / 24) * 2 * Math.PI) * 0.05 + Math.sin((hour / 168) * 2 * Math.PI) * 0.08
   const jitter = (noise(salt + Math.floor(hour / 5)) - 0.5) * 0.12
   return Math.max(1, Math.round(seed.price * (1 + wave + jitter)))
 }

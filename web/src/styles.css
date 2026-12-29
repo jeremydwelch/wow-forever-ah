@@ -290,6 +290,41 @@ td {
   padding-right: 0;
   text-align: right;
 }
+.weekdays {
+  margin-top: 32px;
+}
+.weekdays th,
+.weekdays .money,
+.weekdays td:last-child {
+  width: 1%;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.weekdays td:last-child {
+  padding-right: 0;
+  text-align: right;
+}
+/* Bars grow from the average in the middle: cheaper to the left, dearer to the right. */
+.versus {
+  position: relative;
+  height: 14px;
+}
+.versus::before {
+  position: absolute;
+  inset: -9px auto -9px 50%;
+  border-left: 1px solid var(--muted);
+  content: '';
+}
+.versus .fill {
+  position: absolute;
+}
+.versus .below {
+  right: 50%;
+  border-radius: 4px 0 0 4px;
+}
+.versus .above {
+  left: 50%;
+}
 .fill {
   display: block;
   min-width: 2px;
@@ -304,6 +339,9 @@ td {
   }
 }
 @media (max-width: 600px) {
+  .weekdays .long {
+    display: none;
+  }
   .results a {
     grid-template-columns: 40px minmax(0, 1fr) auto;
     gap: 8px 12px;

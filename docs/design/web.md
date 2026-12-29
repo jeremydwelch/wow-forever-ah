@@ -5,7 +5,7 @@ The MVP has two screens, on made-up sample data until the API exists:
 | Address | Shows |
 |---|---|
 | `/houses/{houseId}?search=` | Matching items with lowest price, units and a small price graph |
-| `/houses/{houseId}/items/{itemId}` | Current prices, units at each price, and price and units over time (hourly for commodities, daily for gear) |
+| `/houses/{houseId}/items/{itemId}` | Current prices, units at each price, price and units over time (hourly for commodities, daily for gear), and the average price by weekday |
 
 `/` opens the last house used, kept in localStorage. The first time it's 114.
 
