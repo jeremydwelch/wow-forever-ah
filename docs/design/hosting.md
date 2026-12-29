@@ -8,7 +8,7 @@ One region, `us-west1`.
 
 | Need | Service |
 |---|---|
-| Website and API | One **Cloud Run** service, `site`, scales to zero, at most 2 instances. Behind a shared password until launch |
+| Website and API | One **Cloud Run** service, `site`, scales to zero, at most 2 instances. Behind a shared password until launch. At `auctions.juiceboxapps.com` through a Cloud Run domain mapping (a preview feature) |
 | At launch | **Firebase Hosting** in front: CDN, free TLS on the custom domain, `/api/*` rewrite to Cloud Run |
 | Scraper, analyzer, catalog, migrate | **Cloud Run Jobs** |
 | Schedules | **Cloud Scheduler**: scraper on the hour, analyzer at 20 past, catalog weekly |
@@ -22,7 +22,7 @@ One region, `us-west1`.
 | Cost | **Billing budget** with alerts, set up first |
 
 - **No load balancer.** At launch, Firebase Hosting serves the site and forwards `/api/*` to Cloud Run. Add the global load balancer (~$18/month) only for Cloud Armor, multi-region, or IAP in front of `/admin`.
-- **Cloudflare:** registrar and DNS only. Records are **DNS only (grey cloud)**: Firebase issues and renews its own certificates, and the Cloudflare proxy can break that. Domain ~$10/year.
+- **Cloudflare:** registrar and DNS only. Records are **DNS only (grey cloud)**: Google issues and renews the certificates, and the Cloudflare proxy can break that. Domain ~$10/year.
 - **No NAT gateway:** Cloud Run sends only private addresses through the VPC (`private-ranges-only`), so jobs still reach the Blizzard API directly.
 - **No bastion:** migrations run as a Cloud Run job. Add one (IAP tunnel, no public address) only if access from a laptop turns out to be needed.
 - **Rough cost:** Cloud SQL ~$20/month (instance + ~60 GB storage); everything else ~$0–5 within free tiers. Storage is the variable.

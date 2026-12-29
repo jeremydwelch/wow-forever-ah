@@ -137,7 +137,22 @@ resource "google_cloud_run_v2_service_iam_member" "site_visitors" {
   member   = "allUsers"
 }
 
+# The site's own address. Google issues and renews its certificate. Needs a DNS
+# record and domain ownership first (docs/google-cloud-setup.md, step 9).
+resource "google_cloud_run_domain_mapping" "site" {
+  name     = "auctions.juiceboxapps.com"
+  location = google_cloud_run_v2_service.site.location
+
+  metadata {
+    namespace = var.project_id
+  }
+
+  spec {
+    route_name = google_cloud_run_v2_service.site.name
+  }
+}
+
 output "site_url" {
-  description = "Address of the website."
+  description = "Address Google gave the website. It works without the domain."
   value       = google_cloud_run_v2_service.site.uri
 }
