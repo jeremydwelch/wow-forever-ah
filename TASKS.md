@@ -8,6 +8,13 @@ What only the owner can do is in [OWNER_TASKS.md](OWNER_TASKS.md).
 
 One PR each. The PR that finishes a task deletes its line, and its brief.
 
+### MVP site
+
+Two screens, private at first: [web](docs/design/web.md), [API](docs/design/api.md).
+
+- api: the three endpoints the screens use, and connect the site to them
+- hosting: API on Cloud Run, site on Firebase Hosting, behind a password
+
 ### Before the analyzer
 
 - probe: measure listing lifetimes and `time_left` bands from payload files ([brief](docs/briefs.md#measure-listing-lifetimes))
@@ -37,7 +44,8 @@ Features and ideas. When one is ready, break it into tasks above.
 - Google Cloud setup (by hand): project, billing budget + alerts, region
 - Google Cloud hosting ([design](docs/design/hosting.md)): Cloud SQL, jobs + Scheduler, api, Firebase, deploy workflow
 - Phase 1 wrap-up: check its acceptance criteria in PLAN.md, list what's missing
-- API + web v1 (Phase 3); write `web/CLAUDE.md` first
+- API + web v1 (Phase 3), after the MVP: deals, status page, admin area
+- Name item variants ("of the Bear"): the API gives only bonus numbers
 - Crafting profit (Phase 4)
 - Go public (Phase 5): domain on Cloudflare, attribution, privacy policy ([brief](docs/briefs.md#privacy-policy))
 - Nightly Blizzard API smoke test in Actions, with its own API client

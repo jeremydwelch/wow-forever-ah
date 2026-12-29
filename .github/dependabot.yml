@@ -9,4 +9,7 @@ updates:
   - package-ecosystem: terraform
     directories: [/deploy/terraform/bootstrap, /deploy/terraform/prod]
     schedule: { interval: weekly }
-  # Add npm (/web) and docker (/) entries once those manifests exist.
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: weekly }
+  # Add a docker (/) entry.

@@ -1,8 +1,20 @@
 # Web (`web/`, React + Vite + TypeScript)
 
-Not built yet. Recommended stack, chosen for someone new to frontend work: lots of documentation, few moving parts.
-- **React Router** for pages, **TanStack Query** for data fetching and caching, **TanStack Table** for sortable/filterable deal tables.
-- **Tailwind CSS + shadcn/ui** for decent-looking components without writing much CSS.
-- **Apache ECharts** (`echarts-for-react`) for price/quantity history, zoomable over time.
-- Pages: house picker (remembered in localStorage) → **Item search + item detail** (price/qty charts, current listing depth, market value with explanation) → **Deals** (filters: min profit, confidence, capital, item class) → **Crafting** (by profession, with cost breakdown) → **Status** (freshness per house) → **Admin** (token login, commands, settings, house labels).
-- Dev: `npm run dev` (Vite dev server, proxies `/api` to the Go API in compose). Prod: `npm run build` → static files deployed to Firebase Hosting, which also forwards `/api/*` to the Cloud Run API.
+The MVP has two screens, on made-up sample data until the API exists:
+
+| Address | Shows |
+|---|---|
+| `/houses/{houseId}?search=` | Matching items with lowest price, units and a small price graph |
+| `/houses/{houseId}/items/{itemId}` | Current prices, units at each price, price and units over time (hourly for commodities, daily for gear), and the average price by weekday |
+
+`/` opens the last house used, kept in localStorage. The first time it's 114.
+
+- **React Router** picks the screen from the address. **TanStack Query** fetches data and
+  remembers it for 5 minutes. **ECharts** draws the item page's chart and loads only there,
+  because it's most of the download. The small graphs are plain SVG.
+- **Plain CSS** in one file, light and dark.
+- All requests are in `src/api/client.ts`, and the shapes they return in `src/api/types.ts`.
+- **Later:** deals, crafting (by profession, with cost breakdown), status (freshness per
+  house), admin (token login, commands, settings, house labels).
+- **Production:** `npm run build` makes static files for Firebase Hosting, which also
+  forwards `/api/*` to the Cloud Run API.

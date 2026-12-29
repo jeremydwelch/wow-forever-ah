@@ -1,0 +1,231 @@
+import { useQuery } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
+import { getItem } from '../api/client'
+import type { ItemDetail, LadderStep, Variant } from '../api/types'
+import { HistoryChart } from '../components/HistoryChart'
+import { ItemIcon, ItemName } from '../components/ItemIcon'
+import { WeekdayChart } from '../components/WeekdayChart'
+import { formatAge, formatCount, formatMoney, formatPoint, formatPrice } from '../lib/format'
+import { toPoints, type Point } from '../lib/series'
+
+export default function ItemPage() {
+  return (
+    <>
+      <BackToSearch />
+      <ItemLoader />
+    </>
+  )
+}
+
+// Goes back to the results you came from, or to an empty search.
+function BackToSearch() {
+  const { houseId } = useParams()
+  const text: string = useLocation().state?.search ?? ''
+  const query = text && `?${new URLSearchParams({ search: text })}`
+  return (
+    <Link className="back" to={`/houses/${houseId}${query}`}>
+      ← Back to search
+    </Link>
+  )
+}
+
+function ItemLoader() {
+  const { houseId, itemId } = useParams()
+  const { data: item, error, isPending } = useQuery({
+    queryKey: ['item', houseId, itemId],
+    queryFn: () => getItem(Number(houseId), Number(itemId)),
+  })
+
+  if (isPending) return <p className="note">Loading…</p>
+  if (error) return <p role="alert">This item didn't load. Try again in a minute.</p>
+  if (!item) {
+    return (
+      <p>
+        We haven't seen this item in this auction house. <Link to={`/houses/${houseId}`}>Search for another</Link>
+      </p>
+    )
+  }
+  return <Item item={item} />
+}
+
+function Item({ item }: { item: ItemDetail }) {
+  const [params, setParams] = useSearchParams()
+  const { state } = useLocation() // kept, for the way back to search
+  const variant = item.variants.find((v) => v.key === params.get('variant')) ?? item.variants[0]
+
+  return (
+    <>
+      <div className="title">
+        <ItemIcon item={item} />
+        <div>
+          <h1>
+            <ItemName item={item} />
+          </h1>
+          <p className="note">{describe(item)}</p>
+        </div>
+      </div>
+      {item.variants.length > 1 && variant && (
+        <VariantPicker variants={item.variants} chosen={variant.key} pick={(key) => setParams({ variant: key }, { replace: true, state })} />
+      )}
+      {variant ? <VariantView item={item} variant={variant} /> : <p>None listed, and no history yet.</p>}
+    </>
+  )
+}
+
+function describe(item: ItemDetail): string {
+  const parts = [item.itemClass, `item level ${item.itemLevel}`]
+  if (item.requiredLevel > 0) parts.push(`requires level ${item.requiredLevel}`)
+  return parts.join(', ')
+}
+
+interface PickerProps {
+  variants: Variant[]
+  chosen: string
+  pick: (key: string) => void
+}
+
+// The API gives bonus numbers, not names such as "of the Bear".
+function VariantPicker({ variants, chosen, pick }: PickerProps) {
+  return (
+    <label className="variant">
+      Bonus stats
+      <select value={chosen} onChange={(e) => pick(e.target.value)}>
+        {variants.map((v) => (
+          <option key={v.key} value={v.key}>
+            {v.key ? `Bonus ${v.key}` : 'None'}: {formatPrice(v.low)}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+function VariantView({ item, variant }: { item: ItemDetail; variant: Variant }) {
+  return (
+    <>
+      <NowPrices item={item} variant={variant} />
+      <div className="columns">
+        <div>
+          <History step={item.historyStep} variant={variant} />
+          <WeekdayChart history={variant.history} />
+        </div>
+        <Ladder steps={variant.ladder} total={variant.units} />
+      </div>
+    </>
+  )
+}
+
+function NowPrices({ item, variant }: { item: ItemDetail; variant: Variant }) {
+  const [now] = useState(Date.now) // when the page opened
+  return (
+    <dl className="now">
+      <div className="lead">
+        <dt>Lowest price</dt>
+        <dd>{variant.units === 0 ? 'None listed' : formatPrice(variant.low)}</dd>
+      </div>
+      <div>
+        <dt>Median asking price</dt>
+        <dd>{variant.median === null ? '–' : formatMoney(variant.median)}</dd>
+      </div>
+      <div>
+        <dt>For sale</dt>
+        <dd>
+          {formatCount(variant.units)} in {formatCount(variant.listings)} {variant.listings === 1 ? 'listing' : 'listings'}
+        </dd>
+      </div>
+      <div>
+        <dt>Updated</dt>
+        <dd>{formatAge(Date.parse(item.updatedAt), now)}</dd>
+      </div>
+    </dl>
+  )
+}
+
+const RANGES = [
+  { days: 1, label: '24 hours' },
+  { days: 7, label: '7 days' },
+  { days: 30, label: '30 days' },
+]
+
+function History({ step, variant }: { step: 'hour' | 'day'; variant: Variant }) {
+  const [days, setDays] = useState(7)
+  const points = useMemo(() => toPoints(variant.history, step, days), [variant, step, days])
+  const ranges = step === 'hour' ? RANGES : RANGES.filter((r) => r.days > 1) // one point is no graph
+
+  return (
+    <section>
+      <div className="heading">
+        <h2>Lowest price and units for sale</h2>
+        <div className="ranges" role="group" aria-label="Time range">
+          {ranges.map((r) => (
+            <button key={r.days} type="button" aria-pressed={r.days === days} onClick={() => setDays(r.days)}>
+              {r.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {points.length === 0 ? <p className="note">No history yet.</p> : <HistoryChart points={points} step={step} />}
+      {points.length > 0 && <HistoryTable points={points} step={step} />}
+    </section>
+  )
+}
+
+// The chart's numbers for screen readers, and anyone who prefers a table.
+function HistoryTable({ points, step }: { points: Point[]; step: 'hour' | 'day' }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>Show as a table</summary>
+      {open && (
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>{step === 'hour' ? 'Time' : 'Day'}</th>
+                <th>Lowest price</th>
+                <th>For sale</th>
+              </tr>
+            </thead>
+            <tbody>
+              {points.toReversed().map((p) => (
+                <tr key={p.time}>
+                  <td>{formatPoint(p.time, step)}</td>
+                  <td>{p.units === null ? 'No data' : formatPrice(p.low)}</td>
+                  <td>{p.units === null ? '' : formatCount(p.units)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </details>
+  )
+}
+
+function Ladder({ steps, total }: { steps: LadderStep[]; total: number }) {
+  const most = Math.max(...steps.map((s) => s.units))
+  const shown = steps.reduce((sum, s) => sum + s.units, 0)
+  return (
+    <section>
+      <div className="heading">
+        <h2>For sale at each price</h2>
+      </div>
+      {steps.length === 0 && <p className="note">Nothing has a buyout right now.</p>}
+      <table className="ladder">
+        <tbody>
+          {steps.map((s) => (
+            <tr key={s.price}>
+              <th scope="row">{formatMoney(s.price)}</th>
+              <td className="amount">
+                <span className="fill" style={{ width: `${(s.units / most) * 100}%` }} />
+              </td>
+              <td>{formatCount(s.units)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {shown < total && <p className="note">{formatCount(total - shown)} more cost more, or have no buyout.</p>}
+    </section>
+  )
+}

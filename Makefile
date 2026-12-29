@@ -6,7 +6,7 @@ LOAD_ENV := set -a; . ./.env; set +a
 SQLC := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
-.PHONY: help up down db migrate scrape catalog analyze psql logs sqlc test test-db verify
+.PHONY: help up down db migrate scrape catalog analyze psql logs sqlc test test-db verify web verify-web
 
 help: ## Show targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -54,7 +54,13 @@ test-db: db
 	@$(LOAD_ENV); TEST_DATABASE_URL="postgres://ah_owner:$$POSTGRES_PASSWORD@localhost:5432/postgres?sslmode=disable" go test -race ./...
 endif
 
-verify: ## Everything CI runs; run it before every push
+web: ## Run the site at http://localhost:5173, reloading on every change
+	cd web && npm install && npm run dev
+
+verify-web: ## Everything CI runs for web/
+	cd web && npm ci && npm run typecheck && npm run lint && npm test && npm run build
+
+verify: ## Everything CI runs for Go; run it before every push
 	test -z "$$(gofmt -l .)" || (gofmt -l . && exit 1)
 	go build ./...
 	go vet ./...
