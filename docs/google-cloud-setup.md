@@ -216,6 +216,33 @@ The website's address:
 gcloud run services describe site --region "$REGION" --project "$PROJECT_ID" --format 'value(status.url)'
 ```
 
+## 9. Connect the domain
+
+The site's address is `auctions.juiceboxapps.com`. Do this before approving the
+Terraform run that adds it: Google only maps a domain for an account that owns it.
+
+1. In [Search Console](https://search.google.com/search-console), add
+   `juiceboxapps.com` as a **Domain** property. Add the TXT record it shows in
+   Cloudflare (name `@`), then choose **Verify**. Keep the record: Google checks again.
+2. In that property, open **Settings → Users and permissions → Add user**. Add the
+   account below as an **Owner**, because Terraform creates the mapping as it:
+
+   ```sh
+   echo "terraform-apply@$PROJECT_ID.iam.gserviceaccount.com"
+   ```
+3. In Cloudflare, add a **CNAME** record: name `auctions`, target
+   `ghs.googlehosted.com`, **DNS only** (grey cloud). Cloudflare's proxy can stop
+   Google from issuing the certificate.
+
+After the apply, the certificate usually takes under an hour, but can take a day.
+Until then the new address shows a certificate error; the `run.app` one still works.
+Check it with:
+
+```sh
+gcloud beta run domain-mappings describe --domain auctions.juiceboxapps.com \
+  --region "$REGION" --project "$PROJECT_ID"
+```
+
 ## From now on
 
 - **Change the website's password:** add a version as in step 7, then run the deploy
@@ -259,4 +286,5 @@ gcloud run services describe site --region "$REGION" --project "$PROJECT_ID" --f
 | `Saved plan is stale` | Something else was applied since the plan: re-run the whole workflow |
 | `Error acquiring the state lock` | A run was cancelled mid-apply. Make sure none is running, then in `deploy/terraform/prod` run the step 3 `init` and `terraform force-unlock ID` with the ID shown |
 | A run on `main` stays pending | An earlier run is still waiting for approval: approve or reject it |
+| `Caller is not authorized to administer the domain` | `terraform-apply` isn't an owner of the domain in Search Console (step 9) |
 | Owner login fails after an interrupted apply | The stored and actual passwords may differ: rotate them (above) |
