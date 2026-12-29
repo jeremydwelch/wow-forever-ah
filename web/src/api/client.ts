@@ -1,16 +1,23 @@
-// Every request the site makes. The API replaces the sample data here.
-import * as sample from './sample'
+// Every request the site makes.
 import type { House, ItemDetail, ItemSummary } from './types'
 
-export async function getHouses(): Promise<House[]> {
-  return sample.houses
+// The answer as JSON, or null if the API says there's no such thing.
+async function get<T>(path: string, signal: AbortSignal): Promise<T | null> {
+  const response = await fetch(path, { signal })
+  if (response.status === 404) return null
+  if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`)
+  return response.json()
 }
 
-export async function searchItems(houseId: number, text: string): Promise<ItemSummary[]> {
-  return sample.search(houseId, text)
+export async function getHouses(signal: AbortSignal): Promise<House[]> {
+  return (await get<House[]>('/api/houses', signal)) ?? []
 }
 
-// Null when there's no such item.
-export async function getItem(houseId: number, itemId: number): Promise<ItemDetail | null> {
-  return sample.item(houseId, itemId)
+export async function searchItems(houseId: string, text: string, signal: AbortSignal): Promise<ItemSummary[]> {
+  const query = new URLSearchParams({ search: text })
+  return (await get<ItemSummary[]>(`/api/houses/${houseId}/items?${query}`, signal)) ?? []
+}
+
+export function getItem(houseId: string, itemId: string, signal: AbortSignal): Promise<ItemDetail | null> {
+  return get(`/api/houses/${houseId}/items/${itemId}`, signal)
 }

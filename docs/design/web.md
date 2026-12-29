@@ -1,6 +1,6 @@
 # Web (`web/`, React + Vite + TypeScript)
 
-The MVP has two screens, on made-up sample data until the API exists:
+The MVP has two screens:
 
 | Address | Shows |
 |---|---|

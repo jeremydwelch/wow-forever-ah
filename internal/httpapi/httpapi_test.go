@@ -1,0 +1,66 @@
+package httpapi_test
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/jeremydwelch/wow-forever-ah/internal/httpapi"
+	"github.com/jeremydwelch/wow-forever-ah/internal/store"
+)
+
+type fake struct{}
+
+func (fake) Houses(context.Context) ([]store.SiteHouse, error) {
+	return nil, errors.New("password is hunter2")
+}
+
+func (fake) Search(_ context.Context, _ int32, text string) ([]store.ItemSummary, error) {
+	return []store.ItemSummary{{ItemBase: store.ItemBase{Name: text}}}, nil
+}
+
+func (fake) Item(_ context.Context, _, item int32) (*store.ItemDetail, error) {
+	if item == 404 {
+		return nil, store.ErrNotFound
+	}
+	return &store.ItemDetail{}, nil
+}
+
+func TestAPI(t *testing.T) {
+	var logged strings.Builder
+	api := httpapi.New(fake{}, slog.New(slog.NewTextHandler(&logged, nil)))
+	for _, tt := range []struct {
+		path   string
+		status int
+		body   string
+	}{
+		{"/api/houses/114/items?search=%20linen%20", http.StatusOK, `"name":"linen"`},
+		{"/api/houses/114/items?search=a", http.StatusBadRequest, "2 to 100"},
+		{"/api/houses/114/items?search=a%00b", http.StatusBadRequest, "2 to 100"},
+		{"/api/houses/114/items?search=%ff%ff", http.StatusBadRequest, "2 to 100"},
+		{"/api/houses/0/items?search=linen", http.StatusBadRequest, "house must be"},
+		{"/api/houses/114/items/99999999999", http.StatusBadRequest, "item must be"},
+		{"/api/houses/114/items/1", http.StatusOK, `"variants"`},
+		{"/api/houses/114/items/404", http.StatusNotFound, "not found"},
+		{"/api/houses", http.StatusInternalServerError, "something went wrong"},
+	} {
+		w := httptest.NewRecorder()
+		api.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, tt.path, nil))
+		if w.Code != tt.status || !strings.Contains(w.Body.String(), tt.body) {
+			t.Errorf("%s: got %d %s, want %d with %q", tt.path, w.Code, w.Body, tt.status, tt.body)
+		}
+		if strings.Contains(w.Body.String(), "hunter2") {
+			t.Errorf("%s shows an internal error", tt.path)
+		}
+		if cached := w.Header().Get("Cache-Control") != ""; cached != (tt.status == http.StatusOK) {
+			t.Errorf("%s: only good answers may be cached", tt.path)
+		}
+	}
+	if !strings.Contains(logged.String(), "hunter2") {
+		t.Error("the internal error wasn't logged")
+	}
+}

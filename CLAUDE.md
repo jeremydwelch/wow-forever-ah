@@ -12,8 +12,8 @@ Blizzard's Game Data API hourly, Postgres keeps price history, an analyzer
 precomputes results, and a Go API + React/Vite/TS web app serve them. US first;
 `region` is on every record.
 
-Layout: `cmd/` (scraper, catalog, analyzer, migrate, probe), `internal/` (auction,
-blizzard, ingest, analysis, analyzer, job, scraper, catalog, catalogsync, store, money,
+Layout: `cmd/` (scraper, catalog, analyzer, api, migrate, probe), `internal/` (auction,
+blizzard, ingest, analysis, analyzer, httpapi, job, scraper, catalog, catalogsync, store, money,
 config; markettest is for tests only), `web/` (the site; read `web/CLAUDE.md`), `migrations/` (goose SQL, embedded), `deploy/compose.yaml`, `deploy/terraform/` (Google Cloud).
 
 ## Keep it simple
@@ -41,7 +41,7 @@ This covers replies, docs, PRs, comments and code.
 - **One job per service.** E.g. the catalog is split from the scraper. The scraper,
   catalog and analyzer are run-once jobs (`make scrape`, `make catalog`,
   `make analyze`), not services: no metrics, no healthz, they log a summary. All start
-  through `internal/job`. Cloud Scheduler
+  through `internal/job`, and so does the API (`make api`), which runs until stopped. Cloud Scheduler
   runs them in production.
 - **No trivial tests.** Skip tests for log formats and cosmetic changes.
 - The owner is comfortable with Go, Postgres and Kubernetes but new to frontend:

@@ -1,15 +1,23 @@
 # API (`cmd/api`)
 
-Not built yet.
+A service that runs until stopped. It only reads, as role `ah_api`.
 
-MVP: Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
-`web/src/api/types.ts`.
+Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
+`internal/store/site.go` and, for the site, `web/src/api/types.ts`: change both together.
 
 | Endpoint | For |
 |---|---|
 | `GET /api/houses` | House picker |
 | `GET /api/houses/{id}/items?search=` | Search results with small graphs |
 | `GET /api/houses/{id}/items/{itemId}` | Everything on the item page |
+
+- **House names and choices** are up to the site (`web/src/lib/house.ts`). The API gives the
+  ID, faction and ruleset number.
+- **Search** returns up to 25 items this house has or had, the most listed first.
+- **History** leaves out hours and days without data. 0 units means none were listed.
+- **Errors** are `{"error": "..."}`. Database errors are logged, not shown.
+- Answers may be kept 5 minutes by the browser, but not by shared caches, while the site is
+  private.
 
 Later:
 
