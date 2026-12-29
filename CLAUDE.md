@@ -14,7 +14,7 @@ precomputes results, and a Go API + React/Vite/TS web app serve them. US first;
 
 Layout: `cmd/` (scraper, catalog, analyzer, migrate, probe), `internal/` (auction,
 blizzard, ingest, analysis, analyzer, job, scraper, catalog, catalogsync, store, money,
-config; markettest is for tests only), `migrations/` (goose SQL, embedded), `deploy/compose.yaml`, `deploy/terraform/` (Google Cloud).
+config; markettest is for tests only), `web/` (the site; read `web/CLAUDE.md`), `migrations/` (goose SQL, embedded), `deploy/compose.yaml`, `deploy/terraform/` (Google Cloud).
 
 ## Keep it simple
 
@@ -115,7 +115,8 @@ their PC. When you're blocked on one, add a line there, under where it can be do
 
 ```sh
 go test ./...        # unit tests; database tests skip without TEST_DATABASE_URL
-make verify          # everything CI runs
+make verify          # everything CI runs for Go
+make verify-web      # the same for web/ (needs Node 22)
 ```
 
 Run `make verify` before every push. It checks gofmt, build, vet, `sqlc diff`,

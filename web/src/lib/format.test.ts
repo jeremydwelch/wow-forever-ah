@@ -1,0 +1,21 @@
+import { expect, test } from 'vitest'
+import { formatAge, formatMoney } from './format'
+
+test.each([
+  [0, '0c'],
+  [7, '7c'],
+  [105, '1s 5c'],
+  [10_000, '1g'],
+  [1_234_567, '123g 45s 67c'],
+  [12_345_678_00, '123,456g 78s'],
+])('formatMoney(%i) is %s', (copper, want) => {
+  expect(formatMoney(copper)).toBe(want)
+})
+
+test.each([
+  [5, '5 min ago'],
+  [90, '2 h ago'],
+  [60 * 72, '3 days ago'],
+])('%i minutes is %s', (minutes, want) => {
+  expect(formatAge(0, minutes * 60_000)).toBe(want)
+})

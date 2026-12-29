@@ -5,6 +5,9 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-29 | Build the site as an MVP first: item search and an item page, without "worth" | Prices and history are ready and useful alone. Worth needs sales |
+| 2026-12-29 | The API has only the endpoints the screens use, with hand-written TypeScript types. No OpenAPI or flexible query endpoint yet | Three endpoints with one caller don't need a generated client |
+| 2026-12-29 | Plain CSS instead of Tailwind and shadcn/ui | Two screens need about 300 lines, and there's less to learn |
 | 2026-12-28 | A failed analyzer run is not retried | Its retry ran into the next scrape and slowed it from 1 minute to 15 or more. Hours the scraper misses are lost; the analyzer catches up an hour later |
 | 2026-12-25 | An item's worth is its median sale price over 14 days, not a listing price or an average | Overpriced listings would raise a listing price once the cheap ones sell. One cancelled 50g listing mistaken for a sale moves ten sales at 50s to an average of 5g; the median stays 50s |
 | 2026-12-25 | Daily rows store units sold at each price | Medians of days can't be combined, and this can't be filled in once raw data is gone |
