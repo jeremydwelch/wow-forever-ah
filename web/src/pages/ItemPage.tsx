@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { getItem } from '../api/client'
 import type { ItemDetail, LadderStep, Variant } from '../api/types'
 import { HistoryChart } from '../components/HistoryChart'
@@ -9,6 +9,27 @@ import { formatAge, formatCount, formatMoney, formatPoint, formatPrice } from '.
 import { toPoints, type Point } from '../lib/series'
 
 export default function ItemPage() {
+  return (
+    <>
+      <BackToSearch />
+      <ItemLoader />
+    </>
+  )
+}
+
+// Goes back to the results you came from, or to an empty search.
+function BackToSearch() {
+  const { houseId } = useParams()
+  const text: string = useLocation().state?.search ?? ''
+  const query = text && `?${new URLSearchParams({ search: text })}`
+  return (
+    <Link className="back" to={`/houses/${houseId}${query}`}>
+      ← Back to search
+    </Link>
+  )
+}
+
+function ItemLoader() {
   const { houseId, itemId } = useParams()
   const { data: item, error, isPending } = useQuery({
     queryKey: ['item', houseId, itemId],
@@ -29,6 +50,7 @@ export default function ItemPage() {
 
 function Item({ item }: { item: ItemDetail }) {
   const [params, setParams] = useSearchParams()
+  const { state } = useLocation() // kept, for the way back to search
   const variant = item.variants.find((v) => v.key === params.get('variant')) ?? item.variants[0]
 
   return (
@@ -43,7 +65,7 @@ function Item({ item }: { item: ItemDetail }) {
         </div>
       </div>
       {item.variants.length > 1 && variant && (
-        <VariantPicker variants={item.variants} chosen={variant.key} pick={(key) => setParams({ variant: key }, { replace: true })} />
+        <VariantPicker variants={item.variants} chosen={variant.key} pick={(key) => setParams({ variant: key }, { replace: true, state })} />
       )}
       {variant ? <VariantView item={item} variant={variant} /> : <p>None listed, and no history yet.</p>}
     </>

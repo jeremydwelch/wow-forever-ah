@@ -23,7 +23,7 @@ export function HistoryChart({ points, step }: Props) {
     const element = box.current!
     const dark = window.matchMedia('(prefers-color-scheme: dark)')
     const chart = echarts.init(element, null, { renderer: 'svg' })
-    const draw = () => chart.setOption(options(points, step, getComputedStyle(element)), true)
+    const draw = () => chart.setOption(options(points, step, element), true)
     const resize = new ResizeObserver(() => chart.resize())
 
     draw()
@@ -39,8 +39,19 @@ export function HistoryChart({ points, step }: Props) {
   return <div className="chart" ref={box} role="img" aria-label="Lowest price and units for sale over time" />
 }
 
-function options(points: Point[], step: 'hour' | 'day', css: CSSStyleDeclaration): echarts.EChartsCoreOption {
-  const color = (name: string) => css.getPropertyValue(name).trim()
+// The color a CSS variable has right now, as rgb(). ECharts can't read
+// light-dark(), and drops the line when it needs a hover shade of it.
+function resolveColor(element: HTMLElement, name: string): string {
+  const probe = document.createElement('span')
+  probe.style.color = `var(${name})`
+  element.append(probe)
+  const { color } = getComputedStyle(probe)
+  probe.remove()
+  return color
+}
+
+function options(points: Point[], step: 'hour' | 'day', element: HTMLElement): echarts.EChartsCoreOption {
+  const color = (name: string) => resolveColor(element, name)
   const ink = color('--ink')
   const muted = color('--muted')
   const rule = color('--rule')
@@ -58,7 +69,7 @@ function options(points: Point[], step: 'hour' | 'day', css: CSSStyleDeclaration
 
   return {
     animation: false,
-    textStyle: { fontFamily: css.fontFamily },
+    textStyle: { fontFamily: getComputedStyle(element).fontFamily },
     axisPointer: { link: [{ xAxisIndex: 'all' }], lineStyle: { color: muted } },
     grid: [
       { left: 78, right: 12, top: 12, height: 210 },

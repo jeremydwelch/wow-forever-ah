@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, Outlet, useNavigate, useParams } from 'react-router'
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { getHouses } from '../api/client'
 import { houseLabel, saveHouse } from '../lib/house'
 
@@ -26,12 +26,12 @@ export function Layout() {
 // Changing the house keeps the item you're looking at.
 function HousePicker({ houseId, itemId }: { houseId: number; itemId: string | undefined }) {
   const navigate = useNavigate()
+  const { search: query, state } = useLocation()
   const { data: houses = [] } = useQuery({ queryKey: ['houses'], queryFn: getHouses })
 
   function pick(id: number) {
     saveHouse(id)
-    const search = itemId ? '' : window.location.search
-    void navigate(`/houses/${id}${itemId ? `/items/${itemId}` : ''}${search}`)
+    void navigate(itemId ? `/houses/${id}/items/${itemId}` : `/houses/${id}${query}`, { state })
   }
 
   return (

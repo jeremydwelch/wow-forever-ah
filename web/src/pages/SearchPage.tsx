@@ -38,6 +38,7 @@ export function SearchPage() {
         placeholder="Try “cloth” or “copper”"
         autoFocus
         value={text}
+        onFocus={(e) => e.target.select()} // so typing starts a new search
         onChange={(e) => setParams(e.target.value ? { search: e.target.value } : {}, { replace: true })}
       />
       <Results houseId={houseId} text={text.trim()} />
@@ -63,17 +64,17 @@ function Results({ houseId, text }: { houseId: number; text: string }) {
       <p className="note">Graphs show the lowest price each day, for up to 30 days.</p>
       <ul className="results">
         {data.map((item) => (
-          <Result key={item.id} houseId={houseId} item={item} />
+          <Result key={item.id} houseId={houseId} item={item} text={text} />
         ))}
       </ul>
     </>
   )
 }
 
-function Result({ houseId, item }: { houseId: number; item: ItemSummary }) {
+function Result({ houseId, item, text }: { houseId: number; item: ItemSummary; text: string }) {
   return (
     <li>
-      <Link to={`/houses/${houseId}/items/${item.id}`}>
+      <Link to={`/houses/${houseId}/items/${item.id}`} state={{ search: text }}>
         <ItemIcon item={item} />
         <span className="name">
           <ItemName item={item} />
