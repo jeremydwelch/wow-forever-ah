@@ -1,18 +1,17 @@
-import { useQuery } from '@tanstack/react-query'
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router'
-import { getHouses } from '../api/client'
-import { houseLabel, saveHouse, sortHouses } from '../lib/house'
+import { type Choice, FACTIONS, houseChoice, houseId, RULESETS, saveHouse } from '../lib/house'
+import { ButtonGroup } from './ButtonGroup'
 
 export function Layout() {
-  const { houseId, itemId } = useParams()
+  const { houseId: house, itemId } = useParams()
   return (
     <>
       <header>
         <div className="bar">
-          <Link className="site" to={`/houses/${houseId}`}>
+          <Link className="site" to={`/houses/${house}`}>
             Auction House Analysis
           </Link>
-          <HousePicker houseId={Number(houseId)} itemId={itemId} />
+          <HousePicker house={Number(house)} itemId={itemId} />
         </div>
       </header>
       <main className="page">
@@ -23,27 +22,35 @@ export function Layout() {
   )
 }
 
-// Changing the house keeps the item you're looking at.
-function HousePicker({ houseId, itemId }: { houseId: number; itemId: string | undefined }) {
+const FACTION_OPTIONS = FACTIONS.map((f) => ({ value: f, label: f }))
+const RULESET_OPTIONS = RULESETS.map((r) => ({ value: r, label: r }))
+
+// Changing the house keeps the item you're looking at, and changing one half keeps the other.
+function HousePicker({ house, itemId }: { house: number; itemId: string | undefined }) {
   const navigate = useNavigate()
   const { search: query, state } = useLocation()
-  const { data: houses = [] } = useQuery({ queryKey: ['houses'], queryFn: ({ signal }) => getHouses(signal) })
+  const choice = houseChoice(house)
 
-  function pick(id: number) {
+  function pick(change: Partial<Choice>) {
+    const id = houseId({ faction: 'Horde', ruleset: 'Normal', ...choice, ...change })
     saveHouse(id)
     void navigate(itemId ? `/houses/${id}/items/${itemId}` : `/houses/${id}${query}`, { state })
   }
 
   return (
-    <label className="house">
-      Auction house
-      <select value={houseId} onChange={(e) => pick(Number(e.target.value))}>
-        {sortHouses(houses).map((h) => (
-          <option key={h.id} value={h.id}>
-            {houseLabel(h)}
-          </option>
-        ))}
-      </select>
-    </label>
+    <div className="house">
+      <ButtonGroup
+        label="Faction"
+        options={FACTION_OPTIONS}
+        value={choice?.faction}
+        onPick={(faction) => pick({ faction })}
+      />
+      <ButtonGroup
+        label="Ruleset"
+        options={RULESET_OPTIONS}
+        value={choice?.ruleset}
+        onPick={(ruleset) => pick({ ruleset })}
+      />
+    </div>
   )
 }

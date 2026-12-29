@@ -7,7 +7,7 @@ Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
 
 | Endpoint | For |
 |---|---|
-| `GET /api/houses` | House picker |
+| `GET /api/houses` | Checking the password; the picker's houses are in the site |
 | `GET /api/houses/{id}/items?search=` | Search results with small graphs |
 | `GET /api/houses/{id}/items/{itemId}` | Everything on the item page |
 
