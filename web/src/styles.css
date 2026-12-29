@@ -277,24 +277,24 @@ select {
   min-height: 44px;
   margin-bottom: 8px;
 }
-.ranges {
+.group {
   display: flex;
 }
-.ranges button {
+.group button {
   padding: 0 14px;
   border-radius: 0;
   cursor: pointer;
 }
-.ranges button + button {
+.group button + button {
   border-left: 0;
 }
-.ranges button:first-child {
+.group button:first-child {
   border-radius: 6px 0 0 6px;
 }
-.ranges button:last-child {
+.group button:last-child {
   border-radius: 0 6px 6px 0;
 }
-.ranges button[aria-pressed='true'] {
+.group button[aria-pressed='true'] {
   background: var(--ink);
   color: var(--ground);
 }
@@ -382,6 +382,10 @@ td {
   }
 }
 @media (max-width: 600px) {
+  .house .group button {
+    padding: 0 8px;
+    font-size: 14px;
+  }
   .weekdays .long {
     display: none;
   }

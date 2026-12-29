@@ -4,7 +4,7 @@
 export interface House {
   id: number
   faction: string | null
-  rulesetId: number | null // null until someone confirms it in game
+  rulesetId: number | null // null unless in app.house_rulesets; the picker uses lib/house.ts
 }
 
 export interface ItemBase {

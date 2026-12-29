@@ -1,11 +1,35 @@
-import type { House } from '../api/types'
-
-// The house picker's names, order and choices are all decided here.
+// Which auction house is which. Blizzard's API doesn't say, so the owner's table is kept here.
 
 const KEY = 'house'
 const DEFAULT_HOUSE = 114 // Normal, Horde
 
-const RULESETS: Record<number, string> = { 1: 'PvP', 2: 'Normal', 3: 'Roleplay', 15: 'Roleplay PvP' }
+export const FACTIONS = ['Alliance', 'Horde', 'Blackwater'] as const
+export const RULESETS = ['Normal', 'PvP', 'RP', 'RP PvP', 'Hardcore'] as const
+
+export type Faction = (typeof FACTIONS)[number]
+export type Ruleset = (typeof RULESETS)[number]
+
+export interface Choice {
+  faction: Faction
+  ruleset: Ruleset
+}
+
+const HOUSES: Record<Ruleset, Record<Faction, number>> = {
+  Normal: { Alliance: 111, Horde: 114, Blackwater: 117 },
+  PvP: { Alliance: 110, Horde: 113, Blackwater: 116 },
+  RP: { Alliance: 119, Horde: 120, Blackwater: 121 },
+  'RP PvP': { Alliance: 123, Horde: 124, Blackwater: 125 },
+  Hardcore: { Alliance: 112, Horde: 115, Blackwater: 118 },
+}
+
+export function houseId({ faction, ruleset }: Choice): number {
+  return HOUSES[ruleset][faction]
+}
+
+// Undefined for a house that isn't in the table, such as a mistyped address.
+export function houseChoice(id: number): Choice | undefined {
+  return RULESETS.flatMap((ruleset) => FACTIONS.map((faction) => ({ faction, ruleset }))).find((c) => houseId(c) === id)
+}
 
 export function savedHouse(): number {
   return Number(localStorage.getItem(KEY)) || DEFAULT_HOUSE
@@ -13,15 +37,4 @@ export function savedHouse(): number {
 
 export function saveHouse(id: number): void {
   localStorage.setItem(KEY, String(id))
-}
-
-export function houseLabel(house: House): string {
-  const faction = house.faction ?? 'Unknown'
-  const ruleset = house.rulesetId === null ? undefined : RULESETS[house.rulesetId]
-  return ruleset ? `${ruleset}, ${faction}` : `${faction}, house ${house.id}`
-}
-
-// Houses with a known ruleset first.
-export function sortHouses(houses: House[]): House[] {
-  return houses.toSorted((a, b) => Number(a.rulesetId === null) - Number(b.rulesetId === null) || a.id - b.id)
 }
