@@ -87,3 +87,31 @@ func TestDaysCompareWithTheDayBefore(t *testing.T) {
 		t.Errorf("got  %v\nwant %v", got, want)
 	}
 }
+
+// Houses on the same day share one read, and hours come from the same pass as
+// their day.
+func TestDaysAndHoursOfSeveralHouses(t *testing.T) {
+	e := newEnv(t)
+	for i, house := range []int16{e.horde, e.bay} {
+		id, price := int64(i*10), int64(50+i)
+		e.scrape(house, auction.KindRegular, 0, auction.StatusOK, sword(id+9, 900+price))
+		e.scrape(house, auction.KindCommodity, 0, auction.StatusOK, cloth(id+1, 20, price))
+		e.scrape(house, auction.KindCommodity, 1, auction.StatusOK, cloth(id+1, 20, price), cloth(id+2, 5, price))
+		e.scrape(house, auction.KindRegular, 2, auction.StatusOK)
+		e.scrape(house, auction.KindCommodity, 2, auction.StatusOK, cloth(id+2, 5, price))
+	}
+	if sum := e.run(); sum.Days != 2 || sum.Hours != 4 || sum.Failed != 0 {
+		t.Errorf("%+v, want a day and two hours for each house", sum)
+	}
+	for i, house := range []int16{e.horde, e.bay} {
+		price := int64(50 + i)
+		wantDays := []dayRow{{0, 10, "3,7", 900 + price, 900 + price, -1, 1, 0, 1}, {0, 2589, "", price, price, price, 20, 5, 2}}
+		if got := e.days(house); !reflect.DeepEqual(got, wantDays) {
+			t.Errorf("house key %d: days %v\nwant %v", house, got, wantDays)
+		}
+		wantHours := []hourRow{{1, 2589, price, price, 25, 5}, {2, 2589, price, -1, 5, 0}}
+		if got := e.hours(house); !reflect.DeepEqual(got, wantHours) {
+			t.Errorf("house key %d: hours %v\nwant %v", house, got, wantHours)
+		}
+	}
+}

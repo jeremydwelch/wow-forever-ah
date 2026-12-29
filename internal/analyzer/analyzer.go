@@ -76,18 +76,7 @@ func (r *run) all(ctx context.Context) error {
 	return errors.Join(
 		r.maintain(ctx),
 		r.eachHouse(ctx, houses, r.updateNow),
-		r.history(ctx, houses, false), // new data first, so a long rebuild doesn't hold it up
-		r.history(ctx, houses, true),
-	)
-}
-
-// history adds the missing days and hours, or with rebuild redoes the ones
-// Reprocess marked.
-func (r *run) history(ctx context.Context, houses []int16, rebuild bool) error {
-	return errors.Join(
-		// Days first: there are few, while hours can use up all the time every run.
-		r.eachHouse(ctx, houses, func(ctx context.Context, key int16) error { return r.addDays(ctx, key, rebuild) }),
-		r.addHours(ctx, houses, rebuild),
+		r.history(ctx, houses),
 	)
 }
 

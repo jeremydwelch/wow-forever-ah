@@ -99,3 +99,7 @@ Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/leg
 Blizzard's API has no drop rates or spawn locations. Community data that might fill the gap:
 - [Forever Drop Tables](https://github.com/valcheffnet/DropTables): player-recorded kills and loot per mob, with level and zones. Its README says the data is CC BY-SA 4.0 (credit, share-alike) and the code all rights reserved. Check `LICENSE-DATA` and sample sizes before using it.
 - [forever-db](https://www.curseforge.com/projects/1807282): drops, vendors, quests, NPCs and spawns. Reportedly partly from Classic private-server databases, so it may not match Forever. License not checked.
+
+## How long listings last (2026-12-29)
+
+From 60 hours of house 114's payload files, 2.8 million listings: the longest was seen for 24.76 hours, and none longer, so 24 hours is the maximum. The extra is the time between scrapes, up to 2 hours here. The `time_left` bands weren't measured ([brief](briefs.md#measure-listing-lifetimes)).

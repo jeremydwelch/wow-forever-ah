@@ -84,8 +84,9 @@ func (r *Raw) OpenListings(ctx context.Context, houseKey int16, kind auction.Kin
 }
 
 // maxVersionAge is how far before a snapshot its listing versions may have
-// started. Listings last at most 24 hours; the rest is margin.
-const maxVersionAge = 72 * time.Hour
+// started. Of 2.8 million listings, none was seen for more than 24.8 hours
+// (docs/discovery.md); the rest is margin.
+const maxVersionAge = 30 * time.Hour
 
 // Snapshot identifies one stored snapshot.
 type Snapshot struct {
@@ -96,6 +97,7 @@ type Snapshot struct {
 	// ObservedAt is when Blizzard published it: Last-Modified, or FetchedAt
 	// without one.
 	ObservedAt time.Time
+	Listings   int32 // how many it has; only UsableSnapshots fills it in
 }
 
 // HouseKeys returns every house in the region.
@@ -182,36 +184,83 @@ func (r *Raw) UsableSnapshots(ctx context.Context, houseKey int16, since time.Ti
 	}
 	out := make([]Snapshot, len(rows))
 	for i, row := range rows {
-		out[i] = Snapshot{ID: row.ID, HouseKey: houseKey, Kind: row.Kind, FetchedAt: row.FetchedAt, ObservedAt: row.ObservedAt}
+		out[i] = Snapshot{ID: row.ID, HouseKey: houseKey, Kind: row.Kind, FetchedAt: row.FetchedAt, ObservedAt: row.ObservedAt, Listings: row.RowCount}
 	}
 	return out, nil
 }
 
-// ListingVersions returns the versions needed to rebuild every snapshot from
-// first to last, which are of the same house and kind. Only what prices need is
-// filled in: no bid, time left or extra.
-func (r *Raw) ListingVersions(ctx context.Context, first, last Snapshot) ([]analysis.ListingVersion, error) {
-	rows, err := r.q.ListingVersions(ctx, db.ListingVersionsParams{
-		HouseKey: first.HouseKey, Kind: first.Kind, FirstID: first.ID, LastID: last.ID,
-		Since: first.FetchedAt.Add(-maxVersionAge), Until: last.FetchedAt,
+// Series is one of a house's two listing endpoints.
+type Series struct {
+	HouseKey int16
+	Kind     auction.Kind
+}
+
+// Window is a stretch of snapshots of one house and kind.
+type Window struct {
+	First, Last Snapshot
+}
+
+// ListingVersions returns, for each window, the versions needed to rebuild all
+// its snapshots. Only what prices need is filled in: no bid, time left or extra.
+// Windows must be of different series, and should be close in time: one read
+// covers them all.
+func (r *Raw) ListingVersions(ctx context.Context, windows []Window) (map[Series][]analysis.ListingVersion, error) {
+	if len(windows) == 0 {
+		return nil, nil
+	}
+	var rows []db.ListingVersionsRow
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		// Read the days' partitions from start to end. Vacuum spreads each house's
+		// rows over most of a partition, so an index visits nearly every page
+		// anyway, one small read at a time, and again for the next house.
+		if _, err := tx.Exec(ctx, `SET LOCAL enable_indexscan = off; SET LOCAL enable_bitmapscan = off; SET LOCAL enable_nestloop = off`); err != nil {
+			return err
+		}
+		var err error
+		rows, err = r.q.WithTx(tx).ListingVersions(ctx, versionParams(windows))
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	out := make([]analysis.ListingVersion, len(rows))
-	for i, row := range rows {
-		out[i] = analysis.ListingVersion{
-			Listing: auction.Listing{
-				ID: row.ListingID, ItemID: row.ItemID, BonusLists: row.BonusLists,
-				Quantity: row.Quantity, UnitPrice: row.UnitPrice, Buyout: row.Buyout,
-			},
-			From: row.ValidFromSnapshot,
-		}
-		if row.ValidToSnapshot != nil {
-			out[i].To = *row.ValidToSnapshot
-		}
+	out := make(map[Series][]analysis.ListingVersion, len(windows))
+	for _, row := range rows {
+		k := Series{HouseKey: row.HouseKey, Kind: row.Kind}
+		out[k] = append(out[k], versionFromRow(row))
 	}
 	return out, nil
+}
+
+func versionParams(windows []Window) db.ListingVersionsParams {
+	p := db.ListingVersionsParams{Since: windows[0].First.FetchedAt, Until: windows[0].Last.FetchedAt}
+	for _, w := range windows {
+		p.HouseKeys = append(p.HouseKeys, w.First.HouseKey)
+		p.Kinds = append(p.Kinds, string(rune(w.First.Kind)))
+		p.FirstIds = append(p.FirstIds, w.First.ID)
+		p.LastIds = append(p.LastIds, w.Last.ID)
+		if w.First.FetchedAt.Before(p.Since) {
+			p.Since = w.First.FetchedAt
+		}
+		if w.Last.FetchedAt.After(p.Until) {
+			p.Until = w.Last.FetchedAt
+		}
+	}
+	p.Since = p.Since.Add(-maxVersionAge)
+	return p
+}
+
+func versionFromRow(row db.ListingVersionsRow) analysis.ListingVersion {
+	v := analysis.ListingVersion{
+		Listing: auction.Listing{
+			ID: row.ListingID, ItemID: row.ItemID, BonusLists: row.BonusLists,
+			Quantity: row.Quantity, UnitPrice: row.UnitPrice, Buyout: row.Buyout,
+		},
+		From: row.ValidFromSnapshot,
+	}
+	if row.ValidToSnapshot != nil {
+		v.To = *row.ValidToSnapshot
+	}
+	return v
 }
 
 // RecentRowCounts returns the row counts of the house's latest n
