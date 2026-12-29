@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import { getHouses } from '../api/client'
-import { houseLabel, saveHouse } from '../lib/house'
+import { houseLabel, saveHouse, sortHouses } from '../lib/house'
 
 export function Layout() {
   const { houseId, itemId } = useParams()
@@ -18,7 +18,7 @@ export function Layout() {
       <main className="page">
         <Outlet />
       </main>
-      <footer className="page note">Sample data: every price here is made up.</footer>
+      <footer className="page note">Data from the Blizzard API. Not affiliated with or endorsed by Blizzard.</footer>
     </>
   )
 }
@@ -27,7 +27,7 @@ export function Layout() {
 function HousePicker({ houseId, itemId }: { houseId: number; itemId: string | undefined }) {
   const navigate = useNavigate()
   const { search: query, state } = useLocation()
-  const { data: houses = [] } = useQuery({ queryKey: ['houses'], queryFn: getHouses })
+  const { data: houses = [] } = useQuery({ queryKey: ['houses'], queryFn: ({ signal }) => getHouses(signal) })
 
   function pick(id: number) {
     saveHouse(id)
@@ -38,7 +38,7 @@ function HousePicker({ houseId, itemId }: { houseId: number; itemId: string | un
     <label className="house">
       Auction house
       <select value={houseId} onChange={(e) => pick(Number(e.target.value))}>
-        {houses.map((h) => (
+        {sortHouses(houses).map((h) => (
           <option key={h.id} value={h.id}>
             {houseLabel(h)}
           </option>
