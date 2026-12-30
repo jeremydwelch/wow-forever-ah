@@ -32,17 +32,17 @@ func TestOptions(t *testing.T) {
 	site := store.NewSite(storetest.AsRole(t, pool, store.RoleAPI), "us")
 
 	const (
-		vendor  = `{"each":13,"vendor":true,"salePrice":13,"asking":false,"sold":null,"crafts":[]}`
-		auction = `{"each":8.5,"vendor":false,"salePrice":10,"asking":true,"sold":null,"crafts":[]}`
+		vendor  = `{"each":13,"vendor":true,"salePrice":13,"afterCut":13,"asking":false,"sold":null,"crafts":[]}`
+		auction = `{"each":8.5,"vendor":false,"salePrice":10,"afterCut":8.5,"asking":true,"sold":null,"crafts":[]}`
 		// Two cloth make a bolt; three bolts and 30 of thread make a bag for 170 after the cut: 140 for 6 cloth.
-		bag = `{"each":23.33,"vendor":false,"salePrice":200,"asking":true,"sold":null,"crafts":[` +
+		bag = `{"each":23.33,"vendor":false,"salePrice":200,"afterCut":170,"asking":true,"sold":null,"crafts":[` +
 			`{"recipeId":1,"profession":"Tailoring","product":{"id":501,"name":"Bolt","quality":"COMMON","iconUrl":null},` +
 			`"uses":2,"makes":1,"varies":false,"others":[],"cooldown":null,"skill":null},` +
 			`{"recipeId":2,"profession":"Tailoring","product":{"id":502,"name":"Bag","quality":"COMMON","iconUrl":null},` +
 			`"uses":3,"makes":1,"varies":false,"others":[{"id":2320,"name":"Coarse Thread","quality":"COMMON","iconUrl":null,` +
 			`"units":3,"vendorUnits":3,"cost":30,"have":false}],"cooldown":null,"skill":null}]}`
 		// Three bags on average, for one cloth and the visitor's pearl.
-		pearlBag = `{"each":510,"vendor":false,"salePrice":200,"asking":true,"sold":null,"crafts":[` +
+		pearlBag = `{"each":510,"vendor":false,"salePrice":200,"afterCut":170,"asking":true,"sold":null,"crafts":[` +
 			`{"recipeId":3,"profession":"Tailoring","product":{"id":502,"name":"Bag","quality":"COMMON","iconUrl":null},` +
 			`"uses":1,"makes":3,"varies":true,"others":[{"id":503,"name":"Pearl","quality":"COMMON","iconUrl":null,` +
 			`"units":1,"vendorUnits":0,"cost":0,"have":true}],"cooldown":null,"skill":null}]}`

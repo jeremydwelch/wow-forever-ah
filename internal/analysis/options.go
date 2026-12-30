@@ -42,6 +42,7 @@ type Option struct {
 	Crafts    []Craft // in order; empty to sell the item itself
 	Vendor    bool    // sold to a vendor, not at auction
 	SalePrice int64   // per unit of what's sold, before the auction house's cut
+	AfterCut  float64 // SalePrice less that cut; vendors take none
 	Asking    bool    // nothing sold lately, so SalePrice is only what sellers ask
 	UnitsSold *int64  // of what's sold, over MarketDays days; nil if sales weren't worked out, or for a vendor
 }
@@ -101,10 +102,10 @@ func (m Market) sales(item int32) []Option {
 	t := m.Trades[item]
 	if price, asking, ok := t.SalePrice(); ok {
 		each := float64(price*(100-m.CutPercent)) / 100
-		out = append(out, Option{Each: each, SalePrice: price, Asking: asking, UnitsSold: t.UnitsSold})
+		out = append(out, Option{Each: each, SalePrice: price, AfterCut: each, Asking: asking, UnitsSold: t.UnitsSold})
 	}
 	if t.VendorPays > 0 {
-		out = append(out, Option{Each: float64(t.VendorPays), Vendor: true, SalePrice: t.VendorPays})
+		out = append(out, Option{Each: float64(t.VendorPays), Vendor: true, SalePrice: t.VendorPays, AfterCut: float64(t.VendorPays)})
 	}
 	return out
 }

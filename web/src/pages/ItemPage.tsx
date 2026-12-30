@@ -9,6 +9,7 @@ import { HowToGet } from '../components/HowToGet'
 import { ItemIcon } from '../components/ItemIcon'
 import { ItemDetails, ItemName } from '../components/ItemName'
 import { WeekdayChart } from '../components/WeekdayChart'
+import { WhatToDo } from '../components/WhatToDo'
 import { FEW_SALES, formatAge, formatCount, formatMoney, formatPoint, formatPrice } from '../lib/format'
 import { toPoints, type Point } from '../lib/series'
 
@@ -72,6 +73,12 @@ function Item({ item }: { item: ItemDetail }) {
   const { state } = useLocation() // kept, for the way back to search
   const variant = item.variants.find((v) => v.key === params.get('variant')) ?? item.variants[0]
 
+  function pickVariant(key: string) {
+    const next = new URLSearchParams(params) // keeps the reagents ticked in WhatToDo
+    next.set('variant', key)
+    setParams(next, { replace: true, state })
+  }
+
   return (
     <>
       <div className="title">
@@ -84,7 +91,7 @@ function Item({ item }: { item: ItemDetail }) {
         </div>
       </div>
       {item.variants.length > 1 && variant && (
-        <VariantPicker variants={item.variants} chosen={variant.key} pick={(key) => setParams({ variant: key }, { replace: true, state })} />
+        <VariantPicker variants={item.variants} chosen={variant.key} pick={pickVariant} />
       )}
       {variant ? <VariantView item={item} variant={variant} /> : <p>None listed, and no history yet.</p>}
     </>
@@ -120,11 +127,14 @@ function VariantPicker({ variants, chosen, pick }: PickerProps) {
 }
 
 function VariantView({ item, variant }: { item: ItemDetail; variant: Variant }) {
+  const { houseId } = useParams()
   return (
     <>
       <NowPrices item={item} variant={variant} />
       <div className="columns">
         <div>
+          {variant.key && <p className="note">What to do with it is worked out for one without bonus stats.</p>}
+          <WhatToDo key={`${houseId}-${item.id}`} item={item} />
           <History step={item.historyStep} variant={variant} />
           <WeekdayChart history={variant.history} />
         </div>

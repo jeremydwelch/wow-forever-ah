@@ -5,7 +5,7 @@ The screens:
 | Address | Shows |
 |---|---|
 | `/houses/{houseId}?search=` | Matching items with lowest price, units and a small price graph |
-| `/houses/{houseId}/items/{itemId}` | What it's worth, whether to buy or make it, current prices, units at each price, price and units over time (hourly for commodities, daily for gear), and the average price by weekday |
+| `/houses/{houseId}/items/{itemId}` | What it's worth, what to do with it, whether to buy or make it, current prices, units at each price, price and units over time (hourly for commodities, daily for gear), and the average price by weekday |
 | `/houses/{houseId}/crafting?profession=` | A profession's recipes, most profit a day first. Each opens to show what every reagent costs and where to buy it |
 | `/houses/{houseId}/vendor` | Items listed for at least 5 copper less than a vendor pays, most profit first |
 
@@ -21,6 +21,14 @@ The header has two rows of buttons, faction and ruleset, which together pick the
   are part of `ItemName`, so every item's name shows its tooltip on hover and keyboard focus.
   The item page also shows it in full, as phones have no hover.
   Random bonus stats aren't in the data, so the tooltip says when they are missing.
+- **"What should I do with this item?"** on the item page recommends the option that earns
+  the most for each one, and lists the rest (`src/components/WhatToDo.tsx`). The ticked
+  reagents are in the address (`?have=`), so Back keeps them.
+  - An option with no sales in 14 days is grey, last, and never recommended.
+  - Units sold are shown but don't change the order until there's a
+    [confidence rating](../briefs.md#catching-up).
+  - Each step's reagents are priced for one craft. A ticked reagent counts as free even if
+    selling it would earn more.
 - **Plain CSS** in one file, light and dark.
 - All requests are in `src/api/client.ts`, and the shapes they return in `src/api/types.ts`.
 - **Later:** deals, status (freshness per

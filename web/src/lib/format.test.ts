@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { formatAge, formatEvery, formatMoney } from './format'
+import { formatAge, formatEvery, formatMoney, formatShare } from './format'
 
 test.each([
   [0, '0c'],
@@ -27,4 +27,13 @@ test.each([
   [2820, 'every 47 hours'],
 ])('once per %i minutes is %s', (minutes, want) => {
   expect(formatEvery(minutes)).toBe(want)
+})
+
+test.each([
+  [28.33, '28.3c'],
+  [-0.04, '0c'],
+  [99.96, '1s'],
+  [156.67, '1s 57c'],
+])('formatShare(%d) is %s', (copper, want) => {
+  expect(formatShare(copper)).toBe(want)
 })

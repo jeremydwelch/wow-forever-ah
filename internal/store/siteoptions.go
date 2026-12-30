@@ -25,6 +25,7 @@ type Option struct {
 	Each      float64     `json:"each"`      // copper earned per unit of the item, without the deposit; negative is a loss
 	Vendor    bool        `json:"vendor"`    // sold to a vendor, not at auction
 	SalePrice int64       `json:"salePrice"` // per unit of what's sold, before the auction house's cut
+	AfterCut  float64     `json:"afterCut"`  // salePrice less that cut; vendors take none
 	Asking    bool        `json:"asking"`    // nothing sold, so salePrice is only what sellers ask
 	Sold      *int64      `json:"sold"`      // units of what's sold, over 14 finished days; null if not worked out, or for a vendor
 	Crafts    []CraftStep `json:"crafts"`    // in order; empty to sell the item itself
@@ -207,7 +208,7 @@ func (d optionData) options(itemID int32, found []analysis.Option) []Option {
 	out := make([]Option, len(found))
 	for i, o := range found {
 		out[i] = Option{
-			Each: math.Round(o.Each*100) / 100, Vendor: o.Vendor, SalePrice: o.SalePrice, Asking: o.Asking, Sold: o.UnitsSold,
+			Each: math.Round(o.Each*100) / 100, Vendor: o.Vendor, SalePrice: o.SalePrice, AfterCut: o.AfterCut, Asking: o.Asking, Sold: o.UnitsSold,
 			Crafts: d.steps(itemID, o.Crafts),
 		}
 	}

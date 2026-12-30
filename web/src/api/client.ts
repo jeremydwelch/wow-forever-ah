@@ -1,5 +1,5 @@
 // Every request the site makes.
-import type { Crafts, House, ItemDetail, ItemSummary, Profession, Sources, Tooltip, VendorDeals } from './types'
+import type { Crafts, House, ItemDetail, ItemSummary, Options, Profession, Sources, Tooltip, VendorDeals } from './types'
 
 // The visitor hasn't given the site's password, or it has changed.
 export class PasswordNeeded extends Error {}
@@ -28,6 +28,12 @@ export function getItem(houseId: string, itemId: string, signal: AbortSignal): P
 
 export function getSources(houseId: string, itemId: number, signal: AbortSignal): Promise<Sources | null> {
   return get(`/api/houses/${houseId}/items/${itemId}/sources`, signal)
+}
+
+// have lists the reagents to count as free.
+export function getOptions(houseId: string, itemId: number, have: number[], signal: AbortSignal): Promise<Options | null> {
+  const query = have.length > 0 ? `?have=${have.join(',')}` : ''
+  return get(`/api/houses/${houseId}/items/${itemId}/options${query}`, signal)
 }
 
 export function getVendorDeals(houseId: string, signal: AbortSignal): Promise<VendorDeals | null> {

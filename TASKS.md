@@ -15,12 +15,6 @@ Do first. [Brief](docs/briefs.md#crafting-profit), which the last task in this f
 - fix: every profession on the crafting page says "We can't work out a profit for any of these recipes here right now" ([what we know](docs/briefs.md#crafting-page-is-empty))
 - catalog: replace the estimated recipe skills with what trainers ask ([what we know](docs/discovery.md#recipe-skill-and-cooldowns))
 
-### What to do with an item
-
-[Brief](docs/briefs.md#what-to-do-with-an-item).
-
-- site: "What should I do with this item?" on the item page: a recommendation, every option, and ticks for reagents I have
-
 ### Depth pricing
 
 [Brief](docs/briefs.md#depth-pricing).

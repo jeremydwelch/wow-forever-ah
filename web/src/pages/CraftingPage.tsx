@@ -5,7 +5,8 @@ import { getCrafts, getProfessions } from '../api/client'
 import type { Craft, Profession } from '../api/types'
 import { ItemIcon } from '../components/ItemIcon'
 import { ItemName } from '../components/ItemName'
-import { FEW_SALES, formatAge, formatCount, formatEvery, formatMoney } from '../lib/format'
+import { formatAge, formatCount, formatEvery, formatMoney } from '../lib/format'
+import { describeSales } from '../lib/sales'
 import { canLearn, describeSkill, parseSkill, SKILLS } from '../lib/skill'
 import { whereToBuy } from '../lib/sources'
 
@@ -155,16 +156,6 @@ function Recipe({ houseId, query, craft }: RecipeProps) {
       </details>
     </li>
   )
-}
-
-const SALES_DAYS = 14
-
-function describeSales({ asking, sold }: Craft): string {
-  if (sold === null) return 'Sales not known yet'
-  if (asking || sold === 0) return 'No recent sales, so this uses the asking price'
-  if (sold < FEW_SALES) return `Rough guess: only ${formatCount(sold)} sold in ${SALES_DAYS} days`
-  if (sold < SALES_DAYS) return `${formatCount(sold)} sold in ${SALES_DAYS} days`
-  return `About ${formatCount(Math.round(sold / SALES_DAYS))} sold a day`
 }
 
 // The sum from sale price to profit, for one craft.
