@@ -81,17 +81,17 @@ FROM derived.market_values WHERE item_id = @item_id AND house_key = @house_key;
 -- What this house lists for at least min_profit copper per unit less than a
 -- vendor pays, with the most to gain first. units and cost cover only the units
 -- that are cheap enough. The ladder ends at the 50 cheapest prices.
-SELECT i.id, i.name, i.quality, i.icon_url, i.sell_price, n.variant_key, n.observed_at,
+SELECT i.id, i.name, i.quality, i.icon_url, i.vendor_pays, n.variant_key, n.observed_at,
        n.ladder_price[1]::bigint AS low, d.units::bigint AS units, d.cost::bigint AS cost
 FROM derived.item_now n
 JOIN catalog.items i ON i.id = n.item_id
 CROSS JOIN LATERAL (
     SELECT sum(l.units) AS units, sum(l.units * l.price) AS cost
     FROM (SELECT unnest(n.ladder_price) AS price, unnest(n.ladder_units) AS units) l
-    WHERE l.price <= i.sell_price - @min_profit::bigint
+    WHERE l.price <= i.vendor_pays - @min_profit::bigint
 ) d
-WHERE n.house_key = @house_key AND n.low <= i.sell_price - @min_profit::bigint
-ORDER BY d.units * i.sell_price - d.cost DESC, i.name, n.variant_key
+WHERE n.house_key = @house_key AND n.low <= i.vendor_pays - @min_profit::bigint
+ORDER BY d.units * i.vendor_pays - d.cost DESC, i.name, n.variant_key
 LIMIT @max_deals;
 
 -- name: ItemPreview :one
@@ -184,7 +184,7 @@ ORDER BY r.id, g.item_id;
 -- name: VendorPrices :many
 -- Some items, with what vendors pay for one (0 if they don't buy it) and ask for
 -- one (0 if they don't sell it).
-SELECT id, name, quality, icon_url, sell_price,
+SELECT id, name, quality, icon_url, vendor_pays,
        COALESCE(CASE WHEN id = ANY(@vendor_items::integer[])
                      THEN purchase_price / GREATEST(purchase_quantity, 1) END, 0)::bigint AS vendor_price
 FROM catalog.items WHERE id = ANY(@item_ids::integer[]);

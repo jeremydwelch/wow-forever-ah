@@ -160,7 +160,7 @@ func (d optionData) trades(markets map[int32]ItemMarket) map[int32]analysis.Trad
 	}
 	for id, i := range d.items {
 		t := out[id]
-		t.VendorAsks, t.VendorPays = nonZero(i.VendorPrice), i.SellPrice
+		t.VendorAsks, t.VendorPays = nonZero(i.VendorPrice), i.VendorPays
 		out[id] = t
 	}
 	return out

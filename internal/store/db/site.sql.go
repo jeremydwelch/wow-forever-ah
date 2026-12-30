@@ -741,17 +741,17 @@ func (q *Queries) SiteReagents(ctx context.Context, arg SiteReagentsParams) ([]S
 }
 
 const vendorDeals = `-- name: VendorDeals :many
-SELECT i.id, i.name, i.quality, i.icon_url, i.sell_price, n.variant_key, n.observed_at,
+SELECT i.id, i.name, i.quality, i.icon_url, i.vendor_pays, n.variant_key, n.observed_at,
        n.ladder_price[1]::bigint AS low, d.units::bigint AS units, d.cost::bigint AS cost
 FROM derived.item_now n
 JOIN catalog.items i ON i.id = n.item_id
 CROSS JOIN LATERAL (
     SELECT sum(l.units) AS units, sum(l.units * l.price) AS cost
     FROM (SELECT unnest(n.ladder_price) AS price, unnest(n.ladder_units) AS units) l
-    WHERE l.price <= i.sell_price - $1::bigint
+    WHERE l.price <= i.vendor_pays - $1::bigint
 ) d
-WHERE n.house_key = $2 AND n.low <= i.sell_price - $1::bigint
-ORDER BY d.units * i.sell_price - d.cost DESC, i.name, n.variant_key
+WHERE n.house_key = $2 AND n.low <= i.vendor_pays - $1::bigint
+ORDER BY d.units * i.vendor_pays - d.cost DESC, i.name, n.variant_key
 LIMIT $3
 `
 
@@ -766,7 +766,7 @@ type VendorDealsRow struct {
 	Name       string
 	Quality    string
 	IconUrl    *string
-	SellPrice  int64
+	VendorPays int64
 	VariantKey string
 	ObservedAt time.Time
 	Low        int64
@@ -791,7 +791,7 @@ func (q *Queries) VendorDeals(ctx context.Context, arg VendorDealsParams) ([]Ven
 			&i.Name,
 			&i.Quality,
 			&i.IconUrl,
-			&i.SellPrice,
+			&i.VendorPays,
 			&i.VariantKey,
 			&i.ObservedAt,
 			&i.Low,
@@ -828,7 +828,7 @@ func (q *Queries) VendorPrice(ctx context.Context, arg VendorPriceParams) (int64
 }
 
 const vendorPrices = `-- name: VendorPrices :many
-SELECT id, name, quality, icon_url, sell_price,
+SELECT id, name, quality, icon_url, vendor_pays,
        COALESCE(CASE WHEN id = ANY($1::integer[])
                      THEN purchase_price / GREATEST(purchase_quantity, 1) END, 0)::bigint AS vendor_price
 FROM catalog.items WHERE id = ANY($2::integer[])
@@ -844,7 +844,7 @@ type VendorPricesRow struct {
 	Name        string
 	Quality     string
 	IconUrl     *string
-	SellPrice   int64
+	VendorPays  int64
 	VendorPrice int64
 }
 
@@ -864,7 +864,7 @@ func (q *Queries) VendorPrices(ctx context.Context, arg VendorPricesParams) ([]V
 			&i.Name,
 			&i.Quality,
 			&i.IconUrl,
-			&i.SellPrice,
+			&i.VendorPays,
 			&i.VendorPrice,
 		); err != nil {
 			return nil, err
