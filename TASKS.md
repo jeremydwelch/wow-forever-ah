@@ -19,7 +19,6 @@ Do first. [Brief](docs/briefs.md#crafting-profit), which the last task in this f
 
 [Brief](docs/briefs.md#what-to-do-with-an-item).
 
-- analysis: what one unit of an item earns by vendor, auction or crafting, following recipes that lead to other recipes
 - api: an item's options, most profit first, with the reagents the visitor already has counted as free
 - site: "What should I do with this item?" on the item page: a recommendation, every option, and ticks for reagents I have
 

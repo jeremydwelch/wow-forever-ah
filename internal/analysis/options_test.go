@@ -1,0 +1,122 @@
+package analysis
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// The items of the test market, named in the wanted results.
+const (
+	cloth int32 = iota + 1
+	bolt
+	bag
+	cord
+	thread
+	pearl
+	rag
+	water
+	air
+)
+
+var optionNames = map[int32]string{bolt: "bolt", bag: "bag", cord: "cord", rag: "rag", water: "water", air: "air"}
+
+func testMarket(have ...int32) Market {
+	p := func(v int64) *int64 { return &v }
+	sold := func(price int64) Product { return Product{Worth: &price, UnitsSold: p(140)} }
+	m := Market{
+		CutPercent: 5,
+		Have:       map[int32]bool{},
+		Trades: map[int32]Trade{
+			cloth:  {Product: sold(20), VendorPays: 13},
+			bolt:   {Product: sold(40), VendorPays: 40},
+			bag:    {Product: sold(200), VendorPays: 200}, // the vendor pays more after the cut
+			cord:   {Product: sold(1000)},
+			thread: {VendorAsks: p(10)},
+			pearl:  {Ladder: []Step{{300, 1}, {600, 5}}},
+			rag:    {Product: Product{Lowest: p(5000)}}, // never sold
+			water:  {Product: sold(100)},
+			air:    {Product: sold(200)},
+		},
+		Uses: map[int32][]Recipe{},
+	}
+	for _, i := range have {
+		m.Have[i] = true
+	}
+	for _, r := range []Recipe{
+		{ID: 1, Product: bolt, Makes: 1, Reagents: []Ingredient{{cloth, 2}}},
+		{ID: 2, Product: bag, Makes: 1, Reagents: []Ingredient{{bolt, 3}, {thread, 3}}},
+		{ID: 3, Product: cord, Makes: 1, Reagents: []Ingredient{{bolt, 1}, {pearl, 2}}},
+		{ID: 4, Product: rag, Makes: 1, Reagents: []Ingredient{{cloth, 1}}},
+		{ID: 5, Product: cloth, Makes: 9, Reagents: []Ingredient{{cloth, 1}}}, // makes more of itself
+		{ID: 6, Product: air, Makes: 1, Reagents: []Ingredient{{water, 1}}},
+		{ID: 7, Product: water, Makes: 3, Reagents: []Ingredient{{air, 1}}},           // a circle that gains each time
+		{ID: 8, Product: cord, Makes: 1, Reagents: []Ingredient{{water, 1}, {99, 1}}}, // 99 isn't for sale
+		{ID: 9, Product: 98, Makes: 1, Reagents: []Ingredient{{water, 1}}},            // 98 can't be sold
+	} {
+		for _, in := range r.Reagents {
+			m.Uses[in.Item] = append(m.Uses[in.Item], r)
+		}
+	}
+	return m
+}
+
+// describeOption writes an option such as "bolt > bag > vendor 28.33".
+func describeOption(o Option) string {
+	var parts []string
+	for _, c := range o.Crafts {
+		parts = append(parts, optionNames[c.Recipe.Product])
+	}
+	switch {
+	case o.Vendor:
+		parts = append(parts, "vendor")
+	case o.Asking:
+		parts = append(parts, "asking")
+	default:
+		parts = append(parts, "auction")
+	}
+	return fmt.Sprintf("%s %.2f", strings.Join(parts, " > "), o.Each)
+}
+
+func TestOptions(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		item int32
+		have []int32
+		want []string
+	}{
+		// The cord earns 950 - 900 for two pearls, the bag 200 - 30 for three bolts.
+		{"best first, with the best use of what's made", bolt, nil,
+			[]string{"bag > vendor 56.67", "cord > auction 50.00", "vendor 40.00", "auction 38.00"}},
+		{"a reagent the visitor has is free", bolt, []int32{pearl},
+			[]string{"cord > auction 950.00", "bag > vendor 56.67", "vendor 40.00", "auction 38.00"}},
+		{"a chain, and never sold comes last", cloth, nil,
+			[]string{"bolt > bag > vendor 28.33", "auction 19.00", "vendor 13.00", "rag > asking 4750.00"}},
+		{"a circle ends, and other recipes can't be made or sold", water, nil,
+			[]string{"air > auction 190.00", "auction 95.00"}},
+		{"nothing to do", 99, nil, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []string
+			for _, o := range testMarket(tt.have...).Options(tt.item) {
+				got = append(got, describeOption(o))
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("got  %q\nwant %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestOptionsListWhatToBuy(t *testing.T) {
+	best := testMarket(thread).Options(bolt)[0].Crafts[0].Others
+	if want := []Bought{{Ingredient: Ingredient{thread, 3}, Have: true}}; !slices.Equal(best, want) {
+		t.Errorf("have thread: got %+v, want %+v", best, want)
+	}
+	cords := testMarket().Options(bolt)[1].Crafts[0].Others
+	want := []Bought{{Ingredient: Ingredient{pearl, 2}, Purchase: Purchase{AuctionUnits: 2, AuctionCost: 900}}}
+	if !slices.Equal(cords, want) {
+		t.Errorf("pearls: got %+v, want %+v", cords, want)
+	}
+}
