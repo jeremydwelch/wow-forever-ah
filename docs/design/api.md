@@ -20,8 +20,8 @@ Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
 - **Search** returns up to 25 items this house has or had, the most listed first.
 - **Crafts:** profits are the analyzer's (`craft_profits`). The API works out what each reagent costs for
   one craft, with the same code, from current prices. Cooldowns come from
-  `internal/catalog/cooldowns.json`. The skill to learn a recipe comes from the tooltip of the item
-  that teaches it, or is an estimate from `internal/catalog/recipe_skills.json`.
+  `internal/catalog/cooldowns.json`. The skill to learn a recipe comes
+  from `internal/catalog/recipe_skills.json`, where some are estimates.
 - **History** leaves out hours and days without data. 0 units means none were listed.
 - **Password:** until launch, everything but `POST /api/login` answers 401 without the
   session cookie, which login sets for 90 days. The cookie is derived from the password

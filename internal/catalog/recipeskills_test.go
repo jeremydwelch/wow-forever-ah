@@ -2,21 +2,30 @@ package catalog
 
 import "testing"
 
-func TestEstimatedSkills(t *testing.T) {
-	skills, err := EstimatedSkills()
+func TestRecipeSkills(t *testing.T) {
+	skills, err := RecipeSkills()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for id, skill := range skills {
-		if skill < 1 {
-			t.Errorf("recipe %d: skill %d", id, skill)
+	for id, s := range skills {
+		if s.Level < 1 || s.Level > 300 && !s.Estimated {
+			t.Errorf("recipe %d: %+v", id, s)
 		}
 	}
-	const truesilver, unknown = 6021, 1 // Truesilver turns yellow at 240
-	if got := skills[truesilver]; got != 220 {
-		t.Errorf("Truesilver: got %d, want 220", got)
+	for _, tt := range []struct {
+		name string
+		id   int32
+		want Skill
+	}{
+		{"Transmute: Mithril to Truesilver, from a scroll", 6021, Skill{Level: 225}},
+		{"Heavy Silk Bandage, whose book names the skill tier", 4415, Skill{Level: 180}},
+		{"Healing Potion, only from trainers, yellow at 135", 54193, Skill{Level: 115, Estimated: true}},
+	} {
+		if got := skills[tt.id]; got != tt.want {
+			t.Errorf("%s: got %+v, want %+v", tt.name, got, tt.want)
+		}
 	}
-	if got, ok := skills[unknown]; ok {
-		t.Errorf("a recipe not in the list: got %d", got)
+	if got, ok := skills[1]; ok {
+		t.Errorf("a recipe that doesn't exist: got %+v", got)
 	}
 }

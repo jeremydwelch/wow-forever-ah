@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-30 | Skills to learn recipes come from the game client's tables only, in a file, not from the API or EG Link | The client has every scroll, so it covers 1,680 recipes where the API's items covered 680, and agrees with all 737 of them. EG Link has trainers' skills too, but the owner doesn't want to use it for now |
 | 2026-12-30 | The crafting page estimates the skill for recipes no item teaches, marked "about" | Only trainers know the real one. A filter that is often 5 to 25 off is still useful, and real numbers can replace the list later |
 | 2026-12-30 | Recipe cooldowns are a hand-kept list, taken from the game client's tables | Blizzard's API doesn't have them, and only 15 recipes do. A game update can change them: check the list against a new client build ([how](discovery.md#recipe-skill-and-cooldowns)) |
 | 2026-12-30 | "What should I do with this item?" greys out options with no sales behind their price, lists them last and never recommends them | One silly listing would win. A confidence rating for everything sold at auction comes later |
