@@ -175,8 +175,22 @@ func itemDayRow(houseKey int16, day pgtype.Date, k analysis.Key, f analysis.DayF
 		Units: f.Units, UnitsNearLow: f.UnitsNearLow, UnitsNew: f.UnitsNew, Listings: f.Listings,
 		HoursListed: dayHours(f.HoursListed),
 	}
+	row.LowP25, row.LowP75 = f.LowP25, f.LowP75
+	addDepth(&row, f)
 	addSales(&row, f.Sales)
 	return row
+}
+
+// addDepth leaves the units out for an item with one price, as most have: they
+// would only repeat units_near_low.
+func addDepth(row *db.InsertItemDaysParams, f analysis.DayFacts) {
+	d := f.Depth
+	row.PriceSteps = &d.Steps
+	if !f.SeveralPrices {
+		return
+	}
+	row.Units2pct, row.Units5pct, row.Units25pct = &d.Within2, &d.Within5, &d.Within25
+	row.Units50pct, row.Units100pct, row.UnitsLargest = &d.Within50, &d.Within100, &d.Largest
 }
 
 func addSales(row *db.InsertItemDaysParams, s analysis.Sales) {

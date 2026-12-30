@@ -4,7 +4,7 @@ import "github.com/jeremydwelch/wow-forever-ah/internal/auction"
 
 // Version is raised when the logic here changes, so stored rows say which
 // logic made them. 0 is taken: it marks rows to rebuild.
-const Version int16 = 2
+const Version int16 = 3
 
 // HourFacts is what one item did in one hour.
 type HourFacts struct {
