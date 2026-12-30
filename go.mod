@@ -3,7 +3,7 @@ module github.com/jeremydwelch/wow-forever-ah
 go 1.26.12
 
 require (
-	github.com/jackc/pgx/v5 v5.14.0
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/pressly/goose/v3 v3.30.2
 )
 
