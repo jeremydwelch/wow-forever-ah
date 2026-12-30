@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -70,7 +71,10 @@ func TestItem(t *testing.T) {
 		ItemClass: Ref{7, "Trade Goods"}, ItemSubclass: Ref{5, "Cloth"}, Level: 40, IsStackable: true,
 		SellPrice: 1000, PurchasePrice: 4000, PurchaseQuantity: 1, Media: &Ref{ID: 10285},
 	}
-	want.Doc = got.Doc
+	if !strings.Contains(string(got.Preview), `"crafting_reagent"`) {
+		t.Errorf("preview = %s", got.Preview)
+	}
+	want.Doc, want.Preview = got.Doc, got.Preview
 	if !reflect.DeepEqual(*got, want) {
 		t.Errorf("got  %+v\nwant %+v", *got, want)
 	}

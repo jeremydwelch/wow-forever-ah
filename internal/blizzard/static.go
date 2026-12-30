@@ -83,6 +83,8 @@ type ItemDoc struct {
 	PurchasePrice    int64    `json:"purchase_price"`
 	PurchaseQuantity int64    `json:"purchase_quantity"`
 	Media            *Ref     `json:"media"`
+	// Preview is what the game's tooltip shows, kept as sent; nil if absent.
+	Preview json.RawMessage `json:"preview_item"`
 }
 
 // ProfessionIndexDoc is /data/wow/profession/index.

@@ -108,7 +108,7 @@ are commodities hasn't been counted.
 - `derived.flip_deals` and `derived.craft_profits` come with those features.
 
 Catalog and app:
-- `catalog.items` (id, name, quality, class, subclass, icon_url, vendor_sell_price, purchase_price, purchase_quantity, is_commodity, source_namespace, static_build, fetched_at), `catalog.professions`, `catalog.skill_tiers`, `catalog.recipes` (id, name, profession, skill tier, crafted_item_id, crafted_quantity), `catalog.recipe_reagents` (recipe_id, item_id, quantity); all tagged with the `static_build` they came from
+- `catalog.items` (id, name, quality, class, subclass, icon_url, vendor_sell_price, purchase_price, purchase_quantity, is_commodity, preview, source_namespace, static_build, fetched_at), `catalog.professions`, `catalog.skill_tiers`, `catalog.recipes` (id, name, profession, skill tier, crafted_item_id, crafted_quantity), `catalog.recipe_reagents` (recipe_id, item_id, quantity); all tagged with the `static_build` they came from
 - `app.house_rulesets` (house_id, ruleset_id, confirmed_by, confirmed_at). Admin-editable, because the API doesn't say which ruleset a house belongs to; confirmed in game. Holds only Normal; the site's picker uses `web/src/lib/house.ts` instead.
 - `app.settings` (AH cut %, deposit rules, thresholds; per-house overrides), `app.commands`
 

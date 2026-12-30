@@ -1,6 +1,7 @@
 package catalogsync
 
 import (
+	"encoding/json"
 	"errors"
 	"math"
 	"reflect"
@@ -17,9 +18,17 @@ func TestToItem(t *testing.T) {
 	}
 	want := catalog.Item{ID: 10285, Name: "Shadow Silk", Quality: "COMMON", ClassID: 7, Class: "Trade Goods",
 		SubclassID: 5, Subclass: "Cloth", ItemLevel: 40, Stackable: true, SellPrice: 1000, PurchasePrice: 4000,
-		PurchaseQuantity: 1, IconURL: "https://icon", Namespace: forever, Build: build1}
-	if got != want {
+		PurchaseQuantity: 1, IconURL: "https://icon", Preview: json.RawMessage(`{}`), Namespace: forever, Build: build1}
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+func TestPreview(t *testing.T) {
+	for in, want := range map[string]string{"": "{}", "null": "{}", `{"name":"x"}`: `{"name":"x"}`} {
+		if got := string(preview(json.RawMessage(in))); got != want {
+			t.Errorf("preview(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
 

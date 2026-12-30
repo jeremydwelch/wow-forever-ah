@@ -1,5 +1,7 @@
 package catalog
 
+import "encoding/json"
+
 // Item is one item's static data, as stored in catalog.items.
 type Item struct {
 	ID               int32
@@ -15,8 +17,9 @@ type Item struct {
 	SellPrice        int64 // copper
 	PurchasePrice    int64 // copper, for PurchaseQuantity items
 	PurchaseQuantity int32
-	IconURL          string // "" until the media lookup succeeds
-	Namespace        string // which static namespace answered
+	IconURL          string          // "" until the media lookup succeeds
+	Preview          json.RawMessage // the API's preview_item (tooltip contents); {} if it sent none
+	Namespace        string          // which static namespace answered
 	Build            string
 }
 
