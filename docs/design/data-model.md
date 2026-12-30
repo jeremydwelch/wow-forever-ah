@@ -43,7 +43,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 
 ## Derived layer: rebuildable
 
-The tables exist (migrations 00008 to 00010), but the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
+The tables exist (migrations 00008 to 00011), but the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
 sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
 `item.modifiers` aren't part of it, because we don't know what they mean yet.
 
@@ -70,6 +70,8 @@ are commodities hasn't been counted.
 | `low_p25`, `low_p75`: how much the hourly low moved | no | no | the hourly lows a quarter and three quarters of the way up |
 | `units_2pct`, `_5pct`, `_25pct`, `_50pct`, `_100pct` (within that much of the lowest price), `units_largest` (at the price with the most units), `price_steps` (different prices) | no | no | median of the hours it was listed |
 | `units_new` | no | yes | total |
+| `units_undercut`: newly listed below the previous hour's lowest price; `hours_undercut`: in how many hours | no | no | total |
+| `low_00`, `low_06`, `low_12`, `low_18` and `sold_00` to `sold_18`: the lowest price and units sold in each 6 hours of the local day, by starting hour | no | no | median of the block's hourly lows; total, NULL if none sold |
 | `sold_units`, `unsold_units`, `unknown_units` | no | yes, plus `sold_value` | total, plus `unsold_value` |
 | `sold_prices[]`, `sold_at_price[]`: units sold at each price | no | no | yes |
 | `sold_sure_units` (a commodity listing shrank), `sell_hours_median` | no | no | yes |
@@ -92,6 +94,8 @@ are commodities hasn't been counted.
   | Fact | Bytes a row |
   |---|---|
   | Depth and spread of the lows | 74, or 24 for an item with one price |
+  | Undercuts | 15 |
+  | 6-hour blocks | 63, or 42 for an item that sold in one block |
 - **Hours out of stock** is the house's hours of data that day minus `hours_listed`.
 - **`house_hours`** (house_key, observed_at, snapshot_id, analysis_version) and
   **`house_days`** (house_key, day, regular_hours, commodity_hours, analysis_version,

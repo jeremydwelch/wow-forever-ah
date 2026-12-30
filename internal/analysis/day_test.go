@@ -90,6 +90,14 @@ func TestDayLowSpread(t *testing.T) {
 	}
 }
 
+func TestDayUndercut(t *testing.T) {
+	some, more := hour(10, 9, 1), hour(10, 9, 1)
+	some.UnitsUndercut, more.UnitsUndercut = 3, 4
+	if d, _ := Day([]Sample{some, hour(10, 9, 1), more}, nil); d.UnitsUndercut != 7 || d.HoursUndercut != 2 {
+		t.Errorf("got %d units in %d hours, want 7 in 2", d.UnitsUndercut, d.HoursUndercut)
+	}
+}
+
 func TestDayDepth(t *testing.T) {
 	one, two, three := hour(10, 5, 1), hour(10, 5, 2), hour(10, 5, 3)
 	one.Depth = Depth{Within2: 5, Within100: 5, Largest: 5, Steps: 1}

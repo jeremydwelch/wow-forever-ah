@@ -55,6 +55,7 @@ type Exit struct {
 	Outcome    Outcome
 	Confidence Confidence
 	Listed     time.Duration // from first seen until found gone or smaller; 0 if its age is unknown
+	Block      int           // of the local day it was found gone in, for Day
 }
 
 // Moment is one house's listings of one kind in an ok snapshot, by ID.
@@ -189,10 +190,7 @@ func lowestStayed(previous, current Moment) map[Key]int64 {
 		if !ok {
 			continue
 		}
-		k := KeyOf(l)
-		if low, seen := out[k]; !seen || price < low {
-			out[k] = price
-		}
+		keepLowest(out, KeyOf(l), price)
 	}
 	return out
 }
