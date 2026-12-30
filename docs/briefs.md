@@ -62,12 +62,14 @@ down 2026-12-30: check against the code before you start.
 - **Cost (built, `analysis.BuyReagents`):** for each reagent, the units listed below its
   vendor price (vendor list only), up the price steps, then the rest from the vendor. So
   each further craft can cost a little more. Too few for sale means no cost, not a guess.
-- **Sale price:** the lower of worth and the lowest listing now. Without worth, the lowest
-  listing, labelled as an asking price. Then take off the cut: 5%, or 15% at Blackwater.
-  The deposit is left out until its formula is known, and the page says so.
-- **Rank** by profit a day: the profit on the crafts the market buys in a day, at that
-  cost. One crafter's share of those sales is a setting. Nothing is measured yet, so it
-  starts at 25%, Booty Bay Broker's guess; [sell odds](#sell-odds) replace it.
+- **Sale price (built, `analysis.ProfitOf`):** the lower of worth and the lowest listing
+  now. Without worth, the lowest listing, labelled as an asking price. Then take off the
+  cut: 5%, or 15% at Blackwater. The deposit is left out until its formula is known, and
+  the page says so.
+- **Rank** by profit a day (built, same function): the profit on the crafts the market
+  buys in a day, at that cost, leaving out crafts that would lose money. One crafter's
+  share of those sales is a setting. Nothing is measured yet, so it starts at 25%, Booty
+  Bay Broker's guess; [sell odds](#sell-odds) replace it.
 - **Show** for each recipe: profit for one craft, how many crafts stay profitable, each
   reagent's cost and whether to buy it at auction or a vendor, how many the product sells
   a day, and "rough guess" where worth has under 5 sales.
