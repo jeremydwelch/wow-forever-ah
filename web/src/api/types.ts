@@ -95,8 +95,10 @@ export interface Craft {
   cost: number // of one craft's reagents
   profit: number // on one craft; negative is a loss
   profitable: number // how many crafts in a row each earn something, up to 1000
-  perDay: number | null // profit on one crafter's share of a day's sales; null = not worked out
+  perDay: number | null // profit on one crafter's share of a day's sales, or fewer with a cooldown; null = not worked out
   reagents: CraftBuy[]
+  // How long to wait between crafts. When shared, the other shared recipes have to wait too.
+  cooldown: { minutes: number; shared: boolean } | null
 }
 
 // The cheapest way to buy a reagent for one craft.

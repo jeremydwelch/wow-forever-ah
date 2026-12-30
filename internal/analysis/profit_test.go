@@ -3,6 +3,7 @@ package analysis
 import (
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestProfitOf(t *testing.T) {
@@ -31,6 +32,10 @@ func TestProfitOf(t *testing.T) {
 		{"one and a half crafts pay for two crafts' reagents", Product{Makes: 1, Worth: p(100), UnitsSold: p(oneADay * 3 / 2)},
 			[]Reagent{{PerCraft: 1, Ladder: []Step{{10, 1}, {50, 1}}}}, terms,
 			&Profit{SalePrice: 100, PerCraft: 85, Crafts: 2, PerDay: p((85 + 45) * 3 / 4)}},
+		{"a cooldown of two days", Product{Makes: 1, Worth: p(100), UnitsSold: p(10 * oneADay), Cooldown: 48 * time.Hour}, climbing, terms,
+			&Profit{SalePrice: 100, PerCraft: 85, Crafts: 3, PerDay: p(42)}},
+		{"sells slower than its cooldown", Product{Makes: 1, Worth: p(100), UnitsSold: p(oneADay), Cooldown: time.Hour}, climbing, terms,
+			&Profit{SalePrice: 100, PerCraft: 85, Crafts: 3, PerDay: p(85)}},
 		{"neutral house", Product{Makes: 1, Worth: p(100), UnitsSold: p(oneADay)}, vendor, Terms{CutPercent: 15, SharePercent: 25},
 			&Profit{SalePrice: 100, PerCraft: 70, Crafts: maxCrafts, PerDay: p(70)}},
 		{"a loss", Product{Makes: 1, Worth: p(10), UnitsSold: p(oneADay)}, vendor, terms,

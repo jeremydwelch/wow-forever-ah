@@ -5,7 +5,7 @@ import { getCrafts, getProfessions } from '../api/client'
 import type { Craft, CraftBuy, Profession } from '../api/types'
 import { ItemIcon, ItemName } from '../components/ItemIcon'
 import { ItemLink } from '../components/ItemTooltip'
-import { FEW_SALES, formatAge, formatCount, formatMoney } from '../lib/format'
+import { FEW_SALES, formatAge, formatCount, formatEvery, formatMoney } from '../lib/format'
 
 const MOST_CRAFTS = 1000 // where the analyzer stops counting
 
@@ -28,7 +28,8 @@ function Method() {
         <li>The sale price is what the item sold for lately, or the lowest listing now if that's less.</li>
         <li>The auction house's cut is taken off, but not the deposit, which we can't work out yet.</li>
         <li>Profit a day assumes you make a quarter of the item's sales. That share is a guess.</li>
-        <li>We don't know which recipes have a cooldown, or the skill they need.</li>
+        <li>A recipe with a cooldown counts for one character who crafts it each time it's ready.</li>
+        <li>We don't know the skill a recipe needs.</li>
         <li>For 30 recipes that use an enchanting essence, the game's data doesn't say how many, so their cost is too low.</li>
       </ul>
     </details>
@@ -113,7 +114,9 @@ function Recipe({ houseId, professionId, craft }: RecipeProps) {
           </span>
           <span className="price">
             {craft.perDay === null ? 'Not known yet' : `${formatMoney(craft.perDay)} a day`}
-            <span className="note">{formatMoney(craft.profit)} a craft</span>
+            <span className="note">
+              {formatMoney(craft.profit)} a craft{craft.cooldown && `, ${formatEvery(craft.cooldown.minutes)}`}
+            </span>
           </span>
         </summary>
         {open && <Breakdown houseId={houseId} professionId={professionId} craft={craft} />}
@@ -174,6 +177,9 @@ function Breakdown({ houseId, professionId, craft }: RecipeProps) {
         </tbody>
       </table>
       <p className="note">{describeSupply(craft.profitable)}</p>
+      {craft.cooldown?.shared && (
+        <p className="note">Most transmutes share a cooldown: after one, the others have to wait too. So don't add up their profits.</p>
+      )}
       <ItemLink item={craft.product} to={`/houses/${houseId}/items/${craft.product.id}`} state={back}>
         Prices and history of {craft.product.name}
       </ItemLink>

@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-30 | Recipe cooldowns are a hand-kept list, taken from the game client's tables | Blizzard's API doesn't have them, and only 15 recipes do. A game update can change them: check the list against a new client build ([how](discovery.md#recipe-skill-and-cooldowns)) |
 | 2026-12-30 | "What should I do with this item?" greys out options with no sales behind their price, lists them last and never recommends them | One silly listing would win. A confidence rating for everything sold at auction comes later |
 | 2026-12-30 | Crafting profit is built before flips and the other new features | The owner wants to know what to craft and sell. Flips still wait for the deposit formula |
 | 2026-12-30 | Each day's worth is kept in its own table, not on `item_days` | A reprocess rewrites `item_days`, which would replace what the site showed with hindsight. Cost: about 90 bytes more per item and day |

@@ -21,6 +21,10 @@ func (r *run) craftProfits(ctx context.Context, houses []int16) error {
 	if err != nil {
 		return err
 	}
+	cooldowns, err := catalog.Cooldowns()
+	if err != nil {
+		return err
+	}
 	recipes, err := r.derived.CraftRecipes(ctx, vendorItems)
 	if err != nil {
 		return fmt.Errorf("reading recipes: %w", err)
@@ -37,7 +41,7 @@ func (r *run) craftProfits(ctx context.Context, houses []int16) error {
 		}
 		var profits map[int32]analysis.Profit
 		if !observedAt.IsZero() { // worth alone, without current prices, is out of date
-			profits = profitsOf(recipes, markets, termsFor(factions[key]))
+			profits = profitsOf(recipes, cooldowns, markets, termsFor(factions[key]))
 		}
 		if err := r.derived.ReplaceCraftProfits(ctx, key, observedAt, profits); err != nil {
 			return err
@@ -71,7 +75,7 @@ func recipeItems(recipes []store.CraftRecipe) []int32 {
 }
 
 // profitsOf returns the profit of each recipe whose cost and sale price are known.
-func profitsOf(recipes []store.CraftRecipe, markets map[int32]store.ItemMarket, terms analysis.Terms) map[int32]analysis.Profit {
+func profitsOf(recipes []store.CraftRecipe, cooldowns map[int32]catalog.Cooldown, markets map[int32]store.ItemMarket, terms analysis.Terms) map[int32]analysis.Profit {
 	out := map[int32]analysis.Profit{}
 	for _, recipe := range recipes {
 		reagents := make([]analysis.Reagent, len(recipe.Reagents))
@@ -79,7 +83,10 @@ func profitsOf(recipes []store.CraftRecipe, markets map[int32]store.ItemMarket, 
 			reagents[i] = analysis.Reagent{PerCraft: g.PerCraft, Ladder: markets[g.ItemID].Ladder, Vendor: g.Vendor}
 		}
 		m := markets[recipe.ProductID]
-		product := analysis.Product{Makes: recipe.Makes, Worth: m.Worth, Lowest: m.Low, UnitsSold: m.UnitsSold}
+		product := analysis.Product{
+			Makes: recipe.Makes, Worth: m.Worth, Lowest: m.Low, UnitsSold: m.UnitsSold,
+			Cooldown: cooldowns[recipe.ID].Duration(),
+		}
 		if p, ok := analysis.ProfitOf(product, reagents, terms); ok {
 			out[recipe.ID] = p
 		}

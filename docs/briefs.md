@@ -68,7 +68,7 @@ down 2026-12-30: check against the code before you start.
   the page says so.
 - **Rank** by profit a day (built, same function): the profit on the crafts the market
   buys in a day, at that cost, leaving out crafts that would lose money. One crafter's
-  share of those sales is a setting. Nothing is measured yet, so it starts at 25%, Booty
+  share of those sales is a setting. A cooldown caps the crafts, for one character. Nothing is measured yet, so it starts at 25%, Booty
   Bay Broker's guess; [sell odds](#sell-odds) replace it.
 - **Saved (built, `derived.craft_profits`):** all of the above, for each house, each run.
   Nine recipes make a random number, such as 1 to 5 bombs; they count as the average,
@@ -76,8 +76,8 @@ down 2026-12-30: check against the code before you start.
 - **Show (built, the crafting page)** for each recipe: profit for one craft, how many crafts stay profitable, each
   reagent's cost and whether to buy it at auction or a vendor, how many the product sells
   a day, and "rough guess" where worth has under 5 sales.
-- **Not known:** cooldowns and the skill a recipe needs aren't in `catalog`; check what
-  the API has. A product with random bonus stats has no single worth. 30 recipes have a
+- **Not known:** the skill a recipe needs. The API has it only on recipe scrolls, for about
+  690 of 2,312 recipes ([what we found](discovery.md#recipe-skill-and-cooldowns)). A product with random bonus stats has no single worth. 30 recipes have a
   reagent left out ([why](decisions.md)), so their cost is too low.
 - **Left out:** crafting a reagent instead of buying it, and which recipes a character
   knows. The site only remembers the visitor's professions, in the browser.

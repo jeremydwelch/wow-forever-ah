@@ -1,6 +1,10 @@
 package analysis
 
-import "sort"
+import (
+	"math"
+	"sort"
+	"time"
+)
 
 // maxCrafts is where counting profitable crafts stops: reagents that only come
 // from a vendor never run out.
@@ -8,10 +12,11 @@ const maxCrafts = 1000
 
 // Product is what a recipe makes and how it sells.
 type Product struct {
-	Makes     int64  // units one craft makes
-	Worth     *int64 // MarketValue.SaleMedian; nil if none sold
-	Lowest    *int64 // lowest price now; nil if none is listed
-	UnitsSold *int64 // over MarketDays days; nil if sales weren't worked out
+	Makes     int64         // units one craft makes
+	Worth     *int64        // MarketValue.SaleMedian; nil if none sold
+	Lowest    *int64        // lowest price now; nil if none is listed
+	UnitsSold *int64        // over MarketDays days; nil if sales weren't worked out
+	Cooldown  time.Duration // between two crafts; 0 if there's none
 }
 
 // SalePrice returns the price to expect for one unit: what it's worth, or the
@@ -41,7 +46,7 @@ type Profit struct {
 	Asking    bool   // SalePrice is only an asking price
 	PerCraft  int64  // for the first craft, which has the cheapest reagents; negative is a loss
 	Crafts    int64  // how many crafts in a row each earn something, up to maxCrafts
-	PerDay    *int64 // for the crafter's share of a day's sales; nil if sales weren't worked out
+	PerDay    *int64 // for the crafter's share of a day's sales, or fewer with a cooldown; nil if sales weren't worked out
 }
 
 // ProfitOf works out a recipe's profit. False means the sale price or the cost
@@ -85,17 +90,18 @@ func profitableCrafts(reagents []Reagent, earned int64) int64 {
 }
 
 // dayProfit returns the profit on the crafter's share of a day's sales, making no
-// more than the crafts that pay. The share can be a part of a craft: an item
-// that sells once a week still earns something a day. Reagents are priced for
-// whole crafts, rounded up.
+// more than the crafts that pay or the cooldown allows. That can be a part of a
+// craft: an item that sells once a week still earns something a day. Reagents
+// are priced for whole crafts, rounded up.
 func dayProfit(product Product, reagents []Reagent, terms Terms, earned, crafts int64) int64 {
-	sold := *product.UnitsSold * terms.SharePercent
-	perCraft := MarketDays * 100 * product.Makes // sold / perCraft = crafts a day
-	batch := min(divUp(sold, perCraft), crafts)
+	perDay := float64(*product.UnitsSold*terms.SharePercent) / float64(MarketDays*100*product.Makes)
+	if product.Cooldown > 0 {
+		perDay = min(perDay, float64(24*time.Hour)/float64(product.Cooldown))
+	}
+	batch := min(int64(math.Ceil(perDay)), crafts)
 	if batch == 0 {
 		return 0
 	}
 	profit, _ := profitFor(reagents, batch, earned)
-	perDay := min(float64(sold)/float64(perCraft), float64(batch))
-	return int64(float64(profit) * perDay / float64(batch))
+	return int64(float64(profit) * min(perDay, float64(batch)) / float64(batch))
 }

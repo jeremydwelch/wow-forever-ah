@@ -26,18 +26,19 @@ type Crafts struct {
 
 // Craft is a recipe and what it earns, without the deposit.
 type Craft struct {
-	RecipeID   int32      `json:"recipeId"`
-	Product    ItemBase   `json:"product"`
-	Makes      int64      `json:"makes"`      // units one craft makes
-	Varies     bool       `json:"varies"`     // makes is an average
-	SalePrice  int64      `json:"salePrice"`  // expected per unit, before the auction house's cut
-	Asking     bool       `json:"asking"`     // nothing sold, so salePrice is only what sellers ask
-	Sold       *int64     `json:"sold"`       // units of the product, over 14 finished days; null if not worked out
-	Cost       int64      `json:"cost"`       // of one craft's reagents
-	Profit     int64      `json:"profit"`     // on one craft; negative is a loss
-	Profitable int32      `json:"profitable"` // how many crafts in a row each earn something, up to 1000
-	PerDay     *int64     `json:"perDay"`     // profit on one crafter's share of a day's sales; null if not worked out
-	Reagents   []CraftBuy `json:"reagents"`
+	RecipeID   int32             `json:"recipeId"`
+	Product    ItemBase          `json:"product"`
+	Makes      int64             `json:"makes"`      // units one craft makes
+	Varies     bool              `json:"varies"`     // makes is an average
+	SalePrice  int64             `json:"salePrice"`  // expected per unit, before the auction house's cut
+	Asking     bool              `json:"asking"`     // nothing sold, so salePrice is only what sellers ask
+	Sold       *int64            `json:"sold"`       // units of the product, over 14 finished days; null if not worked out
+	Cost       int64             `json:"cost"`       // of one craft's reagents
+	Profit     int64             `json:"profit"`     // on one craft; negative is a loss
+	Profitable int32             `json:"profitable"` // how many crafts in a row each earn something, up to 1000
+	PerDay     *int64            `json:"perDay"`     // profit on one crafter's share of a day's sales, or fewer with a cooldown; null if not worked out
+	Reagents   []CraftBuy        `json:"reagents"`
+	Cooldown   *catalog.Cooldown `json:"cooldown"` // null if there's none
 }
 
 // CraftBuy is the cheapest way to buy a reagent for one craft.
@@ -72,6 +73,10 @@ func (s *Site) Crafts(ctx context.Context, houseID, professionID int32) (*Crafts
 	if err != nil {
 		return nil, err
 	}
+	cooldowns, err := catalog.Cooldowns()
+	if err != nil {
+		return nil, err
+	}
 	out := &Crafts{Crafts: make([]Craft, 0, len(rows))}
 	for _, r := range rows {
 		// The analyzer saves prices just before profits, so for a moment a reagent
@@ -86,9 +91,17 @@ func (s *Site) Crafts(ctx context.Context, houseID, professionID int32) (*Crafts
 			Product:  ItemBase{ID: r.ProductID, Name: r.Name, Quality: r.Quality, IconURL: r.IconUrl},
 			Makes:    r.Makes, Varies: r.MakesVaries, SalePrice: r.SalePrice, Asking: r.Asking, Sold: r.UnitsSold,
 			Cost: totalCost(reagents), Profit: r.PerCraft, Profitable: r.Crafts, PerDay: r.PerDay, Reagents: reagents,
+			Cooldown: cooldownOf(cooldowns, r.RecipeID),
 		})
 	}
 	return out, nil
+}
+
+func cooldownOf(cooldowns map[int32]catalog.Cooldown, recipe int32) *catalog.Cooldown {
+	if c, ok := cooldowns[recipe]; ok {
+		return &c
+	}
+	return nil
 }
 
 func totalCost(buys []CraftBuy) int64 {
