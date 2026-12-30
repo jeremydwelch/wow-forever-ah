@@ -146,6 +146,45 @@ func TestDayBlocks(t *testing.T) {
 	}
 }
 
+type endingRow struct {
+	Item     int32
+	Codes    []int16
+	Units    []int64
+	Relisted int64
+}
+
+// Day 1 starts at hour 2. What leaves then was listed the day before, when
+// another listing was the cheapest.
+func TestDayEndings(t *testing.T) {
+	e := newEnv(t)
+	e.scrape(e.horde, auction.KindCommodity, 0, auction.StatusOK, cloth(1, 20, 50), wool(9, 1, 70))
+	e.scrape(e.horde, auction.KindCommodity, 1, auction.StatusOK, cloth(1, 20, 50), cloth(2, 10, 54), wool(9, 1, 70), wool(8, 6, 60))
+	e.scrape(e.horde, auction.KindCommodity, 2, auction.StatusOK, cloth(2, 10, 54), wool(9, 1, 70), wool(7, 6, 59))
+	e.scrape(e.horde, auction.KindCommodity, 3, auction.StatusOK, wool(9, 1, 70), wool(7, 6, 59))
+	e.scrape(e.horde, auction.KindCommodity, 26, auction.StatusOK)
+	e.run()
+
+	rows, err := e.owner.Query(context.Background(), `
+		SELECT item_id, ending_codes, ending_units, relisted_units FROM derived.item_days
+		WHERE day = $1::date + 1 ORDER BY 1`, e.start.In(e.zone).Format(time.DateOnly))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowToStructByPos[endingRow])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []endingRow{
+		// Listing 1 was there from the start, so its age is unknown. 2 was posted 8% above it.
+		{2589, []int16{1322, 3000}, []int64{10, 20}, 0},
+		// 8 was the cheapest, and came back as 7 for less.
+		{2592, []int16{1112}, []int64{6}, 6},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}
+
 // Depth is only stored for items that had several prices.
 func TestDayDepth(t *testing.T) {
 	e := newEnv(t)

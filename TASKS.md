@@ -23,7 +23,6 @@ Do first. One [brief](docs/briefs.md#crafting-profit) covers all of these; the l
 
 Nothing is lost if these are merged and reprocessed by about 2027-01-20; after that, a day for each day late. [Brief](docs/briefs.md#facts-to-record).
 
-- analyzer: record how listings ended by price, age and duration, and suspected relists
 - analyzer: keep each day's worth as it was shown, for the backtest
 
 ### Depth pricing

@@ -98,8 +98,9 @@ auction that expires 17:15–18:15.
 - A listing posted and sold between two snapshots is never seen, so sales are
   undercounted.
 - A seller who cancels the cheapest listing to repost it counts as a sale. Regular
-  `sold` is low for that reason. Possible fix, once measured: `unknown` when a new
-  listing of the same item and quantity appears slightly cheaper in the same hour.
+  `sold` is low for that reason. `item_days.relisted_units` counts the sales for which the
+  same item and quantity was listed again in the same hour for no more. Possible fix, once
+  that's measured: make them `unknown`.
 - A sale in the hour a listing would expire counts as `not_sold`. This hits 2-hour
   auctions hardest: they're seen only once or twice.
 - An outcome is final once written, so a reprocess gives the same answer. If an `ok`

@@ -28,7 +28,7 @@ func TestPasses(t *testing.T) {
 		{"nothing", nil, nil},
 		{"today first, then the oldest", []work{add(1, 8, true, 1), add(1, 7, true, 1), add(1, 9, false, 1)}, []string{"9:1", "7:1", "8:1"}},
 		{"houses share a day", []work{add(2, 7, true, 1), add(1, 7, true, 1), add(1, 8, true, 1)}, []string{"7:1,2", "8:1"}},
-		{"up to the limit", []work{add(1, 7, true, 75_000), add(2, 7, true, 75_000), add(3, 7, true, 1)}, []string{"7:1,2", "7:3"}},
+		{"up to the limit", []work{add(1, 7, true, 50_000), add(2, 7, true, 50_000), add(3, 7, true, 1)}, []string{"7:1,2", "7:3"}},
 		{"hours need only commodities", []work{add(1, 9, false, 150_000), add(2, 9, false, 150_000)}, []string{"9:1,2"}},
 		{"too big to share", []work{add(1, 7, true, 1), add(2, 7, true, 200_000), add(3, 7, true, 1)}, []string{"7:1", "7:2", "7:3"}},
 	} {
