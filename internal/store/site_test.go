@@ -125,6 +125,30 @@ func TestSite(t *testing.T) {
 	}
 }
 
+func TestTooltip(t *testing.T) {
+	pool := storetest.New(t)
+	mustExec(t, pool, `INSERT INTO catalog.items (id, name, quality, item_class_id, item_class, item_subclass_id, item_subclass, item_level, required_level,
+			is_stackable, sell_price, purchase_price, purchase_quantity, source_namespace, static_build, fetched_at, preview)
+		SELECT id, name, 'COMMON', 1, 'Thing', 1, '', 5, 0, true, 1, 1, 1, '', '', now(), preview::jsonb
+		FROM (VALUES (10, 'Cloth', NULL), (11, 'Cloak', '{"armor":{"display":{"display_string":"49 Armor"}}}')) v (id, name, preview)`)
+	mustExec(t, pool, `INSERT INTO derived.item_now (observed_at, units, units_near_low, ladder_price, ladder_units, item_id, listings, house_key, variant_key)
+		VALUES (now(), 1, 0, '{}', '{}', 10, 1, 1, ''), (now(), 1, 0, '{}', '{}', 11, 1, 1, '7')`)
+	site := store.NewSite(storetest.AsRole(t, pool, store.RoleAPI), "us")
+	for id, want := range map[int32]string{
+		10: `{"lines":[],"bonusStats":false}`, // not fetched since previews were added
+		11: `{"lines":[{"text":"49 Armor"}],"bonusStats":true}`,
+	} {
+		got, err := site.Tooltip(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantJSON(t, got, want)
+	}
+	if _, err := site.Tooltip(t.Context(), 999); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("unknown item: got %v, want ErrNotFound", err)
+	}
+}
+
 func TestVendorDeals(t *testing.T) {
 	pool := storetest.New(t)
 	mustExec(t, pool, `INSERT INTO raw.houses (region, house_id, first_seen, last_seen) VALUES ('us', 114, now(), now()), ('us', 113, now(), now())`)

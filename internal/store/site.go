@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/jeremydwelch/wow-forever-ah/internal/catalog"
 	"github.com/jeremydwelch/wow-forever-ah/internal/store/db"
 )
 
@@ -101,6 +103,12 @@ type HistoryPoint struct {
 	At    string `json:"at"` // RFC 3339, or YYYY-MM-DD for a day
 	Low   *int64 `json:"low"`
 	Units int64  `json:"units"`
+}
+
+// Tooltip is what the game shows for an item, whatever the house.
+type Tooltip struct {
+	Lines      []catalog.TooltipLine `json:"lines"`      // empty if we have no details
+	BonusStats bool                  `json:"bonusStats"` // some listed now have bonus stats, which the lines leave out
 }
 
 // Houses lists the houses that have had listings.
@@ -230,6 +238,19 @@ func (s *Site) Item(ctx context.Context, houseID, itemID int32) (*ItemDetail, er
 		ItemClass: item.ItemClass, ItemLevel: item.ItemLevel, RequiredLevel: item.RequiredLevel,
 		UpdatedAt: updated, HistoryStep: step, Variants: variants(now, history, worth),
 	}, nil
+}
+
+// Tooltip returns an item's tooltip.
+func (s *Site) Tooltip(ctx context.Context, itemID int32) (*Tooltip, error) {
+	row, err := s.q.ItemPreview(ctx, itemID)
+	if err != nil {
+		return nil, notFound(err)
+	}
+	lines, err := catalog.TooltipLines(row.Preview)
+	if err != nil {
+		return nil, fmt.Errorf("item %d: %w", itemID, err)
+	}
+	return &Tooltip{Lines: lines, BonusStats: row.BonusStats}, nil
 }
 
 // worth returns what an item is worth, by variant.

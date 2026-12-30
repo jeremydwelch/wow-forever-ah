@@ -71,3 +71,15 @@ export interface VendorDeal extends ItemBase {
   cost: number // to buy all of those
   profit: number
 }
+
+export interface TooltipLine {
+  text: string
+  right?: string // at the right edge, such as a weapon's speed
+  style?: 'effect' | 'flavor' | 'item' | 'note'
+}
+
+// What the game shows for an item, whatever the house.
+export interface Tooltip {
+  lines: TooltipLine[] // empty = no details
+  bonusStats: boolean // some listed now have bonus stats, which the lines leave out
+}

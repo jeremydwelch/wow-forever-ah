@@ -154,6 +154,26 @@ func (q *Queries) ItemHours(ctx context.Context, arg ItemHoursParams) ([]ItemHou
 	return items, nil
 }
 
+const itemPreview = `-- name: ItemPreview :one
+SELECT COALESCE(i.preview, '{}')::jsonb AS preview,
+       EXISTS (SELECT 1 FROM derived.item_now n WHERE n.item_id = i.id AND n.variant_key <> '') AS bonus_stats
+FROM catalog.items i WHERE i.id = $1
+`
+
+type ItemPreviewRow struct {
+	Preview    []byte
+	BonusStats bool
+}
+
+// What the tooltip is made from, and whether any listing has bonus stats,
+// which the preview doesn't include.
+func (q *Queries) ItemPreview(ctx context.Context, id int32) (ItemPreviewRow, error) {
+	row := q.db.QueryRow(ctx, itemPreview, id)
+	var i ItemPreviewRow
+	err := row.Scan(&i.Preview, &i.BonusStats)
+	return i, err
+}
+
 const itemVariantsNow = `-- name: ItemVariantsNow :many
 SELECT variant_key, observed_at, low, median, units, listings, ladder_price, ladder_units
 FROM derived.item_now WHERE item_id = $1 AND house_key = $2

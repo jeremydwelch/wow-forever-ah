@@ -240,6 +240,50 @@ select {
   color: light-dark(#a85100, #ff8000);
 }
 
+/* Item tooltip */
+.tooltip {
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--ground);
+  font-size: 14px;
+  white-space: pre-line; /* some effects have paragraphs */
+}
+.tooltip strong {
+  font-size: 16px;
+}
+.tooltip div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.line-effect {
+  color: light-dark(#17780a, #4fd64a);
+}
+.line-flavor {
+  color: light-dark(#7a5c00, #ffd100);
+}
+.line-item {
+  margin-top: 10px;
+  font-weight: 600;
+}
+.line-note {
+  color: var(--muted);
+}
+.floating {
+  position: fixed;
+  z-index: 1;
+  width: 320px;
+  max-width: calc(100vw - 84px);
+  pointer-events: none;
+}
+.floating .tooltip {
+  box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
+}
+.columns .tooltip {
+  margin-bottom: 24px;
+}
+
 /* Item page */
 .back {
   display: inline-block;

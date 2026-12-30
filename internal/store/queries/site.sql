@@ -93,3 +93,10 @@ CROSS JOIN LATERAL (
 WHERE n.house_key = @house_key AND n.low <= i.sell_price - @min_profit::bigint
 ORDER BY d.units * i.sell_price - d.cost DESC, i.name, n.variant_key
 LIMIT @max_deals;
+
+-- name: ItemPreview :one
+-- What the tooltip is made from, and whether any listing has bonus stats,
+-- which the preview doesn't include.
+SELECT COALESCE(i.preview, '{}')::jsonb AS preview,
+       EXISTS (SELECT 1 FROM derived.item_now n WHERE n.item_id = i.id AND n.variant_key <> '') AS bonus_stats
+FROM catalog.items i WHERE i.id = $1;
