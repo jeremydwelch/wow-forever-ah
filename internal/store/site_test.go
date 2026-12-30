@@ -39,6 +39,9 @@ func newSite(t *testing.T) (site *store.Site, first, last string) {
 	exec(`INSERT INTO derived.item_days (day, low, low_min, low_max, p10, p25, median, units, units_near_low, units_new, item_id, listings, house_key, hours_listed, variant_key)
 		SELECT day::date, low, low, low, low, low, low, 5, 0, 0, item, 1, 1, 24, variant
 		FROM (VALUES ($1, 40, 10, ''), ($2, 45, 10, ''), ($1, 800, 11, '7'), ($1, 700, 11, '8'), ($1, 300, 12, '')) v (day, low, item, variant)`, first, last)
+	exec(`INSERT INTO derived.market_values (sale_median, units_sold, computed_at, item_id, house_key, days_listed, variant_key)
+		VALUES (45, 120, now(), 10, 1, 2, ''), (NULL, 0, now(), 11, 1, 1, '7'), (NULL, NULL, now(), 11, 1, 1, '8'),
+		       (250, 3, now(), 12, 1, 1, ''), (999, 9, now(), 10, 2, 1, '')`)
 	exec(`INSERT INTO derived.house_hours VALUES (1, $1::date + interval '10 hours', 1, 1), (1, $1::date + interval '11 hours', 2, 1)`, first)
 	exec(`INSERT INTO derived.item_hours (observed_at, low, p10, p25, median, units, units_near_low, units_new, item_id, listings, house_key)
 		VALUES ($1::date + interval '10 hours', 40, 40, 40, 40, 5, 5, 0, 10, 1, 1)`, first)
@@ -90,19 +93,19 @@ func TestSite(t *testing.T) {
 	}{
 		{"commodity by hour, 0 units in an hour without listings", 10,
 			`{"id":10,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"itemClass":"Thing","itemLevel":5,"requiredLevel":0,` +
-				`"updatedAt":"2027-01-05T10:00:00Z","historyStep":"hour","variants":[{"key":"","low":50,"median":60,"units":30,"listings":9,` +
+				`"updatedAt":"2027-01-05T10:00:00Z","historyStep":"hour","variants":[{"key":"","low":50,"median":60,"worth":{"price":45,"sold":120},"units":30,"listings":9,` +
 				`"ladder":[{"price":50,"units":20},{"price":60,"units":10}],` +
 				`"history":[{"at":"` + first + `T10:00:00Z","low":40,"units":5},{"at":"` + first + `T11:00:00Z","low":null,"units":0}]}]}`},
 		{"gear by day, no price last", 11,
 			`{"id":11,"name":"Bracers of 100% Cloth","quality":"COMMON","iconUrl":null,"itemClass":"Thing","itemLevel":5,"requiredLevel":0,` +
 				`"updatedAt":"2027-01-05T10:00:00Z","historyStep":"day","variants":[` +
-				`{"key":"7","low":900,"median":900,"units":1,"listings":1,"ladder":[{"price":900,"units":1}],` +
+				`{"key":"7","low":900,"median":900,"worth":{"price":null,"sold":0},"units":1,"listings":1,"ladder":[{"price":900,"units":1}],` +
 				`"history":[{"at":"` + first + `","low":800,"units":5},{"at":"` + last + `","low":null,"units":0}]},` +
-				`{"key":"8","low":null,"median":null,"units":1,"listings":1,"ladder":[],` +
+				`{"key":"8","low":null,"median":null,"worth":null,"units":1,"listings":1,"ladder":[],` +
 				`"history":[{"at":"` + first + `","low":700,"units":5},{"at":"` + last + `","low":null,"units":0}]}]}`},
 		{"not listed now", 12,
 			`{"id":12,"name":"Old Sword","quality":"COMMON","iconUrl":null,"itemClass":"Thing","itemLevel":5,"requiredLevel":0,` +
-				`"updatedAt":"` + first + `T11:00:00Z","historyStep":"day","variants":[{"key":"","low":null,"median":null,"units":0,"listings":0,"ladder":[],` +
+				`"updatedAt":"` + first + `T11:00:00Z","historyStep":"day","variants":[{"key":"","low":null,"median":null,"worth":{"price":250,"sold":3},"units":0,"listings":0,"ladder":[],` +
 				`"history":[{"at":"` + first + `","low":300,"units":5},{"at":"` + last + `","low":null,"units":0}]}]}`},
 	} {
 		t.Run("item: "+tt.name, func(t *testing.T) {

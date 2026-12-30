@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { getItem } from '../api/client'
-import type { ItemDetail, LadderStep, Variant } from '../api/types'
+import type { ItemDetail, LadderStep, Variant, Worth } from '../api/types'
 import { ButtonGroup } from '../components/ButtonGroup'
 import { HistoryChart } from '../components/HistoryChart'
 import { ItemIcon, ItemName } from '../components/ItemIcon'
@@ -121,6 +121,7 @@ function NowPrices({ item, variant }: { item: ItemDetail; variant: Variant }) {
   const [now] = useState(Date.now) // when the page opened
   return (
     <dl className="now">
+      <WorthFact worth={variant.worth} />
       <div className="lead">
         <dt>Lowest price</dt>
         <dd>{variant.units === 0 ? 'None listed' : formatPrice(variant.low)}</dd>
@@ -140,6 +141,30 @@ function NowPrices({ item, variant }: { item: ItemDetail; variant: Variant }) {
         <dd>{formatAge(Date.parse(item.updatedAt), now)}</dd>
       </div>
     </dl>
+  )
+}
+
+// Fewer sales than this say little about the price.
+const FEW_SALES = 5
+
+function WorthFact({ worth }: { worth: Worth | null }) {
+  if (!worth || worth.price === null) {
+    return (
+      <div>
+        <dt>Worth</dt>
+        <dd>{worth ? 'No recent sales' : 'Not known yet'}</dd>
+      </div>
+    )
+  }
+  return (
+    <div className="lead">
+      <dt>Worth</dt>
+      <dd>{formatMoney(worth.price)}</dd>
+      <dd className="note">
+        {worth.sold < FEW_SALES ? 'Rough guess: only ' : 'From about '}
+        {formatCount(worth.sold)} sold in 14 days
+      </dd>
+    </div>
   )
 }
 

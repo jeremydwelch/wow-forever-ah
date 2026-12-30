@@ -71,3 +71,8 @@ ORDER BY h.observed_at;
 -- name: LastHour :one
 -- When the house's newest analyzed hour was observed.
 SELECT observed_at FROM derived.house_hours WHERE house_key = $1 ORDER BY observed_at DESC LIMIT 1;
+
+-- name: ItemWorth :many
+-- What each variant is worth. units_sold is NULL if sales weren't worked out.
+SELECT variant_key, sale_median, units_sold
+FROM derived.market_values WHERE item_id = @item_id AND house_key = @house_key;

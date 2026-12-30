@@ -20,6 +20,12 @@ export interface ItemSummary extends ItemBase {
   trend: (number | null)[] // lowest price each finished day, oldest first; null = none listed or no data
 }
 
+// What it sold for over the last 14 finished days. Sales are guesses from listings that went away.
+export interface Worth {
+  price: number | null // the middle price of the units sold; null = nothing sold
+  sold: number // units
+}
+
 export interface LadderStep {
   price: number
   units: number
@@ -35,6 +41,7 @@ export interface Variant {
   key: string // '' for an item without bonus stats
   low: number | null // now
   median: number | null
+  worth: Worth | null // null = not worked out yet
   units: number
   listings: number
   ladder: LadderStep[] // cheapest first
