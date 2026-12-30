@@ -19,6 +19,11 @@ export function formatMoney(copper: number): string {
   return text.join(' ') || '0c'
 }
 
+// A share of a price. Tenths of a copper only show below 1 silver, where they matter.
+export function formatShare(copper: number): string {
+  return formatMoney(Math.abs(copper) < 100 ? Math.round(copper * 10) / 10 : Math.round(copper))
+}
+
 export function formatPrice(copper: number | null): string {
   return copper === null ? 'No buyout' : formatMoney(copper)
 }

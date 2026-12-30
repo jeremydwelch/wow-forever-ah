@@ -278,7 +278,8 @@ select {
   text-align: right;
   white-space: nowrap;
 }
-.breakdown .total > * {
+.breakdown .total > *,
+.breakdown .total th {
   border-bottom: 1px solid var(--rule);
   font-weight: 600;
 }
@@ -331,7 +332,7 @@ select {
 .ways {
   margin-bottom: 32px;
 }
-.ways .best {
+.best {
   margin: 8px 0 12px;
   font-size: 20px;
   font-weight: 700;
@@ -360,6 +361,66 @@ select {
 .ways .line > span {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* Item page: what to do with it */
+.uses {
+  margin-bottom: 40px;
+}
+.uses fieldset {
+  margin: 20px 0;
+  padding: 12px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+}
+.uses legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.uses [type='search'] {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+}
+.ticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.ticks label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.ticks input {
+  width: 18px;
+  height: 18px;
+}
+.uses .unsure {
+  color: var(--muted);
+}
+.uses .breakdown table + table {
+  margin-top: 20px;
+}
+.uses caption {
+  padding: 6px 0;
+  font-weight: 600;
+  text-align: left;
+}
+.uses caption .note {
+  display: block;
+  font-weight: 400;
+}
+.uses .more {
+  margin-top: 12px;
+  padding: 0 16px;
+  cursor: pointer;
 }
 
 /* Item page */

@@ -134,6 +134,41 @@ export interface Source {
   skill: Skill | null // null = not known
 }
 
+// What to do with an item: sell it, or craft it into something else.
+export interface Options {
+  options: Option[] // most earned first, but those with only an asking price last
+  unpriced: number // more recipes that use the item, but can't be made or sold now
+  reagents: ItemBase[] // what the recipes need besides the item and vendors don't sell, by name
+}
+
+// One thing to do with an item, which itself counts as free.
+export interface Option {
+  each: number // copper earned per unit of the item, to a hundredth; negative is a loss
+  vendor: boolean // sold to a vendor, not at auction
+  salePrice: number // per unit of what's sold, before the auction house's cut
+  afterCut: number // salePrice less that cut; vendors take none
+  asking: boolean // nothing sold, so salePrice is only what sellers ask
+  sold: number | null // units of what's sold, over 14 finished days; null = not worked out, or a vendor
+  crafts: CraftStep[] // in order; empty to sell the item itself
+}
+
+// One recipe of an option, for one craft.
+export interface CraftStep {
+  recipeId: number
+  profession: string
+  product: ItemBase
+  uses: number // units of the item, or of the step before's product
+  makes: number // units of the product
+  varies: boolean // makes is an average
+  others: OtherReagent[] // reagents besides that item
+  cooldown: { minutes: number; shared: boolean } | null
+  skill: Skill | null // null = not known
+}
+
+export interface OtherReagent extends CraftBuy {
+  have: boolean // the visitor has it, so it costs nothing
+}
+
 export interface TooltipLine {
   text: string
   right?: string // at the right edge, such as a weapon's speed
