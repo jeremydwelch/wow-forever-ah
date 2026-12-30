@@ -99,8 +99,8 @@ their PC. When you're blocked on one, add a line there, under where it can be do
 - Vendor reagents are a hand-kept list: `internal/catalog/vendor_items.json`.
   Unit vendor price = `purchase_price / purchase_quantity`.
 - Auctions last 2, 8 or 24 hours. The AH cut is 5%, or 15% at the neutral house
-  (Blackwater), where the deposit is also 5 times higher. `analysis.Deposit` is
-  approximate, and only lost if the item doesn't sell.
+  (Blackwater), where the deposit is also 5 times higher. `analysis.Deposit` works
+  it out; it's only lost if the item doesn't sell.
 
 ## API terms (must hold)
 
