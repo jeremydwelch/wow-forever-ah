@@ -19,6 +19,8 @@ func TestOptions(t *testing.T) {
 			is_stackable, sell_price, purchase_price, purchase_quantity, source_namespace, static_build, fetched_at)
 		SELECT id, name, 'COMMON', 7, '', 0, '', 1, 0, true, pays, 50, 5, 'n', 'b', now()
 		FROM (VALUES (2320, 'Coarse Thread', 1), (500, 'Cloth', 13), (501, 'Bolt', 0), (502, 'Bag', 0), (503, 'Pearl', 0)) v (id, name, pays)`)
+	// Vendors don't really buy the bolt: its tooltip has no price.
+	exec(`UPDATE catalog.items SET sell_price = 900, preview = '{"name": "Bolt"}' WHERE id = 501`)
 	exec(`INSERT INTO catalog.recipes VALUES
 		(1, 1, '', 'Bolt', 501, 1, 1, 'b', now()),
 		(2, 1, '', 'Bag', 502, 1, 1, 'b', now()),

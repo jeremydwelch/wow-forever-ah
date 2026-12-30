@@ -44,8 +44,8 @@ func (s *Site) VendorDeals(ctx context.Context, houseID int32) (*VendorDeals, er
 		out.UpdatedAt = &r.ObservedAt // the same for the whole house
 		out.Deals[i] = VendorDeal{
 			ItemBase: ItemBase{ID: r.ID, Name: r.Name, Quality: r.Quality, IconURL: r.IconUrl},
-			Variant:  r.VariantKey, VendorPrice: r.SellPrice, Low: r.Low,
-			Units: r.Units, Cost: r.Cost, Profit: r.Units*r.SellPrice - r.Cost,
+			Variant:  r.VariantKey, VendorPrice: r.VendorPays, Low: r.Low,
+			Units: r.Units, Cost: r.Cost, Profit: r.Units*r.VendorPays - r.Cost,
 		}
 	}
 	return out, nil

@@ -57,7 +57,14 @@ Source: community post (r/wowaddons, "How to access the WoW: Forever Auction Hou
 - **`static-forever-us` exists and has everything crafting needs.** → **Crafting is in scope.**
 - **Items** `/data/wow/item/{id}`: name, quality, item class, `sell_price` (vendor sell), `purchase_price`. Works for Forever-only items too (262890), which 404 in every other namespace.
   - **But many listed items are missing from it.** In a sample of 150 item IDs from house 114's regular listings (5,952 distinct items), **76 returned 404** in `static-forever-us`. 68 of those (mostly classic gear, e.g. 10256 Adventurer's Bracers) resolve in `static-classic1x-us`; 8 Forever-era IDs (283462–287028) resolve nowhere. Commodities are nearly complete: 1 of 150 missing (217716, nowhere).
-  - `sell_price` = what a vendor pays you; `purchase_price` = what a vendor would charge, *if* a vendor sells it (Coarse Thread: 10c / 2c).
+  - **What a vendor pays is `preview_item.sell_price.value`, not `sell_price`** (2026-12-30).
+    Centaur Hoofwarmers say 71s 10c in `sell_price` and 40s 82c in the preview, and the game
+    pays 40s 82c. They differ on 77 of 700 pieces of gear, all with IDs over 200000.
+  - **No price in the preview means vendors don't buy it**, whatever `sell_price` says: Blinding
+    Powder, most enchanting materials and Craftsman's Writs. On 350 items it always
+    agreed with bit 0x1000 of `ItemSparse.Flags_1` in the game client.
+  - In our database, `catalog.items.vendor_pays` has the right one.
+  - `purchase_price` = what a vendor would charge, *if* a vendor sells it (Coarse Thread: 10c / 2c).
   - Caveat: `purchase_price` is set on every item, including ones no vendor sells (Linen Cloth: 55c, Shadow Silk: 40s). **It doesn't mean "buyable from a vendor"**, so it can't be used as a reagent source by itself (see the vendor item list below).
   - `purchase_price` is for a stack of `purchase_quantity`: vials, spices and drinks sell in 5s, Razor Arrow in 200s. **Unit vendor price = `purchase_price / purchase_quantity`** (Leaded Vial: 2s / 5 = 40c, matching Classic).
 - **Icons** `/data/wow/media/item/{id}`: `https://render.worldofwarcraft.com/forever-us/icons/56/<id>.jpg`.

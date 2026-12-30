@@ -53,6 +53,7 @@ type CatalogItem struct {
 	StaticBuild      string
 	FetchedAt        time.Time
 	Preview          []byte
+	VendorPays       int64
 }
 
 type CatalogMissingItem struct {
