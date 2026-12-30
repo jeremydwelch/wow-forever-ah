@@ -100,6 +100,47 @@ down 2026-12-30: check against the code before you start.
 - **Done when:** the owner's professions on house 114 list recipes, and the two cases have
   different messages.
 
+## What to do with an item
+
+- **Why:** the owner wants each item page to say what to do with the item: sell it to a
+  vendor, sell it at auction, or craft it into something else.
+- **Show:** a "What should I do with this item?" section on the item page. It recommends the
+  option with the most profit and lists all of them, most profit first.
+- **Compare per unit of the item.** A Linen Bag uses 3 bolts, so 6 Linen Cloth: divide its
+  profit by 6. The item itself counts as free in every option.
+- **Vendor:** `sell_price`. It's 0 for about 1 item in 18, which vendors don't buy.
+  Otherwise there is always at least this option.
+- **Auction:** the sale price after the cut, by the rules in
+  [crafting profit](#crafting-profit). None if the item has no price.
+- **Craft:** the best option for the product (vendor, auction or a further craft), times the
+  units made, less the other reagents. Show the whole chain: Linen Cloth → Bolt of Linen
+  Cloth → Linen Bag, with each step's profession.
+- **Other reagents:** bought the cheapest way, from a vendor or at auction
+  (`analysis.Reagent.Buy`). Too few for sale and not ticked means no option, not a guess.
+- **"I have this":** a list of ticks at the top of the section, one for each reagent vendors
+  don't sell. A ticked reagent costs 0 in every option, and the order and recommendation
+  update.
+- **Where the sums go:** in Go, in `internal/analysis`, with the ticked items sent in the
+  request. Then the site and the crafting page share one set of rules.
+- **Size** (local catalog, 2026-12-30): half of the 582 reagents lead to 5 recipes or fewer,
+  but some products are 8 steps away. Linen Cloth is used in 14 recipes and leads to 101, with 49
+  other reagents to tick. Light Leather leads to 779, with 257. So show the best options
+  first with the rest behind "show more", and give the tick list a filter box.
+- **Loops:** transmutes go in circles (Essence of Water → Air → Fire → Earth → Water), and one
+  recipe turns a Goblin Mortar into a Goblin Mortar. An item can't appear twice in a chain.
+- **Owner to confirm:** an option priced only by what sellers ask, with no sales, is listed
+  and labelled but not recommended. Otherwise one silly listing wins.
+- **Known limits:** the deposit is left out until its formula is known. A ticked reagent
+  counts as free even if selling it would earn more. The most profit may be on something that
+  rarely sells, so show units sold a day. Recipes [missing a reagent](decisions.md) look too
+  cheap.
+- **Overlaps:** the Crafting task that lists the recipes using an item, and the floor in
+  [price bounds](#price-bounds), which needs the same number. Disenchanting gear is a fourth
+  option once price bounds has its table.
+- **Done when:** on house 114, Linen Cloth's options match a hand count for the vendor, the
+  auction house, the bolt and the bag; ticking a reagent changes the order as expected; and
+  tests cover a loop, a chain and a missing reagent.
+
 ## Depth pricing
 
 - **Why:** the lowest price is true for one unit. What matters is the price at the amount
