@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
@@ -26,7 +27,7 @@ func newCatalog(t *testing.T) (*store.Catalog, *pgxpool.Pool, time.Time) {
 func item(id int32) catalog.Item {
 	return catalog.Item{ID: id, Name: "Linen Cloth", Quality: "COMMON", ClassID: 7, Class: "Trade Goods",
 		SubclassID: 5, Subclass: "Cloth", ItemLevel: 5, Stackable: true, SellPrice: 13, PurchasePrice: 55,
-		PurchaseQuantity: 1, Namespace: "static-forever-us", Build: "1.60.1_70399"}
+		PurchaseQuantity: 1, Preview: json.RawMessage(`{}`), Namespace: "static-forever-us", Build: "1.60.1_70399"}
 }
 
 // saveTier stores profession 129 and its skill tier 2942.
@@ -166,6 +167,28 @@ func TestStaleItemIDs(t *testing.T) {
 	}
 	if got, _ := c.StaleItemIDs(ctx, base.Add(3*time.Hour), 10); !reflect.DeepEqual(got, []int32{1, 2, 3}) {
 		t.Errorf("past the age limit: got %v, want all", got)
+	}
+}
+
+func TestStaleItemIDsWithoutPreview(t *testing.T) {
+	c, owner, base := newCatalog(t)
+	ctx := context.Background()
+	for _, id := range []int32{1, 2} {
+		if err := c.SaveItem(ctx, item(id), base); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := owner.Exec(ctx, `UPDATE catalog.items SET preview = NULL WHERE id = 2`); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := c.StaleItemIDs(ctx, base, 10); err != nil || !reflect.DeepEqual(got, []int32{2}) {
+		t.Fatalf("got %v, %v; want [2]", got, err)
+	}
+	if err := c.SaveItem(ctx, item(2), base); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := c.StaleItemIDs(ctx, base, 10); err != nil || len(got) != 0 {
+		t.Errorf("after a refetch: got %v, %v; want none", got, err)
 	}
 }
 

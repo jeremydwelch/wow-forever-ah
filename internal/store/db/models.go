@@ -52,6 +52,7 @@ type CatalogItem struct {
 	SourceNamespace  string
 	StaticBuild      string
 	FetchedAt        time.Time
+	Preview          []byte
 }
 
 type CatalogMissingItem struct {

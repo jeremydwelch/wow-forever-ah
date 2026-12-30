@@ -179,6 +179,7 @@ const staleItemIDs = `-- name: StaleItemIDs :many
 SELECT id FROM catalog.items
 WHERE fetched_at < (SELECT max(first_seen) FROM catalog.builds)
    OR fetched_at < $1
+   OR preview IS NULL
 ORDER BY id
 LIMIT $2
 `
@@ -189,7 +190,7 @@ type StaleItemIDsParams struct {
 }
 
 // Stored items fetched before the newest build was first seen, or before
-// fetched_before. Lowest IDs first.
+// fetched_before, or before previews were kept. Lowest IDs first.
 func (q *Queries) StaleItemIDs(ctx context.Context, arg StaleItemIDsParams) ([]int32, error) {
 	rows, err := q.db.Query(ctx, staleItemIDs, arg.FetchedBefore, arg.MaxIds)
 	if err != nil {
@@ -274,8 +275,8 @@ func (q *Queries) Unlock(ctx context.Context, key int64) (bool, error) {
 const upsertItem = `-- name: UpsertItem :exec
 INSERT INTO catalog.items (id, name, quality, item_class_id, item_class, item_subclass_id, item_subclass, item_level,
                            required_level, is_stackable, sell_price, purchase_price, purchase_quantity, icon_url,
-                           source_namespace, static_build, fetched_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+                           source_namespace, static_build, fetched_at, preview)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 ON CONFLICT (id) DO UPDATE SET
     name = EXCLUDED.name, quality = EXCLUDED.quality, item_class_id = EXCLUDED.item_class_id,
     item_class = EXCLUDED.item_class, item_subclass_id = EXCLUDED.item_subclass_id,
@@ -284,7 +285,7 @@ ON CONFLICT (id) DO UPDATE SET
     sell_price = EXCLUDED.sell_price, purchase_price = EXCLUDED.purchase_price,
     purchase_quantity = EXCLUDED.purchase_quantity, icon_url = EXCLUDED.icon_url,
     source_namespace = EXCLUDED.source_namespace, static_build = EXCLUDED.static_build,
-    fetched_at = EXCLUDED.fetched_at
+    fetched_at = EXCLUDED.fetched_at, preview = EXCLUDED.preview
 `
 
 type UpsertItemParams struct {
@@ -305,6 +306,7 @@ type UpsertItemParams struct {
 	SourceNamespace  string
 	StaticBuild      string
 	FetchedAt        time.Time
+	Preview          []byte
 }
 
 func (q *Queries) UpsertItem(ctx context.Context, arg UpsertItemParams) error {
@@ -326,6 +328,7 @@ func (q *Queries) UpsertItem(ctx context.Context, arg UpsertItemParams) error {
 		arg.SourceNamespace,
 		arg.StaticBuild,
 		arg.FetchedAt,
+		arg.Preview,
 	)
 	return err
 }

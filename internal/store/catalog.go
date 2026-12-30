@@ -38,7 +38,8 @@ func (c *Catalog) MissingItemsDue(ctx context.Context, now time.Time, max int) (
 }
 
 // StaleItemIDs returns up to max stored item IDs fetched before the newest
-// build was first seen or before fetchedBefore, lowest first.
+// build was first seen, before fetchedBefore or before previews were kept,
+// lowest first.
 func (c *Catalog) StaleItemIDs(ctx context.Context, fetchedBefore time.Time, max int) ([]int32, error) {
 	return c.q.StaleItemIDs(ctx, db.StaleItemIDsParams{FetchedBefore: fetchedBefore, MaxIds: clampInt32(max)})
 }
@@ -174,6 +175,7 @@ func itemParams(it catalog.Item, at time.Time) db.UpsertItemParams {
 		ItemLevel: it.ItemLevel, RequiredLevel: it.RequiredLevel, IsStackable: it.Stackable,
 		SellPrice: it.SellPrice, PurchasePrice: it.PurchasePrice, PurchaseQuantity: it.PurchaseQuantity,
 		IconUrl: nilIfEmpty(it.IconURL), SourceNamespace: it.Namespace, StaticBuild: it.Build, FetchedAt: at,
+		Preview: it.Preview,
 	}
 }
 

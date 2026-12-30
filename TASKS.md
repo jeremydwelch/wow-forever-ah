@@ -19,6 +19,10 @@ Do first. One [brief](docs/briefs.md#crafting-profit) covers all of these; the l
 - site: remember my professions in the browser, and show only their recipes
 - site: the item page lists the recipes that make and use the item
 
+### Item tooltips
+
+- api + site: show an item's tooltip from `catalog.items.preview`, on hover or focus in lists and in full on the item page; say when random bonus stats are missing
+
 ### Depth pricing
 
 [Brief](docs/briefs.md#depth-pricing).

@@ -1,6 +1,7 @@
 package catalogsync
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -58,10 +59,20 @@ func toItem(d *blizzard.ItemDoc, ns, icon string) (catalog.Item, error) {
 		PurchasePrice:    d.PurchasePrice,
 		PurchaseQuantity: c.i32(d.PurchaseQuantity, "purchase_quantity"),
 		IconURL:          icon,
+		Preview:          preview(d.Preview),
 		Namespace:        ns,
 		Build:            d.Build(),
 	}
 	return it, c.err
+}
+
+// preview is an item's preview_item, or {} if it has none, so that the item
+// doesn't look like one fetched before previews were kept.
+func preview(p json.RawMessage) json.RawMessage {
+	if len(p) == 0 || string(p) == "null" {
+		return json.RawMessage("{}")
+	}
+	return p
 }
 
 // toProfession converts a profession document.
