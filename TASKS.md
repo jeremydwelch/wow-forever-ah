@@ -12,7 +12,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 Do first. One [brief](docs/briefs.md#crafting-profit) covers all of these; the last PR deletes it.
 
-- analyzer: save every recipe's profit for each house, each run
 - api + site: a crafting page per profession, most profit a day first, with the cost of each reagent
 - site: remember my professions in the browser, and show only their recipes
 - site: the item page lists the recipes that make and use the item

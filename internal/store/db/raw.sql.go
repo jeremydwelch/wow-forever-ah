@@ -42,6 +42,35 @@ func (q *Queries) CloseListingVersions(ctx context.Context, arg CloseListingVers
 	return result.RowsAffected(), nil
 }
 
+const houseFactions = `-- name: HouseFactions :many
+SELECT house_key, COALESCE(faction, '')::text AS faction FROM raw.houses WHERE region = $1
+`
+
+type HouseFactionsRow struct {
+	HouseKey int16
+	Faction  string
+}
+
+func (q *Queries) HouseFactions(ctx context.Context, region string) ([]HouseFactionsRow, error) {
+	rows, err := q.db.Query(ctx, houseFactions, region)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []HouseFactionsRow
+	for rows.Next() {
+		var i HouseFactionsRow
+		if err := rows.Scan(&i.HouseKey, &i.Faction); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const houseKey = `-- name: HouseKey :one
 SELECT house_key FROM raw.houses WHERE region = $1 AND house_id = $2
 `
@@ -509,7 +538,7 @@ type UpsertRulesetParams struct {
 }
 
 // Queries against the raw schema. The analyzer (role ah_analyzer) runs HouseKeys,
-// HouseKey, LatestSnapshots, NewestSnapshotID, OpenListings, SnapshotListings,
+// HouseFactions, HouseKey, LatestSnapshots, NewestSnapshotID, OpenListings, SnapshotListings,
 // UsableSnapshots and ListingVersions; the scraper (role ah_scraper) runs
 // OpenListings and the rest.
 func (q *Queries) UpsertRuleset(ctx context.Context, arg UpsertRulesetParams) error {

@@ -70,6 +70,9 @@ down 2026-12-30: check against the code before you start.
   buys in a day, at that cost, leaving out crafts that would lose money. One crafter's
   share of those sales is a setting. Nothing is measured yet, so it starts at 25%, Booty
   Bay Broker's guess; [sell odds](#sell-odds) replace it.
+- **Saved (built, `derived.craft_profits`):** all of the above, for each house, each run.
+  Nine recipes make a random number, such as 1 to 5 bombs; they count as the average,
+  rounded down.
 - **Show** for each recipe: profit for one craft, how many crafts stay profitable, each
   reagent's cost and whether to buy it at auction or a vendor, how many the product sells
   a day, and "rough guess" where worth has under 5 sales.

@@ -41,6 +41,66 @@ func (q *Queries) BuiltDays(ctx context.Context, houseKey int16) ([]BuiltDaysRow
 	return items, nil
 }
 
+const craftRecipes = `-- name: CraftRecipes :many
+SELECT r.id, r.crafted_item_id::integer AS product_id, ((r.crafted_min + r.crafted_max) / 2)::bigint AS makes,
+       g.item_id AS reagent_id, g.quantity,
+       COALESCE(CASE WHEN g.item_id = ANY($1::integer[])
+                     THEN i.purchase_price / GREATEST(i.purchase_quantity, 1) END, 0)::bigint AS vendor_price
+FROM catalog.recipes r
+JOIN catalog.recipe_reagents g ON g.recipe_id = r.id
+LEFT JOIN catalog.items i ON i.id = g.item_id
+WHERE r.crafted_item_id IS NOT NULL
+ORDER BY r.id, g.item_id
+`
+
+type CraftRecipesRow struct {
+	ID          int32
+	ProductID   int32
+	Makes       int64
+	ReagentID   int32
+	Quantity    int16
+	VendorPrice int64
+}
+
+// A row for each reagent of each recipe that makes an item. makes is the average
+// for the few recipes that make a random number, rounded down. vendor_price is
+// per unit, or 0 if vendors don't sell the reagent.
+func (q *Queries) CraftRecipes(ctx context.Context, vendorItems []int32) ([]CraftRecipesRow, error) {
+	rows, err := q.db.Query(ctx, craftRecipes, vendorItems)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CraftRecipesRow
+	for rows.Next() {
+		var i CraftRecipesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProductID,
+			&i.Makes,
+			&i.ReagentID,
+			&i.Quantity,
+			&i.VendorPrice,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteCraftProfits = `-- name: DeleteCraftProfits :exec
+DELETE FROM derived.craft_profits WHERE house_key = $1
+`
+
+func (q *Queries) DeleteCraftProfits(ctx context.Context, houseKey int16) error {
+	_, err := q.db.Exec(ctx, deleteCraftProfits, houseKey)
+	return err
+}
+
 const deleteItemDays = `-- name: DeleteItemDays :exec
 DELETE FROM derived.item_days WHERE house_key = $1 AND day = $2
 `
@@ -87,6 +147,17 @@ DELETE FROM derived.market_values WHERE house_key = $1
 func (q *Queries) DeleteMarketValues(ctx context.Context, houseKey int16) error {
 	_, err := q.db.Exec(ctx, deleteMarketValues, houseKey)
 	return err
+}
+
+type InsertCraftProfitsParams struct {
+	ObservedAt time.Time
+	SalePrice  int64
+	PerCraft   int64
+	PerDay     *int64
+	RecipeID   int32
+	Crafts     int32
+	HouseKey   int16
+	Asking     bool
 }
 
 type InsertItemDaysParams struct {
@@ -339,6 +410,87 @@ func (q *Queries) PendingHours(ctx context.Context, arg PendingHoursParams) ([]P
 			&i.PreviousID,
 			&i.PreviousFetchedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const plainPrices = `-- name: PlainPrices :many
+SELECT item_id, observed_at, low, ladder_price, ladder_units FROM derived.item_now
+WHERE house_key = $1 AND variant_key = '' AND item_id = ANY($2::integer[])
+`
+
+type PlainPricesParams struct {
+	HouseKey int16
+	ItemIds  []int32
+}
+
+type PlainPricesRow struct {
+	ItemID      int32
+	ObservedAt  time.Time
+	Low         *int64
+	LadderPrice []int64
+	LadderUnits []int64
+}
+
+// A house's current prices for some items, without the variants that have bonus stats.
+func (q *Queries) PlainPrices(ctx context.Context, arg PlainPricesParams) ([]PlainPricesRow, error) {
+	rows, err := q.db.Query(ctx, plainPrices, arg.HouseKey, arg.ItemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PlainPricesRow
+	for rows.Next() {
+		var i PlainPricesRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.ObservedAt,
+			&i.Low,
+			&i.LadderPrice,
+			&i.LadderUnits,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const plainWorth = `-- name: PlainWorth :many
+SELECT item_id, sale_median, units_sold FROM derived.market_values
+WHERE house_key = $1 AND variant_key = '' AND item_id = ANY($2::integer[])
+`
+
+type PlainWorthParams struct {
+	HouseKey int16
+	ItemIds  []int32
+}
+
+type PlainWorthRow struct {
+	ItemID     int32
+	SaleMedian *int64
+	UnitsSold  *int64
+}
+
+func (q *Queries) PlainWorth(ctx context.Context, arg PlainWorthParams) ([]PlainWorthRow, error) {
+	rows, err := q.db.Query(ctx, plainWorth, arg.HouseKey, arg.ItemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PlainWorthRow
+	for rows.Next() {
+		var i PlainWorthRow
+		if err := rows.Scan(&i.ItemID, &i.SaleMedian, &i.UnitsSold); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

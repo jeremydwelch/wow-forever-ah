@@ -97,6 +97,17 @@ type CatalogSkillTier struct {
 	FetchedAt    time.Time
 }
 
+type DerivedCraftProfit struct {
+	ObservedAt time.Time
+	SalePrice  int64
+	PerCraft   int64
+	PerDay     *int64
+	RecipeID   int32
+	Crafts     int32
+	HouseKey   int16
+	Asking     bool
+}
+
 type DerivedHouseDay struct {
 	HouseKey        int16
 	Day             pgtype.Date

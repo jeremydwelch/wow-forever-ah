@@ -112,3 +112,33 @@ FROM derived.market_values m
 JOIN (SELECT max(h.day) AS day FROM derived.house_days h WHERE h.house_key = @house_key) d ON d.day IS NOT NULL
 WHERE m.house_key = @house_key AND m.sale_median IS NOT NULL
   AND NOT EXISTS (SELECT FROM derived.worth_days w WHERE w.house_key = @house_key AND w.day = d.day);
+
+-- name: CraftRecipes :many
+-- A row for each reagent of each recipe that makes an item. makes is the average
+-- for the few recipes that make a random number, rounded down. vendor_price is
+-- per unit, or 0 if vendors don't sell the reagent.
+SELECT r.id, r.crafted_item_id::integer AS product_id, ((r.crafted_min + r.crafted_max) / 2)::bigint AS makes,
+       g.item_id AS reagent_id, g.quantity,
+       COALESCE(CASE WHEN g.item_id = ANY(@vendor_items::integer[])
+                     THEN i.purchase_price / GREATEST(i.purchase_quantity, 1) END, 0)::bigint AS vendor_price
+FROM catalog.recipes r
+JOIN catalog.recipe_reagents g ON g.recipe_id = r.id
+LEFT JOIN catalog.items i ON i.id = g.item_id
+WHERE r.crafted_item_id IS NOT NULL
+ORDER BY r.id, g.item_id;
+
+-- name: PlainPrices :many
+-- A house's current prices for some items, without the variants that have bonus stats.
+SELECT item_id, observed_at, low, ladder_price, ladder_units FROM derived.item_now
+WHERE house_key = @house_key AND variant_key = '' AND item_id = ANY(@item_ids::integer[]);
+
+-- name: PlainWorth :many
+SELECT item_id, sale_median, units_sold FROM derived.market_values
+WHERE house_key = @house_key AND variant_key = '' AND item_id = ANY(@item_ids::integer[]);
+
+-- name: DeleteCraftProfits :exec
+DELETE FROM derived.craft_profits WHERE house_key = $1;
+
+-- name: InsertCraftProfits :copyfrom
+INSERT INTO derived.craft_profits (observed_at, sale_price, per_craft, per_day, recipe_id, crafts, house_key, asking)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
