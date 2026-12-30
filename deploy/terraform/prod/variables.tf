@@ -36,8 +36,21 @@ variable "db_password_version" {
   default     = "1"
 }
 
-variable "scraper_schedule" {
-  description = "When the scraper runs (cron, UTC). On the hour: the minute the auction houses update drifts, so it is not worth following."
-  type        = string
-  default     = "0 * * * *"
+# The one place to change when Blizzard's update minute moves: docs/design/scraper.md,
+# "Moving the start time".
+variable "scrape_minute" {
+  description = "Minute past each hour when the scraper starts: about 5 after the auction houses update. The analyzer follows 20 minutes later."
+  type        = number
+  default     = 20
+
+  validation {
+    condition     = contains(range(60), var.scrape_minute)
+    error_message = "Must be a whole number from 0 to 59."
+  }
+}
+
+locals {
+  # The scraper may wait 15 minutes for a late update. The analyzer may run for
+  # 25, so it ends 15 before the next scrape.
+  analyze_minute = (var.scrape_minute + 20) % 60
 }

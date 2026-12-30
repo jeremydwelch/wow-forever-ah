@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-30 | Scrape about 5 minutes after the houses update, set by one number, `scrape_minute` | Starting on the hour, the scraper often gave up seconds before the :15 update, so prices reached the site an hour later than needed. When the minute drifts, someone has to change the number |
 | 2026-12-30 | Skills to learn recipes come from the game client's tables only, in a file, not from the API or EG Link | The client has every scroll, so it covers 1,680 recipes where the API's items covered 680, and agrees with all 737 of them. EG Link has trainers' skills too, but the owner doesn't want to use it for now |
 | 2026-12-30 | The crafting page estimates the skill for recipes no item teaches, marked "about" | Only trainers know the real one. A filter that is often 5 to 25 off is still useful, and real numbers can replace the list later |
 | 2026-12-30 | Recipe cooldowns are a hand-kept list, taken from the game client's tables | Blizzard's API doesn't have them, and only 15 recipes do. A game update can change them: check the list against a new client build ([how](discovery.md#recipe-skill-and-cooldowns)) |
@@ -37,7 +38,6 @@ hard to guess from the code.
 | 2026-12-24 | Accept that backups can hold data up to about 37 days old | We read the 30-day limit as covering the live database. Risk: Blizzard reads it as covering backups too |
 | 2026-12-24 | Keep raw data 29 days, not 30 | Retention deletes whole days, so 30 would overshoot the limit |
 | 2026-12-24 | The suspect check counts suspect snapshots in its median | A drop that lasts becomes normal after 4 hours instead of being ignored forever |
-| 2026-12-23 | Scrape on the hour and don't follow the update minute | The minute drifts. Prices can be up to an hour old when scraped |
 | 2026-12-23 | The scraper and analyzer are run-once jobs started by Cloud Scheduler, not services | Nothing to keep alive between runs, and Cloud Run bills only while a job runs |
 | 2026-12-22 | Host everything on Google Cloud except the domain, for about $20–30 a month | Managed services and one console. Over the old $5 target. Billing alerts are on |
 | 2026-12-17 | The catalog is its own job, separate from the scraper | The scraper only does auction snapshots; static data barely changes |
