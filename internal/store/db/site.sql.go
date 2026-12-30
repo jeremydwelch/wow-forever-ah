@@ -52,6 +52,17 @@ func (q *Queries) DailyLows(ctx context.Context, arg DailyLowsParams) ([]DailyLo
 	return items, nil
 }
 
+const houseFaction = `-- name: HouseFaction :one
+SELECT COALESCE(faction, '')::text AS faction FROM raw.houses WHERE house_key = $1
+`
+
+func (q *Queries) HouseFaction(ctx context.Context, houseKey int16) (string, error) {
+	row := q.db.QueryRow(ctx, houseFaction, houseKey)
+	var faction string
+	err := row.Scan(&faction)
+	return faction, err
+}
+
 const isHourly = `-- name: IsHourly :one
 SELECT EXISTS (SELECT 1 FROM derived.item_hours WHERE house_key = $1 AND item_id = $2)
 `
@@ -300,6 +311,68 @@ func (q *Queries) Professions(ctx context.Context) ([]ProfessionsRow, error) {
 	for rows.Next() {
 		var i ProfessionsRow
 		if err := rows.Scan(&i.ID, &i.Name, &i.Recipes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const recipesFrom = `-- name: RecipesFrom :many
+WITH RECURSIVE made (item_id) AS (
+    SELECT $1::integer
+    UNION -- not UNION ALL: some recipes go in circles
+    SELECT r.crafted_item_id
+    FROM made m
+    JOIN catalog.recipe_reagents g ON g.item_id = m.item_id
+    JOIN catalog.recipes r ON r.id = g.recipe_id
+    WHERE r.crafted_item_id IS NOT NULL
+)
+SELECT r.id, p.name AS profession, r.crafted_item_id::integer AS product_id,
+       ((r.crafted_min + r.crafted_max) / 2)::bigint AS makes, (r.crafted_min <> r.crafted_max)::boolean AS makes_varies,
+       g.item_id AS reagent_id, g.quantity
+FROM catalog.recipes r
+JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
+JOIN catalog.professions p ON p.id = t.profession_id
+JOIN catalog.recipe_reagents g ON g.recipe_id = r.id
+WHERE r.crafted_item_id IS NOT NULL
+  AND r.id IN (SELECT u.recipe_id FROM catalog.recipe_reagents u JOIN made m ON m.item_id = u.item_id)
+ORDER BY r.id, g.item_id
+`
+
+type RecipesFromRow struct {
+	ID          int32
+	Profession  string
+	ProductID   int32
+	Makes       int64
+	MakesVaries bool
+	ReagentID   int32
+	Quantity    int16
+}
+
+// A row for each reagent of each recipe that uses an item, or something made from
+// it in any number of steps. makes is as in SiteCrafts.
+func (q *Queries) RecipesFrom(ctx context.Context, itemID int32) ([]RecipesFromRow, error) {
+	rows, err := q.db.Query(ctx, recipesFrom, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecipesFromRow
+	for rows.Next() {
+		var i RecipesFromRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Profession,
+			&i.ProductID,
+			&i.Makes,
+			&i.MakesVaries,
+			&i.ReagentID,
+			&i.Quantity,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -752,4 +825,54 @@ func (q *Queries) VendorPrice(ctx context.Context, arg VendorPriceParams) (int64
 	var vendor_price int64
 	err := row.Scan(&vendor_price)
 	return vendor_price, err
+}
+
+const vendorPrices = `-- name: VendorPrices :many
+SELECT id, name, quality, icon_url, sell_price,
+       COALESCE(CASE WHEN id = ANY($1::integer[])
+                     THEN purchase_price / GREATEST(purchase_quantity, 1) END, 0)::bigint AS vendor_price
+FROM catalog.items WHERE id = ANY($2::integer[])
+`
+
+type VendorPricesParams struct {
+	VendorItems []int32
+	ItemIds     []int32
+}
+
+type VendorPricesRow struct {
+	ID          int32
+	Name        string
+	Quality     string
+	IconUrl     *string
+	SellPrice   int64
+	VendorPrice int64
+}
+
+// Some items, with what vendors pay for one (0 if they don't buy it) and ask for
+// one (0 if they don't sell it).
+func (q *Queries) VendorPrices(ctx context.Context, arg VendorPricesParams) ([]VendorPricesRow, error) {
+	rows, err := q.db.Query(ctx, vendorPrices, arg.VendorItems, arg.ItemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []VendorPricesRow
+	for rows.Next() {
+		var i VendorPricesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Quality,
+			&i.IconUrl,
+			&i.SellPrice,
+			&i.VendorPrice,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

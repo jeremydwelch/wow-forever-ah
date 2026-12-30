@@ -40,6 +40,15 @@ type Terms struct {
 	SharePercent int64 // how much of the market's sales one crafter gets
 }
 
+// CutPercent returns what the auction house keeps of a sale at a faction's houses.
+// Blackwater, the neutral one, keeps more.
+func CutPercent(faction string) int64 {
+	if faction == "Blackwater" {
+		return 15
+	}
+	return 5
+}
+
 // Profit is what a recipe earns, in copper, without the deposit.
 type Profit struct {
 	SalePrice int64  // per unit, before the cut

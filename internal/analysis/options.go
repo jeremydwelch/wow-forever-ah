@@ -121,7 +121,7 @@ func (m Market) craft(item int32, recipe Recipe, used []int32) (Option, bool) {
 		return Option{}, false
 	}
 	o := next[0]
-	o.Each = (o.Each*float64(recipe.Makes) - float64(cost)) / float64(unitsOf(item, recipe))
+	o.Each = (o.Each*float64(recipe.Makes) - float64(cost)) / float64(recipe.UnitsOf(item))
 	o.Crafts = append([]Craft{{Recipe: recipe, Others: others}}, o.Crafts...)
 	return o, true
 }
@@ -146,8 +146,8 @@ func (m Market) buyOthers(item int32, recipe Recipe) (others []Bought, cost int6
 	return others, cost, true
 }
 
-// unitsOf returns how many units of an item one craft uses.
-func unitsOf(item int32, recipe Recipe) int64 {
-	i := slices.IndexFunc(recipe.Reagents, func(in Ingredient) bool { return in.Item == item })
-	return recipe.Reagents[i].Units
+// UnitsOf returns how many units of one of its reagents a craft uses.
+func (r Recipe) UnitsOf(item int32) int64 {
+	i := slices.IndexFunc(r.Reagents, func(in Ingredient) bool { return in.Item == item })
+	return r.Reagents[i].Units
 }

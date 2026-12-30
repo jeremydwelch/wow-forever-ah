@@ -157,3 +157,37 @@ ORDER BY r.id;
 SELECT COALESCE(CASE WHEN id = ANY(@vendor_items::integer[])
                      THEN purchase_price / GREATEST(purchase_quantity, 1) END, 0)::bigint AS vendor_price
 FROM catalog.items WHERE id = @item_id;
+
+-- name: RecipesFrom :many
+-- A row for each reagent of each recipe that uses an item, or something made from
+-- it in any number of steps. makes is as in SiteCrafts.
+WITH RECURSIVE made (item_id) AS (
+    SELECT @item_id::integer
+    UNION -- not UNION ALL: some recipes go in circles
+    SELECT r.crafted_item_id
+    FROM made m
+    JOIN catalog.recipe_reagents g ON g.item_id = m.item_id
+    JOIN catalog.recipes r ON r.id = g.recipe_id
+    WHERE r.crafted_item_id IS NOT NULL
+)
+SELECT r.id, p.name AS profession, r.crafted_item_id::integer AS product_id,
+       ((r.crafted_min + r.crafted_max) / 2)::bigint AS makes, (r.crafted_min <> r.crafted_max)::boolean AS makes_varies,
+       g.item_id AS reagent_id, g.quantity
+FROM catalog.recipes r
+JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
+JOIN catalog.professions p ON p.id = t.profession_id
+JOIN catalog.recipe_reagents g ON g.recipe_id = r.id
+WHERE r.crafted_item_id IS NOT NULL
+  AND r.id IN (SELECT u.recipe_id FROM catalog.recipe_reagents u JOIN made m ON m.item_id = u.item_id)
+ORDER BY r.id, g.item_id;
+
+-- name: VendorPrices :many
+-- Some items, with what vendors pay for one (0 if they don't buy it) and ask for
+-- one (0 if they don't sell it).
+SELECT id, name, quality, icon_url, sell_price,
+       COALESCE(CASE WHEN id = ANY(@vendor_items::integer[])
+                     THEN purchase_price / GREATEST(purchase_quantity, 1) END, 0)::bigint AS vendor_price
+FROM catalog.items WHERE id = ANY(@item_ids::integer[]);
+
+-- name: HouseFaction :one
+SELECT COALESCE(faction, '')::text AS faction FROM raw.houses WHERE house_key = $1;

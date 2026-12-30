@@ -1,0 +1,258 @@
+package store
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"maps"
+	"math"
+	"slices"
+
+	"github.com/jeremydwelch/wow-forever-ah/internal/analysis"
+	"github.com/jeremydwelch/wow-forever-ah/internal/catalog"
+	"github.com/jeremydwelch/wow-forever-ah/internal/store/db"
+)
+
+// Options is what to do with an item: sell it, or craft it into something else.
+type Options struct {
+	Options  []Option   `json:"options"`  // most earned first, but those with only an asking price last
+	Unpriced int        `json:"unpriced"` // more recipes that use the item, but can't be made or sold now
+	Reagents []ItemBase `json:"reagents"` // what the recipes need besides the item and vendors don't sell, by name
+}
+
+// Option is one thing to do with an item. The item counts as free.
+type Option struct {
+	Each      float64     `json:"each"`      // copper earned per unit of the item, without the deposit; negative is a loss
+	Vendor    bool        `json:"vendor"`    // sold to a vendor, not at auction
+	SalePrice int64       `json:"salePrice"` // per unit of what's sold, before the auction house's cut
+	Asking    bool        `json:"asking"`    // nothing sold, so salePrice is only what sellers ask
+	Sold      *int64      `json:"sold"`      // units of what's sold, over 14 finished days; null if not worked out, or for a vendor
+	Crafts    []CraftStep `json:"crafts"`    // in order; empty to sell the item itself
+}
+
+// CraftStep is one recipe of an option, for one craft.
+type CraftStep struct {
+	RecipeID   int32             `json:"recipeId"`
+	Profession string            `json:"profession"`
+	Product    ItemBase          `json:"product"`
+	Uses       int64             `json:"uses"`     // units of the item, or of the step before's product
+	Makes      int64             `json:"makes"`    // units of the product
+	Varies     bool              `json:"varies"`   // makes is an average
+	Others     []OtherReagent    `json:"others"`   // reagents besides that item
+	Cooldown   *catalog.Cooldown `json:"cooldown"` // null if there's none
+	Skill      *catalog.Skill    `json:"skill"`    // null if not known
+}
+
+// OtherReagent is a reagent to buy, unless the visitor has it.
+type OtherReagent struct {
+	CraftBuy
+	Have bool `json:"have"` // costs nothing
+}
+
+// recipeUse is a recipe with what the site shows about it.
+type recipeUse struct {
+	analysis.Recipe
+	profession string
+	varies     bool
+}
+
+// optionData is what the options of one item are made from.
+type optionData struct {
+	recipes   map[int32]recipeUse
+	items     map[int32]db.VendorPricesRow
+	cooldowns map[int32]catalog.Cooldown
+	skills    map[int32]catalog.Skill
+}
+
+// Options returns what to do with an item in a house. The reagents in have cost
+// nothing.
+func (s *Site) Options(ctx context.Context, houseID, itemID int32, have []int32) (*Options, error) {
+	house, err := s.houseKey(ctx, houseID)
+	if err != nil {
+		return nil, err
+	}
+	data, err := s.optionData(ctx, itemID)
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := data.items[itemID]; !ok {
+		return nil, ErrNotFound
+	}
+	faction, err := s.q.HouseFaction(ctx, house)
+	if err != nil {
+		return nil, err
+	}
+	markets, _, err := itemMarkets(ctx, s.q, house, data.itemIDs(itemID))
+	if err != nil {
+		return nil, err
+	}
+	market := analysis.Market{
+		Trades: data.trades(markets), Uses: data.uses(), Have: map[int32]bool{}, CutPercent: analysis.CutPercent(faction),
+	}
+	for _, id := range have {
+		market.Have[id] = true
+	}
+	found := market.Options(itemID)
+	return &Options{Options: data.options(itemID, found), Unpriced: unpriced(itemID, market.Uses[itemID], found), Reagents: data.reagents(itemID)}, nil
+}
+
+// optionData reads the recipes an item leads to, and their items.
+func (s *Site) optionData(ctx context.Context, itemID int32) (d optionData, err error) {
+	if d.cooldowns, err = catalog.Cooldowns(); err != nil {
+		return d, err
+	}
+	if d.skills, err = catalog.RecipeSkills(); err != nil {
+		return d, err
+	}
+	vendorItems, err := catalog.VendorItemIDs()
+	if err != nil {
+		return d, err
+	}
+	rows, err := s.q.RecipesFrom(ctx, itemID)
+	if err != nil {
+		return d, fmt.Errorf("reading recipes: %w", err)
+	}
+	d.recipes = recipeUses(rows)
+	items, err := s.q.VendorPrices(ctx, db.VendorPricesParams{VendorItems: vendorItems, ItemIds: d.itemIDs(itemID)})
+	if err != nil {
+		return d, fmt.Errorf("reading items: %w", err)
+	}
+	d.items = make(map[int32]db.VendorPricesRow, len(items))
+	for _, i := range items {
+		d.items[i.ID] = i
+	}
+	return d, nil
+}
+
+// recipeUses joins the rows of each recipe, by recipe.
+func recipeUses(rows []db.RecipesFromRow) map[int32]recipeUse {
+	out := map[int32]recipeUse{}
+	for _, r := range rows {
+		u, ok := out[r.ID]
+		if !ok {
+			u = recipeUse{Recipe: analysis.Recipe{ID: r.ID, Product: r.ProductID, Makes: r.Makes}, profession: r.Profession, varies: r.MakesVaries}
+		}
+		u.Reagents = append(u.Reagents, analysis.Ingredient{Item: r.ReagentID, Units: int64(r.Quantity)})
+		out[r.ID] = u
+	}
+	return out
+}
+
+// itemIDs returns an item and all that its recipes use or make, once each.
+func (d optionData) itemIDs(itemID int32) []int32 {
+	ids := []int32{itemID}
+	for _, r := range d.recipes {
+		ids = append(ids, r.Product)
+		for _, g := range r.Reagents {
+			ids = append(ids, g.Item)
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}
+
+// trades joins what the house and the vendors know about each item.
+func (d optionData) trades(markets map[int32]ItemMarket) map[int32]analysis.Trade {
+	out := make(map[int32]analysis.Trade, len(d.items))
+	for id, m := range markets {
+		out[id] = analysis.Trade{Product: analysis.Product{Worth: m.Worth, Lowest: m.Low, UnitsSold: m.UnitsSold}, Ladder: m.Ladder}
+	}
+	for id, i := range d.items {
+		t := out[id]
+		t.VendorAsks, t.VendorPays = nonZero(i.VendorPrice), i.SellPrice
+		out[id] = t
+	}
+	return out
+}
+
+// uses returns the recipes by reagent, in the same order every time.
+func (d optionData) uses() map[int32][]analysis.Recipe {
+	out := map[int32][]analysis.Recipe{}
+	for _, id := range slices.Sorted(maps.Keys(d.recipes)) {
+		r := d.recipes[id].Recipe
+		for _, g := range r.Reagents {
+			out[g.Item] = append(out[g.Item], r)
+		}
+	}
+	return out
+}
+
+// reagents returns what the visitor may already have: every reagent that vendors
+// don't sell, but not the item itself.
+func (d optionData) reagents(itemID int32) []ItemBase {
+	seen := map[int32]bool{itemID: true}
+	out := []ItemBase{}
+	for _, r := range d.recipes {
+		for _, g := range r.Reagents {
+			if !seen[g.Item] && d.items[g.Item].VendorPrice == 0 {
+				seen[g.Item] = true
+				out = append(out, d.base(g.Item))
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b ItemBase) int { return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.ID, b.ID)) })
+	return out
+}
+
+// base returns what the site shows of an item, even one the catalog doesn't have.
+func (d optionData) base(id int32) ItemBase {
+	i, ok := d.items[id]
+	if !ok {
+		return ItemBase{ID: id, Name: fmt.Sprintf("Item %d", id), Quality: "COMMON"}
+	}
+	return ItemBase{ID: id, Name: i.Name, Quality: i.Quality, IconURL: i.IconUrl}
+}
+
+func (d optionData) options(itemID int32, found []analysis.Option) []Option {
+	out := make([]Option, len(found))
+	for i, o := range found {
+		out[i] = Option{
+			Each: math.Round(o.Each*100) / 100, Vendor: o.Vendor, SalePrice: o.SalePrice, Asking: o.Asking, Sold: o.UnitsSold,
+			Crafts: d.steps(itemID, o.Crafts),
+		}
+	}
+	return out
+}
+
+// steps describes an option's crafts, the first of which uses the item.
+func (d optionData) steps(itemID int32, crafts []analysis.Craft) []CraftStep {
+	out := make([]CraftStep, len(crafts))
+	for i, c := range crafts {
+		r := d.recipes[c.Recipe.ID]
+		out[i] = CraftStep{
+			RecipeID: r.ID, Profession: r.profession, Product: d.base(r.Product),
+			Uses: r.UnitsOf(itemID), Makes: r.Makes, Varies: r.varies, Others: d.others(c.Others),
+			Cooldown: find(d.cooldowns, r.ID), Skill: find(d.skills, r.ID),
+		}
+		itemID = r.Product
+	}
+	return out
+}
+
+func (d optionData) others(bought []analysis.Bought) []OtherReagent {
+	out := make([]OtherReagent, len(bought))
+	for i, b := range bought {
+		out[i] = OtherReagent{
+			CraftBuy: CraftBuy{ItemBase: d.base(b.Item), Units: b.Units, VendorUnits: b.VendorUnits, Cost: b.Cost()},
+			Have:     b.Have,
+		}
+	}
+	return out
+}
+
+// unpriced counts the recipes that no option starts with, except any that only
+// make the item again.
+func unpriced(itemID int32, recipes []analysis.Recipe, options []analysis.Option) int {
+	n := 0
+	for _, r := range recipes {
+		if r.Product != itemID {
+			n++
+		}
+	}
+	for _, o := range options {
+		if len(o.Crafts) > 0 {
+			n--
+		}
+	}
+	return n
+}

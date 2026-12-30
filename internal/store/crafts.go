@@ -57,12 +57,18 @@ type ItemMarket struct {
 // ItemMarkets returns what a house knows about some items, and when its prices
 // were observed: the zero time if it has none.
 func (d *Derived) ItemMarkets(ctx context.Context, houseKey int16, items []int32) (map[int32]ItemMarket, time.Time, error) {
+	return itemMarkets(ctx, d.q, houseKey, items)
+}
+
+// itemMarkets returns what a house knows about some items, and when its prices
+// were observed: the zero time if it has none.
+func itemMarkets(ctx context.Context, q *db.Queries, houseKey int16, items []int32) (map[int32]ItemMarket, time.Time, error) {
 	var observedAt time.Time
-	prices, err := d.q.PlainPrices(ctx, db.PlainPricesParams{HouseKey: houseKey, ItemIds: items})
+	prices, err := q.PlainPrices(ctx, db.PlainPricesParams{HouseKey: houseKey, ItemIds: items})
 	if err != nil {
 		return nil, observedAt, fmt.Errorf("reading item_now: %w", err)
 	}
-	worth, err := d.q.PlainWorth(ctx, db.PlainWorthParams{HouseKey: houseKey, ItemIds: items})
+	worth, err := q.PlainWorth(ctx, db.PlainWorthParams{HouseKey: houseKey, ItemIds: items})
 	if err != nil {
 		return nil, observedAt, fmt.Errorf("reading market_values: %w", err)
 	}

@@ -41,7 +41,7 @@ func (r *run) craftProfits(ctx context.Context, houses []int16) error {
 		}
 		var profits map[int32]analysis.Profit
 		if !observedAt.IsZero() { // worth alone, without current prices, is out of date
-			profits = profitsOf(recipes, cooldowns, markets, termsFor(factions[key]))
+			profits = profitsOf(recipes, cooldowns, markets, analysis.Terms{CutPercent: analysis.CutPercent(factions[key]), SharePercent: crafterShare})
 		}
 		if err := r.derived.ReplaceCraftProfits(ctx, key, observedAt, profits); err != nil {
 			return err
@@ -49,16 +49,6 @@ func (r *run) craftProfits(ctx context.Context, houses []int16) error {
 		r.sum.Profits += len(profits)
 		return nil
 	})
-}
-
-// termsFor returns the terms at a faction's houses. Blackwater, the neutral one,
-// keeps more of each sale.
-func termsFor(faction string) analysis.Terms {
-	terms := analysis.Terms{CutPercent: 5, SharePercent: crafterShare}
-	if faction == "Blackwater" {
-		terms.CutPercent = 15
-	}
-	return terms
 }
 
 // recipeItems returns every item the recipes use or make, once each.

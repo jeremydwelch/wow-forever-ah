@@ -1,0 +1,72 @@
+package store_test
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jeremydwelch/wow-forever-ah/internal/store"
+	"github.com/jeremydwelch/wow-forever-ah/internal/store/storetest"
+)
+
+func TestOptions(t *testing.T) {
+	pool := storetest.New(t)
+	exec := func(sql string, args ...any) { t.Helper(); mustExec(t, pool, sql, args...) }
+	exec(`INSERT INTO raw.houses (region, house_id, faction, first_seen, last_seen) VALUES ('us', 114, 'Blackwater', now(), now())`)
+	exec(`INSERT INTO catalog.professions VALUES (1, 'Tailoring', 'PRIMARY', 'b', now())`)
+	exec(`INSERT INTO catalog.skill_tiers VALUES (1, 1, 'Tailoring', 1, 300, 'b', now())`)
+	// Vendors sell the thread (2320), 5 for 50.
+	exec(`INSERT INTO catalog.items (id, name, quality, item_class_id, item_class, item_subclass_id, item_subclass, item_level, required_level,
+			is_stackable, sell_price, purchase_price, purchase_quantity, source_namespace, static_build, fetched_at)
+		SELECT id, name, 'COMMON', 7, '', 0, '', 1, 0, true, pays, 50, 5, 'n', 'b', now()
+		FROM (VALUES (2320, 'Coarse Thread', 1), (500, 'Cloth', 13), (501, 'Bolt', 0), (502, 'Bag', 0), (503, 'Pearl', 0)) v (id, name, pays)`)
+	exec(`INSERT INTO catalog.recipes VALUES
+		(1, 1, '', 'Bolt', 501, 1, 1, 'b', now()),
+		(2, 1, '', 'Bag', 502, 1, 1, 'b', now()),
+		(3, 1, '', 'Pearl bag', 502, 2, 4, 'b', now()),
+		(4, 1, '', 'Cloth from cloth', 500, 1, 1, 'b', now()),
+		(5, 1, '', 'Not from cloth', 502, 1, 1, 'b', now())`)
+	// The pearl isn't for sale.
+	exec(`INSERT INTO catalog.recipe_reagents VALUES (1, 500, 2), (2, 501, 3), (2, 2320, 3), (3, 500, 1), (3, 503, 1), (4, 500, 1), (5, 504, 1)`)
+	exec(`INSERT INTO derived.item_now (observed_at, low, p10, p25, median, units, units_near_low, ladder_price, ladder_units, item_id, listings, house_key, variant_key)
+		SELECT now(), low, low, low, low, 9, 1, ARRAY[low], '{9}', id, 2, 1, '' FROM (VALUES (500, 10::bigint), (502, 200)) v (id, low)`)
+	site := store.NewSite(storetest.AsRole(t, pool, store.RoleAPI), "us")
+
+	const (
+		vendor  = `{"each":13,"vendor":true,"salePrice":13,"asking":false,"sold":null,"crafts":[]}`
+		auction = `{"each":8.5,"vendor":false,"salePrice":10,"asking":true,"sold":null,"crafts":[]}`
+		// Two cloth make a bolt; three bolts and 30 of thread make a bag for 170 after the cut: 140 for 6 cloth.
+		bag = `{"each":23.33,"vendor":false,"salePrice":200,"asking":true,"sold":null,"crafts":[` +
+			`{"recipeId":1,"profession":"Tailoring","product":{"id":501,"name":"Bolt","quality":"COMMON","iconUrl":null},` +
+			`"uses":2,"makes":1,"varies":false,"others":[],"cooldown":null,"skill":null},` +
+			`{"recipeId":2,"profession":"Tailoring","product":{"id":502,"name":"Bag","quality":"COMMON","iconUrl":null},` +
+			`"uses":3,"makes":1,"varies":false,"others":[{"id":2320,"name":"Coarse Thread","quality":"COMMON","iconUrl":null,` +
+			`"units":3,"vendorUnits":3,"cost":30,"have":false}],"cooldown":null,"skill":null}]}`
+		// Three bags on average, for one cloth and the visitor's pearl.
+		pearlBag = `{"each":510,"vendor":false,"salePrice":200,"asking":true,"sold":null,"crafts":[` +
+			`{"recipeId":3,"profession":"Tailoring","product":{"id":502,"name":"Bag","quality":"COMMON","iconUrl":null},` +
+			`"uses":1,"makes":3,"varies":true,"others":[{"id":503,"name":"Pearl","quality":"COMMON","iconUrl":null,` +
+			`"units":1,"vendorUnits":0,"cost":0,"have":true}],"cooldown":null,"skill":null}]}`
+		reagents = `"reagents":[{"id":501,"name":"Bolt","quality":"COMMON","iconUrl":null},{"id":503,"name":"Pearl","quality":"COMMON","iconUrl":null}]}`
+	)
+	for _, tt := range []struct {
+		name string
+		have []int32
+		want string
+	}{
+		{"a chain, and a reagent that isn't for sale", nil, `{"options":[` + vendor + `,` + bag + `,` + auction + `],"unpriced":1,` + reagents},
+		{"the visitor has the reagent", []int32{503}, `{"options":[` + vendor + `,` + pearlBag + `,` + bag + `,` + auction + `],"unpriced":0,` + reagents},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := site.Options(t.Context(), 114, 500, tt.have)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantJSON(t, got, tt.want)
+		})
+	}
+	for _, id := range [][2]int32{{999, 500}, {114, 999}} {
+		if _, err := site.Options(t.Context(), id[0], id[1], nil); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("house %d item %d: got %v, want ErrNotFound", id[0], id[1], err)
+		}
+	}
+}
