@@ -14,11 +14,13 @@ type Sales struct {
 	UnsoldValue  int64  // what the unsold units were listed for, in copper
 	UnknownUnits int64
 	SellTime     time.Duration // median, from first seen to sold; 0 if unknown
+	Relisted     int64         // units of those sold that may be relists
+	Endings      []Ending      // all units that left, by how
 }
 
 // SalesOf sums up one item's exits.
 func SalesOf(exits []Exit) Sales {
-	var s Sales
+	s := Sales{Endings: endingsOf(exits)}
 	var times []time.Duration
 	for _, e := range exits {
 		price, _ := UnitPrice(e.Listing) // without one, the outcome is unknown
@@ -28,6 +30,9 @@ func SalesOf(exits []Exit) Sales {
 			s.Sold = append(s.Sold, Step{Price: price, Units: units})
 			if e.Confidence == High {
 				s.SureUnits += units
+			}
+			if e.Relisted {
+				s.Relisted += units
 			}
 			if e.Listed > 0 {
 				times = append(times, e.Listed)

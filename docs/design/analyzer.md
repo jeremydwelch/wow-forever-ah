@@ -12,8 +12,9 @@ A run-once job, started at 20 past each hour, after the scrape, by Cloud Schedul
 **Hours and days are built together**, one local day at a time, for as many houses as fit in memory (`passListings`). Each pass reads the day's listing versions once and replays the snapshots.
 
 - **It reads whole partitions from start to end.** Vacuum spreads each house's rows over most of a day's partition. Through an index, one large house's day took about 13 minutes in production: 2.6 GB in 8 KB reads, and the same pages again for the next house.
-- **It looks back 30 hours** before the first snapshot. No listing lasts longer than about [24.8 hours](../discovery.md#how-long-listings-last-2026-12-29).
-- **For sales, a day also reads versions that ended in those 30 hours,** to tell when each listing was first seen. A listing changed yesterday would otherwise look new today.
+- **Hours look back 30 hours** before the first snapshot. No listing lasts longer than about [24.8 hours](../discovery.md#how-long-listings-last-2026-12-29).
+- **A day looks back 50 hours,** and also reads versions that ended before it. That tells when each listing was first seen, up to 25 hours before, and the lowest price then, which could be a listing 25 hours older still.
+- **A big house's day is read in two parts,** gear and commodities, because three days of both don't fit in the job's 3 GB. With made-up listings, the largest read took a third less memory than before days looked back 50 hours.
 - **Today comes first,** so current graphs don't wait for a backlog. Then the oldest day.
 - History goes back 28 days, not 29: the oldest day raw keeps can lack listings posted the day before.
 - It stops starting new passes 15 minutes into a run. Then the job stops, logs `hours_left` and `days_left`, and the next run carries on.

@@ -85,14 +85,9 @@ down 2026-12-30: check against the code before you start.
   [market timing](#market-timing) need them.
 - **Where:** new columns on `derived.item_days`, filled in the day pass. Each PR raises
   `analysis.Version`; the days raw still has are then reprocessed.
-- **Size:** measured 2026-12-30, bytes added to a 280-byte row: listing ends 60 to 75 for up to 3 combinations and 150 for 10 (as two
-  arrays, NULL when nothing left), relists 7. All fit, so none is dropped. The PR that adds
-  one moves its size to the [data model](design/data-model.md#derived-layer-rebuildable).
 
 | Fact, per item and day | For |
 |---|---|
-| Units that left, split by outcome, by price above the lowest when first seen (none, up to 5%, 10%, 25%, more), by age (1, 2–4, 5–8, 9–24 hours) and by duration (2, 8, 24 hours) | Sell odds |
-| Units counted as sold where the same item and quantity was listed again in the same hour, at the same price or lower | Changing the relist rule later, without raw |
 | Each day's worth, as the site showed it | A backtest that can't use hindsight |
 
 - **Not here:** sudden changes (a market bought out, a large block, out of stock) are

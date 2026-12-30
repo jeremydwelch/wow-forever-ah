@@ -56,6 +56,8 @@ type Exit struct {
 	Confidence Confidence
 	Listed     time.Duration // from first seen until found gone or smaller; 0 if its age is unknown
 	Block      int           // of the local day it was found gone in, for Day
+	Birth      Birth         // when it was first seen
+	Relisted   bool          // sold by the rules, but maybe cancelled and listed again
 }
 
 // Moment is one house's listings of one kind in an ok snapshot, by ID.
@@ -72,6 +74,7 @@ type Birth struct {
 	After    time.Time // the ok snapshot before, which didn't have it; zero if there is none
 	Seen     time.Time
 	TimeLeft int16 // when first seen
+	Band     PriceBand
 }
 
 // SnapshotTime is one ok snapshot.
@@ -131,9 +134,9 @@ func Exits(kind auction.Kind, previous, current Moment, births Births) []Exit {
 		is, listed := current.Listings[id]
 		switch {
 		case !listed:
-			gone = append(gone, Exit{Listing: was, Units: was.Quantity, Listed: births[id].age(current.At)})
+			gone = append(gone, Exit{Listing: was, Units: was.Quantity, Listed: births[id].age(current.At), Birth: births[id]})
 		case kind == auction.KindCommodity && is.Quantity < was.Quantity:
-			shrunk = append(shrunk, Exit{Listing: was, Units: was.Quantity - is.Quantity, Outcome: Sold, Confidence: High, Listed: births[id].age(current.At)})
+			shrunk = append(shrunk, Exit{Listing: was, Units: was.Quantity - is.Quantity, Outcome: Sold, Confidence: High, Listed: births[id].age(current.At), Birth: births[id]})
 		}
 	}
 	tooMany := len(previous.Listings) >= massExit && len(gone)*2 > len(previous.Listings)
@@ -150,6 +153,7 @@ func Exits(kind auction.Kind, previous, current Moment, births Births) []Exit {
 	}
 	out := append(shrunk, gone...)
 	slices.SortFunc(out, func(a, b Exit) int { return cmp.Compare(a.Listing.ID, b.Listing.ID) })
+	markRelists(out, previous, current)
 	return out
 }
 

@@ -158,6 +158,9 @@ type DerivedItemDay struct {
 	Sold06          *int64
 	Sold12          *int64
 	Sold18          *int64
+	RelistedUnits   *int64
+	EndingCodes     []int16
+	EndingUnits     []int64
 }
 
 type DerivedItemHour struct {

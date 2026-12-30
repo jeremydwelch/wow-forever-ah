@@ -217,6 +217,11 @@ func addSales(row *db.InsertItemDaysParams, s analysis.Sales) {
 		row.SoldPrices = append(row.SoldPrices, step.Price)
 		row.SoldAtPrice = append(row.SoldAtPrice, step.Units)
 	}
+	row.RelistedUnits = &s.Relisted
+	for _, e := range s.Endings {
+		row.EndingCodes = append(row.EndingCodes, e.Code)
+		row.EndingUnits = append(row.EndingUnits, e.Units)
+	}
 	if s.SellTime > 0 {
 		hours := float32(s.SellTime.Hours())
 		row.SellHoursMedian = &hours

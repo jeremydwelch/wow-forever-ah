@@ -43,7 +43,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 
 ## Derived layer: rebuildable
 
-The tables exist (migrations 00008 to 00011), but the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
+The tables exist (migrations 00008 to 00012), but the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
 sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
 `item.modifiers` aren't part of it, because we don't know what they mean yet.
 
@@ -75,6 +75,7 @@ are commodities hasn't been counted.
 | `sold_units`, `unsold_units`, `unknown_units` | no | yes, plus `sold_value` | total, plus `unsold_value` |
 | `sold_prices[]`, `sold_at_price[]`: units sold at each price | no | no | yes |
 | `sold_sure_units` (a commodity listing shrank), `sell_hours_median` | no | no | yes |
+| `ending_codes[]`, `ending_units[]`: units that left, by [how](#ending-codes); `relisted_units`: of `sold_units`, those that may be relists | no | no | total |
 | `hours_listed` | no | no | yes |
 
 - **Percentiles** count units, not listings, and are always a price someone asks. Prices per
@@ -96,6 +97,8 @@ are commodities hasn't been counted.
   | Depth and spread of the lows | 74, or 24 for an item with one price |
   | Undercuts | 15 |
   | 6-hour blocks | 63, or 42 for an item that sold in one block |
+  | Endings | 63 for one code, 75 for three, 150 for ten; none if nothing left |
+  | Relists | 7 |
 - **Hours out of stock** is the house's hours of data that day minus `hours_listed`.
 - **`house_hours`** (house_key, observed_at, snapshot_id, analysis_version) and
   **`house_days`** (house_key, day, regular_hours, commodity_hours, analysis_version,
@@ -119,6 +122,18 @@ are commodities hasn't been counted.
   listing. A listing whose age is unknown is left out.
 - **Sales columns are NULL** where sales weren't computed (`analysis_version` 1), so "not computed" never
   looks like "none sold".
+- <a id="ending-codes"></a>**Ending codes** have four digits. 1322 is: sold, listed 5 to 10%
+  above the lowest price, gone after 2 to 4 hours, from an 8-hour auction. An unknown age
+  makes the last three digits 0.
+
+  | Digit | 0 | 1 | 2 | 3 | 4 | 5 |
+  |---|---|---|---|---|---|---|
+  | Outcome | | sold | not sold | unknown | | |
+  | Price above the lowest when first seen | unknown | none, or a new lowest | up to 5% | up to 10% | up to 25% | more |
+  | Age, in hours | unknown | 1 | 2–4 | 5–8 | 9 or more | |
+  | Duration, in hours | unknown | 2 | 8 | 24 | | |
+- **`relisted_units`** still count as sold. They're whole listings for which the same item and
+  quantity was newly listed in the same hour, at the same price or lower.
 - **Partitions:** the analyzer calls `derived.ensure_partitions` and
   `derived.apply_retention`, which run as the owner, as for raw.
 - `derived.flip_deals` and `derived.craft_profits` come with those features.

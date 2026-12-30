@@ -88,6 +88,10 @@ func (r *Raw) OpenListings(ctx context.Context, houseKey int16, kind auction.Kin
 // (docs/discovery.md); the rest is margin.
 const maxVersionAge = 30 * time.Hour
 
+// agesBack is how far a window with Ages reads back: everything that was listed
+// when its oldest listing was posted, to know the lowest price then.
+const agesBack = 2 * 25 * time.Hour
+
 // Snapshot identifies one stored snapshot.
 type Snapshot struct {
 	ID        int64
@@ -198,7 +202,7 @@ type Series struct {
 // Window is a stretch of snapshots of one house and kind.
 type Window struct {
 	First, Last Snapshot
-	Ages        bool // also read versions that ended before First, to tell when listings were first seen
+	Ages        bool // also read versions that ended before First, back to agesBack, to tell when listings were first seen and at what price
 }
 
 // ListingVersions returns, for each window, the versions needed to rebuild all
@@ -233,24 +237,23 @@ func (r *Raw) ListingVersions(ctx context.Context, windows []Window) (map[Series
 }
 
 func versionParams(windows []Window) db.ListingVersionsParams {
-	p := db.ListingVersionsParams{Since: windows[0].First.FetchedAt, Until: windows[0].Last.FetchedAt}
-	for _, w := range windows {
+	var p db.ListingVersionsParams
+	for i, w := range windows {
 		p.HouseKeys = append(p.HouseKeys, w.First.HouseKey)
 		p.Kinds = append(p.Kinds, string(rune(w.First.Kind)))
-		first := w.First.ID
+		first, since := w.First.ID, w.First.FetchedAt.Add(-maxVersionAge)
 		if w.Ages {
-			first = 0
+			first, since = 0, w.First.FetchedAt.Add(-agesBack)
 		}
 		p.FirstIds = append(p.FirstIds, first)
 		p.LastIds = append(p.LastIds, w.Last.ID)
-		if w.First.FetchedAt.Before(p.Since) {
-			p.Since = w.First.FetchedAt
+		if i == 0 || since.Before(p.Since) {
+			p.Since = since
 		}
 		if w.Last.FetchedAt.After(p.Until) {
 			p.Until = w.Last.FetchedAt
 		}
 	}
-	p.Since = p.Since.Add(-maxVersionAge)
 	return p
 }
 
