@@ -79,6 +79,14 @@ Source: community post (r/wowaddons, "How to access the WoW: Forever Auction Hou
 - **Checked in game (2026-12-15, owner): vendors do *not* sell** Cerulean Dye 249409 (130 recipes), Magenta Dye 249430 (64), Viridian Dye 249431 (15), Sandpaper 249432 (27), Sulfuric Acid 249410 (45), Coal 3857 or Simple Flour 10284. They stay off the list and are priced from the AH.
 - Not checked, also off the list (low impact): Mote of Magic 247786, the EZ-Thro and SAF-T engineering parts (260784–260815), Golem Isospring 255007, Volatile Rum 9260. Fused Wiring 7191 has no purchase price in the API.
 
+## Recipe skill and cooldowns
+Checked 2026-12-30, on every recipe.
+- **A recipe in the API has neither.** Of the 2,312 that make an item, only three descriptions mention a cooldown.
+- **Skill:** the item that teaches a recipe says it, in `preview_item.requirements.skill.level` (Recipe: Transmute Arcanite: Alchemy 275). About 690 recipes have such an item. What trainers teach has none.
+- **The game client's tables** ([wago.tools](https://wago.tools/llms.txt) exports them as CSV; product `wowf`) cover every recipe: `SkillLineAbility.ID` is the API's recipe ID, and its `Spell` leads to `SpellCooldowns`. `RecoveryTime` is a recipe's own cooldown, `CategoryRecoveryTime` one shared by its `SpellCategories.Category`.
+- **The client has no learning skill either.** `MinSkillLineRank` is nearly always 1. `TrivialSkillLineRankLow`, where a recipe turns yellow, is 0 to 45 above the scroll's skill, within 10 for only 29% of 659 recipes.
+- **Cooldowns:** 15 recipes, listed in `internal/catalog/cooldowns.json`. Arcanite and Legionite 47 hours, the essences 23, Mooncloth 95; Truesilver and Iron to Gold are one hour in Forever.
+
 ## Blizzard Developer API terms (read 2026-12-15)
 Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizzard-developer-api-terms-of-use), "Last updated October 1, 2019" (newest found). Section letters are inferred from the page's list order. This is a reading of the text, not legal advice and not an official Blizzard ruling.
 - **Public website: allowed.** §2 licenses use with registered Applications, including "websites and web services", distributing Data "to end users for their personal use via Your Application". §2(e): Applications must benefit the player community. **Register the site as an Application on develop.battle.net before going public.**

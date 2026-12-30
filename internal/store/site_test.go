@@ -186,20 +186,21 @@ func TestCrafts(t *testing.T) {
 			is_stackable, sell_price, purchase_price, purchase_quantity, source_namespace, static_build, fetched_at)
 		SELECT id, name, 'COMMON', 7, '', 0, '', 1, 0, true, 1, 50, 5, 'n', 'b', now()
 		FROM (VALUES (2320, 'Coarse Thread'), (2589, 'Linen Cloth'), (500, 'Bandage')) v (id, name)`)
+	// The bomb has the ID of a recipe with a cooldown, Transmute: Arcanite.
 	exec(`INSERT INTO catalog.recipes VALUES
 		(1, 1, '', 'Bandage', 500, 1, 1, 'b', now()),
-		(2, 1, '', 'Bomb', 501, 1, 4, 'b', now()),
+		(9840, 1, '', 'Bomb', 501, 1, 4, 'b', now()),
 		(3, 1, '', 'No profit saved', 502, 1, 1, 'b', now()),
 		(4, 1, '', 'Just sold out', 503, 1, 1, 'b', now()),
 		(5, 1, '', 'Enchant', NULL, NULL, NULL, 'b', now()),
 		(6, 3, '', 'Potion', 504, 1, 1, 'b', now())`)
-	exec(`INSERT INTO catalog.recipe_reagents VALUES (1, 2320, 3), (1, 2589, 2), (2, 2589, 1), (3, 2589, 1), (4, 2320, 1), (4, 999, 1), (6, 2589, 1)`)
+	exec(`INSERT INTO catalog.recipe_reagents VALUES (1, 2320, 3), (1, 2589, 2), (9840, 2589, 1), (3, 2589, 1), (4, 2320, 1), (4, 999, 1), (6, 2589, 1)`)
 	exec(`INSERT INTO derived.item_now (observed_at, low, p10, p25, median, units, units_near_low, ladder_price, ladder_units, item_id, listings, house_key, variant_key)
 		VALUES (now(), 20, 20, 20, 20, 9, 1, '{20,30}', '{1,8}', 2589, 2, 1, ''), (now(), 8, 8, 8, 8, 6, 1, '{8,12}', '{1,5}', 2320, 2, 1, '')`)
 	exec(`INSERT INTO derived.market_values (sale_median, units_sold, computed_at, item_id, house_key, days_listed, variant_key)
 		VALUES (200, 56, now(), 500, 1, 14, ''), (9, 9, now(), 500, 1, 14, '7')`)
 	exec(`INSERT INTO derived.craft_profits (observed_at, sale_price, per_craft, per_day, recipe_id, crafts, house_key, asking)
-		VALUES ('2027-01-05 10:00Z', 100, 170, NULL, 2, 9, 1, true), ('2027-01-05 10:00Z', 200, 112, 112, 1, 4, 1, false),
+		VALUES ('2027-01-05 10:00Z', 100, 170, NULL, 9840, 9, 1, true), ('2027-01-05 10:00Z', 200, 112, 112, 1, 4, 1, false),
 		       ('2027-01-05 10:00Z', 200, 1, 999, 4, 4, 1, false), ('2027-01-05 10:00Z', 200, 1, 999, 6, 4, 1, false)`)
 	site := store.NewSite(storetest.AsRole(t, pool, store.RoleAPI), "us")
 
@@ -219,10 +220,10 @@ func TestCrafts(t *testing.T) {
 		`{"recipeId":1,"product":{"id":500,"name":"Bandage","quality":"COMMON","iconUrl":null},"makes":1,"varies":false,`+
 		`"salePrice":200,"asking":false,"sold":56,"cost":78,"profit":112,"profitable":4,"perDay":112,"reagents":[`+
 		`{"id":2320,"name":"Coarse Thread","quality":"COMMON","iconUrl":null,"units":3,"vendorUnits":2,"cost":28},`+
-		`{"id":2589,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"units":2,"vendorUnits":0,"cost":50}]},`+
-		`{"recipeId":2,"product":{"id":501,"name":"Bomb","quality":"COMMON","iconUrl":null},"makes":2,"varies":true,`+
+		`{"id":2589,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"units":2,"vendorUnits":0,"cost":50}],"cooldown":null},`+
+		`{"recipeId":9840,"product":{"id":501,"name":"Bomb","quality":"COMMON","iconUrl":null},"makes":2,"varies":true,`+
 		`"salePrice":100,"asking":true,"sold":null,"cost":20,"profit":170,"profitable":9,"perDay":null,"reagents":[`+
-		`{"id":2589,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"units":1,"vendorUnits":0,"cost":20}]}]}`)
+		`{"id":2589,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"units":1,"vendorUnits":0,"cost":20}],"cooldown":{"minutes":2820,"shared":true}}]}`)
 
 	if _, err := site.Crafts(t.Context(), 999, 1); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("unknown house: got %v, want ErrNotFound", err)

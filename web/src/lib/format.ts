@@ -35,3 +35,9 @@ export function formatAge(from: number, now: number): string {
   const hours = Math.round(minutes / 60)
   return hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`
 }
+
+// How often something can be done, such as "every 47 hours".
+export function formatEvery(minutes: number): string {
+  if (minutes === 60) return 'every hour'
+  return minutes % 60 === 0 ? `every ${minutes / 60} hours` : `every ${minutes} minutes`
+}

@@ -1,0 +1,20 @@
+{
+  "source": "Recipes with a cooldown, from the game client's SkillLineAbility, SpellCooldowns and SpellCategories tables, build 1.60.1.71619, exported by wago.tools on 2026-12-30. Blizzard's API doesn't have cooldowns. shared: crafting one makes all the others marked shared wait too, for as long as that one's cooldown.",
+  "recipes": [
+    {"id": 6020, "name": "Transmute: Iron to Gold", "minutes": 60},
+    {"id": 6021, "name": "Transmute: Mithril to Truesilver", "minutes": 60},
+    {"id": 9840, "name": "Transmute: Arcanite", "minutes": 2820, "shared": true},
+    {"id": 9943, "name": "Transmute: Air to Fire", "minutes": 1380, "shared": true},
+    {"id": 9944, "name": "Transmute: Earth to Water", "minutes": 1380, "shared": true},
+    {"id": 9945, "name": "Transmute: Earth to Life", "minutes": 1380, "shared": true},
+    {"id": 9946, "name": "Transmute: Fire to Earth", "minutes": 1380, "shared": true},
+    {"id": 9947, "name": "Transmute: Undeath to Water", "minutes": 1380, "shared": true},
+    {"id": 9948, "name": "Transmute: Water to Air", "minutes": 1380, "shared": true},
+    {"id": 9949, "name": "Transmute: Water to Undeath", "minutes": 1380, "shared": true},
+    {"id": 9950, "name": "Transmute: Life to Earth", "minutes": 1380, "shared": true},
+    {"id": 10487, "name": "Mooncloth", "minutes": 5700},
+    {"id": 12216, "name": "Refined Scale of Onyxia", "minutes": 120, "shared": true},
+    {"id": 13146, "name": "Transmute: Elemental Fire", "minutes": 10, "shared": true},
+    {"id": 59405, "name": "Transmute: Legionite", "minutes": 2820, "shared": true}
+  ]
+}
