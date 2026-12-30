@@ -33,7 +33,7 @@ Do first. [Brief](docs/briefs.md#crafting-profit), which the last task in this f
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
 - analyzer: reprocess 2026-12-23, 12-24 and 12-28 in production by about 2027-01-20, when their raw data starts to go: some houses' days were rebuilt before the release that records depth, undercuts and endings
-- analysis: flip deals, with the [approximate deposit](docs/discovery.md#other)
+- analysis: flip deals, with the [deposit](docs/discovery.md#other)
 - analyzer: sales in hours, once a screen shows them
 
 ### After Analyzer v1
@@ -52,7 +52,7 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 One [brief](docs/briefs.md#game-data-the-api-doesnt-have) covers all of these. The discovery comes first: it decides which addon tasks are still needed.
 
 - discovery: which data can we get from the game client or community sources such as forever-db, and may we use it
-- addon: a small addon the owner runs now and then, with a job that reads its file; first the auction deposit by item, amount and duration
+- addon: a small addon the owner runs now and then, with a job that reads its file
 - addon: what each profession trainer teaches, with the skill and price
 - addon: what vendors sell, with price, stack size and limited stock
 - addon: the source the game gives for each recipe, if it's any use

@@ -116,7 +116,7 @@ Where each stands on 2026-12-30. The next steps are in [TASKS.md](TASKS.md).
 The numbers are referred to elsewhere: don't renumber.
 
 1. ~~Which group is which ruleset?~~ **Answered by the owner** (2026-12-29): the table is in `web/src/lib/house.ts`.
-2. Is our [approximate deposit formula](docs/discovery.md#other) right? (verify in game)
+2. Are our [deposit rates](docs/discovery.md#other) right at Blackwater? The normal ones are.
 3. ~~Does `static-forever-us` serve items, media, professions and recipes?~~ **Yes** (Phase 0). Vendor-sold reagents: **decided**, a configurable list that starts from Classic's (see [discovery](docs/discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)). The Forever-only dyes, Sandpaper and Sulfuric Acid were checked in game: not vendor-sold.
 4. ~~What do Blizzard's API terms say?~~ **[Read](docs/discovery.md#blizzard-developer-api-terms-read-2026-12-15).** Still open: does the §2(r) 30-day limit cover anonymous auction data, and **aggregates** made from it (daily median/volume per item)? We keep daily stats without a limit meanwhile ([decision](docs/decisions.md)). Ask Blizzard (API forum or legal contact) before Phase 5.
 5. Site name? The address is **decided**: `auctions.juiceboxapps.com`. (before Phase 5; **no Blizzard trademarks** such as WoW, Warcraft or Blizzard in the title or URL, §2(l))

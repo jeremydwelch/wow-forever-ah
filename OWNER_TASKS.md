@@ -14,4 +14,4 @@ is in [TASKS.md](TASKS.md).
 ## In game
 
 - Check three recipes of your professions on the crafting page against prices in game (house 114), one with a vendor reagent, and tell Claude what differs.
-- Note the deposit for one item at each duration (2, 8 and 24 hours), with its vendor price and quantity. This checks our [approximate formula](docs/discovery.md#other).
+- If you're ever at Blackwater, note one deposit there, with the duration, vendor price and quantity. We haven't checked [its rates](docs/discovery.md#other).

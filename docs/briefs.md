@@ -158,7 +158,6 @@ Written 2026-12-30.
 
 | Missing | Used for | Where it might be |
 |---|---|---|
-| Exact deposit formula ([approximate one](discovery.md#other)) | flips | addon; [by hand](../OWNER_TASKS.md#in-game) for a first look |
 | Skill to learn trainer recipes | the [skill filter](discovery.md#recipe-skill-and-cooldowns), which estimates it | addon, community |
 | What vendors sell | reagent costs ([hand-kept list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | addon, community |
 | Drop rates and where things drop | not planned yet | [community](discovery.md#possible-drop-rate-sources-not-evaluated-2026-12-24) |
@@ -187,14 +186,12 @@ Written 2026-12-30.
 - **Not in it:** auction prices, which the API has, and the owner's own trades, recipes or
   characters.
 - **Functions**, all in the interface code of client 1.60.1.71619 but not yet tried in game:
-  - deposit: `C_AuctionHouse.CalculateItemDeposit` and `CalculateCommodityDeposit`
   - trainers: `GetTrainerServiceInfo`, `GetTrainerServiceSkillReq`, `GetTrainerServiceCost`;
     set `SetTrainerServiceTypeFilter` to show unavailable recipes too
   - vendors: `C_MerchantFrame.GetItemInfo`, `GetMerchantItemLink`
   - recipe sources: `C_TradeSkillUI.GetRecipeSourceText`
 - **Check early:** whether a trainer shows recipes to a character without that profession.
-- **Done when:** the deposit formula matches every recorded deposit, and the vendor list
-  and trainer skills come from what was recorded.
+- **Done when:** the vendor list and trainer skills come from what was recorded.
 
 ## Depth pricing
 

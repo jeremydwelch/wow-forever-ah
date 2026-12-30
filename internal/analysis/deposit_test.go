@@ -12,13 +12,17 @@ func TestDeposit(t *testing.T) {
 		faction    string
 		want       int64 // 0 if auctions can't last that long
 	}{
-		{200, 2, "Horde", 10},
-		{200, 8, "Horde", 40},
+		// Seen in game: 1 Linen Cloth at 13, and 19 Wool Cloth at 33 each.
+		{13, 2, "Horde", 1},
+		{13, 8, "Horde", 2},
+		{13, 24, "Horde", 7},
+		{19 * 33, 2, "Horde", 31},
+		{19 * 33, 8, "Horde", 125},
+		{19 * 33, 24, "Horde", 376},
 		{200, 24, "Alliance", 120},
 		{200, 2, "Blackwater", 50},
 		{200, 8, "Blackwater", 200},
 		{200, 24, "Blackwater", 600},
-		{13, 2, "Horde", 1}, // 5% is less than a copper
 		{0, 24, "Horde", 1}, // vendors don't buy it
 		{200, 12, "Horde", 0},
 	} {
