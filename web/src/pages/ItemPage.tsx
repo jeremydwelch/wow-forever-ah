@@ -33,7 +33,7 @@ function BackToSearch() {
   }
   if (state?.from === 'crafting') {
     return (
-      <Link className="back" to={`/houses/${houseId}/crafting?profession=${state.profession}`}>
+      <Link className="back" to={`/houses/${houseId}/crafting?${state.query}`}>
         ← Back to crafting
       </Link>
     )

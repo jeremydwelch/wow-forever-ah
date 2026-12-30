@@ -624,6 +624,44 @@ func (q *Queries) SiteReagents(ctx context.Context, arg SiteReagentsParams) ([]S
 	return items, nil
 }
 
+const taughtSkills = `-- name: TaughtSkills :many
+SELECT r.id AS recipe_id, min((s.preview #>> '{requirements,skill,level}')::integer)::integer AS skill
+FROM catalog.recipes r
+JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
+JOIN catalog.items s ON s.preview #>> '{recipe,item,item,id}' = r.crafted_item_id::text
+                    AND s.preview #>> '{requirements,skill,profession,id}' = t.profession_id::text
+WHERE t.profession_id = $1 AND s.item_class_id = 9 -- recipes
+  AND s.preview #>> '{requirements,skill,level}' IS NOT NULL
+GROUP BY r.id
+`
+
+type TaughtSkillsRow struct {
+	RecipeID int32
+	Skill    int32
+}
+
+// The skill it takes to learn a profession's recipes that an item teaches, from
+// that item's tooltip. An item that isn't in the catalog can't tell.
+func (q *Queries) TaughtSkills(ctx context.Context, professionID int32) ([]TaughtSkillsRow, error) {
+	rows, err := q.db.Query(ctx, taughtSkills, professionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TaughtSkillsRow
+	for rows.Next() {
+		var i TaughtSkillsRow
+		if err := rows.Scan(&i.RecipeID, &i.Skill); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vendorDeals = `-- name: VendorDeals :many
 SELECT i.id, i.name, i.quality, i.icon_url, i.sell_price, n.variant_key, n.observed_at,
        n.ladder_price[1]::bigint AS low, d.units::bigint AS units, d.cost::bigint AS cost

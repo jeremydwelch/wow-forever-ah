@@ -186,6 +186,13 @@ func TestCrafts(t *testing.T) {
 			is_stackable, sell_price, purchase_price, purchase_quantity, source_namespace, static_build, fetched_at)
 		SELECT id, name, 'COMMON', 7, '', 0, '', 1, 0, true, 1, 50, 5, 'n', 'b', now()
 		FROM (VALUES (2320, 'Coarse Thread'), (2589, 'Linen Cloth'), (500, 'Bandage')) v (id, name)`)
+	// Two items teach the bandage. A third makes it too, but in another profession.
+	exec(`INSERT INTO catalog.items (id, name, quality, item_class_id, item_class, item_subclass_id, item_subclass, item_level, required_level,
+			is_stackable, sell_price, purchase_price, purchase_quantity, source_namespace, static_build, fetched_at, preview)
+		SELECT id, 'Pattern: Bandage', 'COMMON', 9, 'Recipe', 0, '', 1, 0, false, 1, 1, 1, 'n', 'b', now(),
+		       jsonb_build_object('recipe', '{"item":{"item":{"id":500}}}'::jsonb,
+		                          'requirements', jsonb_build_object('skill', jsonb_build_object('level', level, 'profession', jsonb_build_object('id', profession))))
+		FROM (VALUES (900, 40, 1), (901, 60, 1), (902, 5, 3)) v (id, level, profession)`)
 	// The bomb has the ID of a recipe with a cooldown, Transmute: Arcanite.
 	exec(`INSERT INTO catalog.recipes VALUES
 		(1, 1, '', 'Bandage', 500, 1, 1, 'b', now()),
@@ -220,10 +227,10 @@ func TestCrafts(t *testing.T) {
 		`{"recipeId":1,"product":{"id":500,"name":"Bandage","quality":"COMMON","iconUrl":null},"makes":1,"varies":false,`+
 		`"salePrice":200,"asking":false,"sold":56,"cost":78,"profit":112,"profitable":4,"perDay":112,"reagents":[`+
 		`{"id":2320,"name":"Coarse Thread","quality":"COMMON","iconUrl":null,"units":3,"vendorUnits":2,"cost":28},`+
-		`{"id":2589,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"units":2,"vendorUnits":0,"cost":50}],"cooldown":null},`+
+		`{"id":2589,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"units":2,"vendorUnits":0,"cost":50}],"cooldown":null,"skill":{"level":40,"estimated":false}},`+
 		`{"recipeId":9840,"product":{"id":501,"name":"Bomb","quality":"COMMON","iconUrl":null},"makes":2,"varies":true,`+
 		`"salePrice":100,"asking":true,"sold":null,"cost":20,"profit":170,"profitable":9,"perDay":null,"reagents":[`+
-		`{"id":2589,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"units":1,"vendorUnits":0,"cost":20}],"cooldown":{"minutes":2820,"shared":true}}]}`)
+		`{"id":2589,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"units":1,"vendorUnits":0,"cost":20}],"cooldown":{"minutes":2820,"shared":true},"skill":{"level":255,"estimated":true}}]}`)
 
 	if _, err := site.Crafts(t.Context(), 999, 1); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("unknown house: got %v, want ErrNotFound", err)
