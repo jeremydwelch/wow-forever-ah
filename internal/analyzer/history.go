@@ -18,9 +18,9 @@ import (
 const historyDays = 28
 
 // passListings limits how many listings the houses of one pass have together,
-// because a day of all their changes is in memory at once: 1.6 GB measured for
-// 550,000 listings. A bigger house gets a pass to itself.
-const passListings = 600_000
+// because two days of all their changes are in memory at once: the day itself and
+// the one before, for ages. A bigger house gets a pass to itself.
+const passListings = 300_000
 
 // work is what one house still needs for one local day: the day itself, some of
 // its commodity hours, or both.
@@ -209,7 +209,7 @@ func (r *run) runPass(ctx context.Context, pass []work) error {
 	for _, w := range pass {
 		for _, kind := range w.kinds() {
 			if steps := w.steps(kind, r.zone); len(steps) > 0 {
-				windows = append(windows, store.Window{First: steps[0].Previous, Last: steps[len(steps)-1].Snapshot})
+				windows = append(windows, store.Window{First: steps[0].Previous, Last: steps[len(steps)-1].Snapshot, Ages: w.buildDay})
 			}
 		}
 	}
@@ -234,13 +234,13 @@ func (r *run) runPass(ctx context.Context, pass []work) error {
 func (r *run) save(ctx context.Context, w work, versions map[store.Series][]analysis.ListingVersion) error {
 	// Both kinds go in one map, in case Blizzard moves an item from one to the
 	// other during the day.
-	samples := map[analysis.Key][]analysis.Sample{}
+	day := dayParts{samples: map[analysis.Key][]analysis.Sample{}, exits: map[analysis.Key][]analysis.Exit{}}
 	counts := map[auction.Kind]int{}
 	for _, kind := range w.kinds() {
 		series := store.Series{HouseKey: w.house, Kind: kind}
 		steps := w.steps(kind, r.zone)
 		counts[kind] = len(steps)
-		if err := r.replay(ctx, w, steps, versions[series], samples); err != nil {
+		if err := r.replay(ctx, w, steps, versions[series], day); err != nil {
 			return err
 		}
 		delete(versions, series)
@@ -248,9 +248,9 @@ func (r *run) save(ctx context.Context, w work, versions map[store.Series][]anal
 	if !w.buildDay {
 		return nil
 	}
-	items := make(map[analysis.Key]analysis.DayFacts, len(samples))
-	for k, hours := range samples {
-		if f, listed := analysis.Day(hours); listed {
+	items := make(map[analysis.Key]analysis.DayFacts, len(day.samples))
+	for k, hours := range day.samples {
+		if f, any := analysis.Day(hours, day.exits[k]); any {
 			items[k] = f
 		}
 	}
@@ -264,12 +264,45 @@ func (r *run) save(ctx context.Context, w work, versions map[store.Series][]anal
 	return nil
 }
 
+// dayParts is what a day is summed up from, by item.
+type dayParts struct {
+	samples map[analysis.Key][]analysis.Sample
+	exits   map[analysis.Key][]analysis.Exit
+}
+
+func (d dayParts) add(kind auction.Kind, facts map[analysis.Key]analysis.HourFacts, exits []analysis.Exit) {
+	for k, h := range facts {
+		d.samples[k] = append(d.samples[k], h.Sample(kind))
+	}
+	for _, e := range exits {
+		k := analysis.KeyOf(e.Listing)
+		d.exits[k] = append(d.exits[k], e)
+	}
+}
+
+// snapshotTimes returns one kind's snapshots, oldest first.
+func (w work) snapshotTimes(kind auction.Kind) []analysis.SnapshotTime {
+	var out []analysis.SnapshotTime
+	for _, s := range w.snaps {
+		if s.Kind == kind {
+			out = append(out, analysis.SnapshotTime{ID: s.ID, At: s.ObservedAt})
+		}
+	}
+	return out
+}
+
 // replay goes through the snapshots, stores the hours that are pending and, for a
-// day, adds every item's facts to samples.
-func (r *run) replay(ctx context.Context, w work, steps []store.PendingHour, versions []analysis.ListingVersion, samples map[analysis.Key][]analysis.Sample) error {
+// day, adds every item's facts and sales to it.
+func (r *run) replay(ctx context.Context, w work, steps []store.PendingHour, versions []analysis.ListingVersion, day dayParts) error {
 	pending := map[int64]bool{}
 	for _, h := range w.hours {
 		pending[h.Snapshot.ID] = true
+	}
+	var births analysis.Births
+	if w.buildDay && len(steps) > 0 {
+		first := steps[0].Previous
+		births = analysis.BirthsOf(versions, w.snapshotTimes(first.Kind))
+		versions = slices.DeleteFunc(versions, func(v analysis.ListingVersion) bool { return v.To != 0 && v.To <= first.ID })
 	}
 	// A step's snapshot is usually the next one's previous, so keep it.
 	var lastID int64
@@ -288,9 +321,9 @@ func (r *run) replay(ctx context.Context, w work, steps []store.PendingHour, ver
 			r.sum.Hours++
 		}
 		if w.buildDay {
-			for k, h := range facts {
-				samples[k] = append(samples[k], h.Sample(step.Snapshot.Kind))
-			}
+			kind := step.Snapshot.Kind
+			day.add(kind, facts, analysis.Exits(kind, analysis.Moment{At: step.Previous.ObservedAt, Listings: previous},
+				analysis.Moment{At: step.Snapshot.ObservedAt, Listings: current}, births))
 		}
 		lastID, last = step.Snapshot.ID, current
 	}

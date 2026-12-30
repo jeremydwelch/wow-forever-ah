@@ -29,6 +29,14 @@ func (r *iteratorForInsertItemDays) Next() bool {
 
 func (r iteratorForInsertItemDays) Values() ([]interface{}, error) {
 	return []interface{}{
+		r.rows[0].SoldUnits,
+		r.rows[0].SoldSureUnits,
+		r.rows[0].UnsoldUnits,
+		r.rows[0].UnsoldValue,
+		r.rows[0].UnknownUnits,
+		r.rows[0].SoldPrices,
+		r.rows[0].SoldAtPrice,
+		r.rows[0].SellHoursMedian,
 		r.rows[0].Low,
 		r.rows[0].LowMin,
 		r.rows[0].LowMax,
@@ -54,9 +62,8 @@ func (r iteratorForInsertItemDays) Err() error {
 	return nil
 }
 
-// The sales columns stay NULL: not computed.
 func (q *Queries) InsertItemDays(ctx context.Context, arg []InsertItemDaysParams) (int64, error) {
-	return q.db.CopyFrom(ctx, []string{"derived", "item_days"}, []string{"low", "low_min", "low_max", "p10", "p25", "median", "cost_10", "cost_100", "cost_1000", "units", "units_near_low", "units_new", "day", "item_id", "listings", "house_key", "hours_listed", "variant_key"}, &iteratorForInsertItemDays{rows: arg})
+	return q.db.CopyFrom(ctx, []string{"derived", "item_days"}, []string{"sold_units", "sold_sure_units", "unsold_units", "unsold_value", "unknown_units", "sold_prices", "sold_at_price", "sell_hours_median", "low", "low_min", "low_max", "p10", "p25", "median", "cost_10", "cost_100", "cost_1000", "units", "units_near_low", "units_new", "day", "item_id", "listings", "house_key", "hours_listed", "variant_key"}, &iteratorForInsertItemDays{rows: arg})
 }
 
 // iteratorForInsertItemHours implements pgx.CopyFromSource.

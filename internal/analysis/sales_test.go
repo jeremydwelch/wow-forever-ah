@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -64,7 +65,7 @@ func TestExitsOfOneListing(t *testing.T) {
 		{"bid only", bidOnly, nil, clock(9, 15), clock(14, 15), clock(15, 15), Unknown, Low},
 	} {
 		births := Births{}
-		births.Add(moment(tt.before, tt.others...), moment(clock(10, 15), append(tt.others, tt.listing)...))
+		addBirths(births, moment(tt.before, tt.others...), moment(clock(10, 15), append(tt.others, tt.listing)...))
 		got := Exits(auction.KindRegular, moment(tt.from, append(tt.others, tt.listing)...), moment(tt.to, tt.others...), births)
 		if len(got) != 1 || got[0].Outcome != tt.outcome || got[0].Confidence != tt.confidence || got[0].Units != 1 {
 			t.Errorf("%s: got %+v, want %s with confidence %d", tt.name, got, tt.outcome, tt.confidence)
@@ -75,7 +76,7 @@ func TestExitsOfOneListing(t *testing.T) {
 func TestExitsOfCommodities(t *testing.T) {
 	first := moment(clock(10, 15), commodityID(1, 200, 50), commodityID(2, 30, 60), commodityID(3, 40, 70))
 	births := Births{}
-	births.Add(moment(clock(9, 15)), first)
+	addBirths(births, moment(clock(9, 15)), first)
 	// Listing 1 is bought in part, so 2 can't have been bought. 3 stays.
 	got := Exits(auction.KindCommodity, first, moment(clock(11, 15), commodityID(1, 150, 50), commodityID(3, 40, 70)), births)
 	if len(got) != 2 || got[0].Units != 50 || got[0].Outcome != Sold || got[0].Confidence != High ||
@@ -101,7 +102,7 @@ func TestExitsOfMostListings(t *testing.T) {
 		all = append(all, commodityID(i+1, 10, 100+i))
 	}
 	births := Births{}
-	births.Add(moment(clock(9, 15)), moment(clock(10, 15), all...))
+	addBirths(births, moment(clock(9, 15)), moment(clock(10, 15), all...))
 	count := func(left []auction.Listing) (unknown int) {
 		for _, e := range Exits(auction.KindCommodity, moment(clock(10, 15), all...), moment(clock(11, 15), left...), births) {
 			if e.Outcome == Unknown {
@@ -118,14 +119,62 @@ func TestExitsOfMostListings(t *testing.T) {
 	}
 }
 
-func TestBirthsKeepTheFirst(t *testing.T) {
-	a := gear(1, 900, long)
-	b := Births{}
-	b.Add(moment(clock(9, 15)), moment(clock(10, 15), a))
-	a.TimeLeft = medium
-	b.Add(moment(clock(12, 15)), moment(clock(13, 15), a)) // back after a gap
-	if got := b[1]; !got.Seen.Equal(clock(10, 15)) || got.TimeLeft != long {
-		t.Errorf("got %+v, want the first time it was seen", got)
+func TestBirthsOf(t *testing.T) {
+	var snaps []SnapshotTime // 10:15 is snapshot 10, and so on; 12 was suspect
+	for _, h := range []int{9, 10, 11, 13, 14} {
+		snaps = append(snaps, SnapshotTime{ID: int64(h), At: clock(h, 15)})
+	}
+	version := func(id, from, to int64, timeLeft int16) ListingVersion {
+		return ListingVersion{Listing: gear(id, 900, timeLeft), From: from, To: to}
+	}
+	got := BirthsOf([]ListingVersion{
+		version(1, 11, 0, medium), version(1, 10, 11, long), // changed at 11
+		version(2, 9, 0, long),                              // there from the start
+		version(3, 12, 0, long),                             // first in the suspect one
+		version(4, 12, 13, long),                            // only in the suspect one
+		version(5, 10, 11, long), version(5, 14, 0, medium), // went away and came back
+		version(6, 15, 0, long), // after the last ok one
+	}, snaps)
+	want := Births{
+		1: {After: clock(9, 15), Seen: clock(10, 15), TimeLeft: long},
+		2: {Seen: clock(9, 15), TimeLeft: long},
+		3: {After: clock(11, 15), Seen: clock(13, 15), TimeLeft: long},
+		5: {After: clock(9, 15), Seen: clock(10, 15), TimeLeft: long},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %v\nwant %v", got, want)
+	}
+}
+
+func TestSalesOf(t *testing.T) {
+	exit := func(units int32, price int64, o Outcome, c Confidence, listed time.Duration) Exit {
+		return Exit{Listing: commodity(1, units, price), Units: units, Outcome: o, Confidence: c, Listed: listed}
+	}
+	bidOnly := Exit{Listing: auction.Listing{Quantity: 1}, Units: 1, Outcome: Unknown}
+	got := SalesOf([]Exit{
+		exit(5, 60, Sold, Medium, 4*time.Hour), exit(2, 50, Sold, High, time.Hour), exit(1, 60, Sold, High, 0),
+		exit(3, 90, Sold, Medium, 9*time.Hour), exit(10, 70, NotSold, Medium, 0), exit(4, 80, NotSold, Low, 0), bidOnly,
+	})
+	want := Sales{
+		Sold: []Step{{50, 2}, {60, 6}, {90, 3}}, SureUnits: 3,
+		UnsoldUnits: 14, UnsoldValue: 1020, UnknownUnits: 1, SellTime: 4 * time.Hour,
+	}
+	if !reflect.DeepEqual(got, want) || got.SoldUnits() != 11 {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+// addBirths records the listings that are new in current.
+func addBirths(b Births, previous, current Moment) {
+	for id, l := range current.Listings {
+		if _, known := b[id]; known {
+			continue
+		}
+		birth := Birth{After: previous.At, Seen: current.At, TimeLeft: l.TimeLeft}
+		if _, before := previous.Listings[id]; before {
+			birth.After = time.Time{} // it's older than the first snapshot added
+		}
+		b[id] = birth
 	}
 }
 
@@ -151,7 +200,7 @@ func scoreMarket(m markettest.Market, kind auction.Kind) score {
 			}
 			events = events[1:]
 		}
-		births.Add(previous, current)
+		addBirths(births, previous, current)
 		for _, e := range Exits(kind, previous, current, births) {
 			s.left += int64(e.Units)
 			switch e.Outcome {

@@ -24,7 +24,7 @@ func (e env) days(house int16) []dayRow {
 	e.t.Helper()
 	rows, err := e.owner.Query(context.Background(), `
 		SELECT day - $2::date, item_id, variant_key, coalesce(low, -1), coalesce(low_min, -1), coalesce(cost_10, -1), units, units_new, hours_listed
-		FROM derived.item_days WHERE house_key = $1 AND sold_units IS NULL ORDER BY 1, 2`, house, e.start.In(e.zone).Format(time.DateOnly))
+		FROM derived.item_days WHERE house_key = $1 ORDER BY 1, 2`, house, e.start.In(e.zone).Format(time.DateOnly))
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -113,5 +113,66 @@ func TestDaysAndHoursOfSeveralHouses(t *testing.T) {
 		if got := e.hours(house); !reflect.DeepEqual(got, wantHours) {
 			t.Errorf("house key %d: hours %v\nwant %v", house, got, wantHours)
 		}
+	}
+}
+
+// saleRow is the sales part of an item_days row.
+type saleRow struct {
+	Item                               int32
+	Sold, Sure, Unsold, Value, Unknown int64
+	Prices, Units                      []int64
+	SellHours                          *float32
+}
+
+func (e env) sales(house int16, day int) []saleRow {
+	e.t.Helper()
+	rows, err := e.owner.Query(context.Background(), `
+		SELECT item_id, sold_units, sold_sure_units, unsold_units, unsold_value, unknown_units, sold_prices, sold_at_price, sell_hours_median
+		FROM derived.item_days WHERE house_key = $1 AND day = $2::date + $3::integer ORDER BY 1`, house, e.start.In(e.zone).Format(time.DateOnly), day)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[saleRow])
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return out
+}
+
+// Day 1 starts at hour 2. Its first hour is compared with the day before, and
+// ages come from the day before too.
+func TestDaySales(t *testing.T) {
+	e := newEnv(t)
+	silk := cloth(7, 4, 90)
+	silk.ItemID = 4306
+	two := wool(5, 3, 80) // MEDIUM: a 2-hour auction
+	two.TimeLeft = 2
+	changed := two
+	changed.Quantity, changed.TimeLeft = 2, 3 // now looks like an 8-hour one
+	e.scrape(e.horde, auction.KindCommodity, 0, auction.StatusOK, cloth(1, 20, 55))
+	e.scrape(e.horde, auction.KindCommodity, 1, auction.StatusOK, cloth(1, 20, 55), cloth(2, 10, 50), silk, two)
+	e.scrape(e.horde, auction.KindCommodity, 2, auction.StatusOK, cloth(1, 20, 55), cloth(2, 6, 50), cloth(3, 1, 99), changed)
+	e.scrape(e.horde, auction.KindCommodity, 3, auction.StatusOK, cloth(1, 20, 55))
+	// End the day: move the last snapshot's successor to the next one.
+	next := e.start.Add(26 * time.Hour)
+	if _, err := e.owner.Exec(context.Background(), `
+		INSERT INTO raw.snapshots (house_key, kind, fetched_via_ruleset, fetched_at, last_modified, row_count, payload_sha256, status)
+		VALUES ($1, 'c', 2, $2, $2, 1, '', 'ok')`, e.horde, next); err != nil {
+		e.t.Fatal(err)
+	}
+	if sum := e.run(); sum.Days != 2 || sum.Failed != 0 {
+		t.Fatalf("%+v, want 2 days", sum)
+	}
+	one := float32(1)
+	want := []saleRow{
+		// 4 of listing 2 sold for sure, then the rest; listing 3 left with a cheaper one still there.
+		{2589, 10, 4, 1, 99, 0, []int64{50}, []int64{10}, &one},
+		// 1 sold for sure. The rest left when a 2-hour auction expires.
+		{2592, 1, 1, 2, 160, 0, []int64{80}, []int64{1}, &one},
+		// Sold before the day's first snapshot, so it was never listed that day.
+		{4306, 4, 0, 0, 0, 0, []int64{90}, []int64{4}, &one},
+	}
+	if got := e.sales(e.horde, 1); !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 }

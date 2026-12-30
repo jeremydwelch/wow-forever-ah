@@ -65,17 +65,19 @@ type DayFacts struct {
 	Sample
 	LowMin, LowMax *int64 // range of the hourly lows
 	HoursListed    int
+	Sales          Sales
 }
 
-// Day sums up an item's hours. False means it was never listed.
-func Day(hours []Sample) (DayFacts, bool) {
-	var d DayFacts
+// Day sums up an item's hours and what left the market. False means there was
+// neither. An item can leave in the day's first hour, and then it was never listed.
+func Day(hours []Sample, exits []Exit) (DayFacts, bool) {
+	d := DayFacts{Sales: SalesOf(exits)}
 	for _, h := range hours {
 		d.UnitsNew += h.UnitsNew
 	}
 	listed := slices.DeleteFunc(slices.Clone(hours), func(h Sample) bool { return h.Listings == 0 })
 	if len(listed) == 0 {
-		return DayFacts{}, false
+		return d, len(exits) > 0
 	}
 	d.HoursListed = len(listed)
 	d.Units = median(listed, func(h Sample) int64 { return h.Units })

@@ -43,7 +43,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 
 ## Derived layer: rebuildable
 
-The tables exist (migrations 00008 and 00009), but `market_values` and the sales columns are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
+The tables exist (migrations 00008 and 00009), but `market_values` and the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
 sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
 `item.modifiers` aren't part of it, because we don't know what they mean yet.
 
@@ -98,7 +98,9 @@ are commodities hasn't been counted.
   and in the 7 days of backups. The analyzer may delete rows, to redo a day, but not
   `TRUNCATE` it. `daily_stats_retention_days` limits it if Blizzard
   [says so](../../PLAN.md#open-questions).
-- **Sales columns are NULL** until the analyzer computes sales, so "not computed" never
+- **`sell_hours_median`** is the median time from first seen to sold, one count per
+  listing. A listing whose age is unknown is left out.
+- **Sales columns are NULL** where sales weren't computed (`analysis_version` 1), so "not computed" never
   looks like "none sold".
 - **Partitions:** the analyzer calls `derived.ensure_partitions` and
   `derived.apply_retention`, which run as the owner, as for raw.

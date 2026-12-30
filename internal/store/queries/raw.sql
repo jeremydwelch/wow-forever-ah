@@ -62,10 +62,11 @@ ORDER BY fetched_at, id;
 
 -- name: ListingVersions :many
 -- For each house and kind asked for, every listing version that was open in some
--- snapshot from its first to its last. The arrays go together, one entry each.
+-- snapshot from its first to its last. The arrays go together, one entry each. A
+-- first ID of 0 also gives the versions that ended before, back to since.
 -- The times skip other days' partitions.
-SELECT v.house_key, v.kind, v.listing_id, v.item_id, v.bonus_lists, v.quantity, v.unit_price, v.buyout,
-       v.valid_from_snapshot, v.valid_to_snapshot
+SELECT v.house_key, v.kind, v.listing_id, v.item_id, v.bonus_lists, v.quantity, v.unit_price, v.buyout, v.bid,
+       v.time_left, v.valid_from_snapshot, v.valid_to_snapshot
 FROM raw.listing_versions v
 JOIN (
     SELECT unnest(@house_keys::smallint[]) AS house_key, unnest(@kinds::text[])::"char" AS kind,

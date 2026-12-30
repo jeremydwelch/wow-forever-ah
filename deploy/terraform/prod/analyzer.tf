@@ -16,7 +16,7 @@ module "analyzer" {
   env = {
     BLIZZARD_REGION = "us"
   }
-  memory = "3Gi" # a day of several houses is held in memory: 1.6 GB measured with 550,000 listings (passListings)
+  memory = "3Gi" # two days of the largest house are held in memory: 1.8 GB measured with 275,000 listings (passListings)
   # Must end before the scraper starts on the hour: together they overload the
   # database, and hours the scraper misses are lost. So no retry; the next run
   # picks up what's left.

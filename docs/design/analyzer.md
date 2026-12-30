@@ -1,17 +1,18 @@
 # Analyzer (`cmd/analyzer`)
 
-Built so far: steps 1 to 3 below, without sales or `market_values`, and the partitions. Background: [plan](analyzer-plan.md). Tables: [data model](data-model.md#derived-layer-rebuildable).
+Built so far: steps 1 to 3 below, without hourly sales or `market_values`, and the partitions. Background: [plan](analyzer-plan.md). Tables: [data model](data-model.md#derived-layer-rebuildable).
 
 A run-once job, started at 20 past each hour, after the scrape, by Cloud Scheduler; locally, compose or `make analyze`. Reads `raw`, `catalog` and `app.settings`; writes `derived` only. Every function in `internal/analysis` is pure and unit-tested with golden fixtures. Each run, for each house:
 
 1. **Now:** rewrite `item_now` from the latest snapshot of each kind that isn't `suspect`. A house whose raw data is gone gets no rows, so prices never outlive the 29 days. One read covers all houses, in the same way as history below. `now_seconds` in the log is how long this step took; history only gets what's left of the 15 minutes.
 2. **Hours:** add `item_hours` for each `ok` commodity snapshot not in `house_hours`. Each is compared with the `ok` one before it, so the oldest snapshot gets no row. An item that ran out gets a row with 0 units.
-3. **Days:** build `item_days` for each finished local day not in `house_days`, then refresh `market_values`. A day is finished once the house has an `ok` snapshot from a later day, because the first scrape after midnight still returns the hour before it. Prices, units and listings are medians of the hours the item was listed. Of two middle values it takes the lower. An item never listed that day gets no row.
+3. **Days:** build `item_days` for each finished local day not in `house_days`, then refresh `market_values`. A day is finished once the house has an `ok` snapshot from a later day, because the first scrape after midnight still returns the hour before it. Prices, units and listings are medians of the hours the item was listed. Of two middle values it takes the lower. An item neither listed that day nor sold in its first hour gets no row. It also holds the day's [guessed sales](../sales-inference.md).
 
 **Hours and days are built together**, one local day at a time, for as many houses as fit in memory (`passListings`). Each pass reads the day's listing versions once and replays the snapshots.
 
 - **It reads whole partitions from start to end.** Vacuum spreads each house's rows over most of a day's partition. Through an index, one large house's day took about 13 minutes in production: 2.6 GB in 8 KB reads, and the same pages again for the next house.
 - **It looks back 30 hours** before the first snapshot. No listing lasts longer than about [24.8 hours](../discovery.md#how-long-listings-last-2026-12-29).
+- **For sales, a day also reads versions that ended in those 30 hours,** to tell when each listing was first seen. A listing changed yesterday would otherwise look new today.
 - **Today comes first,** so current graphs don't wait for a backlog. Then the oldest day.
 - History goes back 28 days, not 29: the oldest day raw keeps can lack listings posted the day before.
 - It stops starting new passes 15 minutes into a run. Then the job stops, logs `hours_left` and `days_left`, and the next run carries on.
