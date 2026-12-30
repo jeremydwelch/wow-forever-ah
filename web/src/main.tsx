@@ -6,6 +6,7 @@ import { PasswordNeeded } from './api/client'
 import { Layout } from './components/Layout'
 import { PasswordGate } from './components/PasswordGate'
 import { HomeRedirect, NotFound, SearchPage } from './pages/SearchPage'
+import { VendorPage } from './pages/VendorPage'
 import './styles.css'
 
 // Loaded only when an item is opened, because the chart library is large.
@@ -32,6 +33,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/" element={<HomeRedirect />} />
               <Route path="/houses/:houseId" element={<Layout />}>
                 <Route index element={<SearchPage />} />
+                <Route path="vendor" element={<VendorPage />} />
                 <Route path="items/:itemId" element={<ItemPage />} />
               </Route>
               <Route path="*" element={<NotFound />} />

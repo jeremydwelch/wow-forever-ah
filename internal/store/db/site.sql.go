@@ -433,3 +433,71 @@ func (q *Queries) SiteItem(ctx context.Context, id int32) (SiteItemRow, error) {
 	)
 	return i, err
 }
+
+const vendorDeals = `-- name: VendorDeals :many
+SELECT i.id, i.name, i.quality, i.icon_url, i.sell_price, n.variant_key, n.observed_at,
+       n.ladder_price[1]::bigint AS low, d.units::bigint AS units, d.cost::bigint AS cost
+FROM derived.item_now n
+JOIN catalog.items i ON i.id = n.item_id
+CROSS JOIN LATERAL (
+    SELECT sum(l.units) AS units, sum(l.units * l.price) AS cost
+    FROM (SELECT unnest(n.ladder_price) AS price, unnest(n.ladder_units) AS units) l
+    WHERE l.price <= i.sell_price - $1::bigint
+) d
+WHERE n.house_key = $2 AND n.low <= i.sell_price - $1::bigint
+ORDER BY d.units * i.sell_price - d.cost DESC, i.name, n.variant_key
+LIMIT $3
+`
+
+type VendorDealsParams struct {
+	MinProfit int64
+	HouseKey  int16
+	MaxDeals  int32
+}
+
+type VendorDealsRow struct {
+	ID         int32
+	Name       string
+	Quality    string
+	IconUrl    *string
+	SellPrice  int64
+	VariantKey string
+	ObservedAt time.Time
+	Low        int64
+	Units      int64
+	Cost       int64
+}
+
+// What this house lists for at least min_profit copper per unit less than a
+// vendor pays, with the most to gain first. units and cost cover only the units
+// that are cheap enough. The ladder ends at the 50 cheapest prices.
+func (q *Queries) VendorDeals(ctx context.Context, arg VendorDealsParams) ([]VendorDealsRow, error) {
+	rows, err := q.db.Query(ctx, vendorDeals, arg.MinProfit, arg.HouseKey, arg.MaxDeals)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []VendorDealsRow
+	for rows.Next() {
+		var i VendorDealsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Quality,
+			&i.IconUrl,
+			&i.SellPrice,
+			&i.VariantKey,
+			&i.ObservedAt,
+			&i.Low,
+			&i.Units,
+			&i.Cost,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

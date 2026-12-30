@@ -76,3 +76,20 @@ SELECT observed_at FROM derived.house_hours WHERE house_key = $1 ORDER BY observ
 -- What each variant is worth. units_sold is NULL if sales weren't worked out.
 SELECT variant_key, sale_median, units_sold
 FROM derived.market_values WHERE item_id = @item_id AND house_key = @house_key;
+
+-- name: VendorDeals :many
+-- What this house lists for at least min_profit copper per unit less than a
+-- vendor pays, with the most to gain first. units and cost cover only the units
+-- that are cheap enough. The ladder ends at the 50 cheapest prices.
+SELECT i.id, i.name, i.quality, i.icon_url, i.sell_price, n.variant_key, n.observed_at,
+       n.ladder_price[1]::bigint AS low, d.units::bigint AS units, d.cost::bigint AS cost
+FROM derived.item_now n
+JOIN catalog.items i ON i.id = n.item_id
+CROSS JOIN LATERAL (
+    SELECT sum(l.units) AS units, sum(l.units * l.price) AS cost
+    FROM (SELECT unnest(n.ladder_price) AS price, unnest(n.ladder_units) AS units) l
+    WHERE l.price <= i.sell_price - @min_profit::bigint
+) d
+WHERE n.house_key = @house_key AND n.low <= i.sell_price - @min_profit::bigint
+ORDER BY d.units * i.sell_price - d.cost DESC, i.name, n.variant_key
+LIMIT @max_deals;

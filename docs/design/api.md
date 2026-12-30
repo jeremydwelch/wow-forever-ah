@@ -10,6 +10,7 @@ Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
 | `GET /api/houses` | Checking the password; the picker's houses are in the site |
 | `GET /api/houses/{id}/items?search=` | Search results with small graphs |
 | `GET /api/houses/{id}/items/{itemId}` | Everything on the item page |
+| `GET /api/houses/{id}/vendor-deals` | Items listed for at least 5 copper less than a vendor pays |
 
 - **House names and choices** are up to the site (`web/src/lib/house.ts`). The API gives the
   ID, faction and ruleset number.

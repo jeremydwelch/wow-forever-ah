@@ -124,3 +124,29 @@ func TestSite(t *testing.T) {
 		}
 	}
 }
+
+func TestVendorDeals(t *testing.T) {
+	pool := storetest.New(t)
+	mustExec(t, pool, `INSERT INTO raw.houses (region, house_id, first_seen, last_seen) VALUES ('us', 114, now(), now()), ('us', 113, now(), now())`)
+	mustExec(t, pool, `INSERT INTO catalog.items (id, name, quality, item_class_id, item_class, item_subclass_id, item_subclass, item_level, required_level,
+			is_stackable, sell_price, purchase_price, purchase_quantity, source_namespace, static_build, fetched_at)
+		SELECT id, name, 'COMMON', 1, 'Thing', 1, '', 5, 0, true, sell, 1, 1, '', '', now()
+		FROM (VALUES (10, 'Cloth', 100), (11, 'Cloak', 500), (12, 'Too close', 100), (13, 'Unsellable', 0)) v (id, name, sell)`)
+	mustExec(t, pool, `INSERT INTO derived.item_now (observed_at, low, p10, p25, median, units, units_near_low, ladder_price, ladder_units, item_id, listings, house_key, variant_key)
+		SELECT '2027-01-05 10:00Z', prices[1], prices[1], prices[1], prices[1], 9, 0, prices, units, item, 1, house, variant
+		FROM (VALUES (10, 1, '', '{90,95,96}'::bigint[], '{2,3,50}'::bigint[]), -- 96 is only 4 under
+		             (11, 1, '7', '{400}', '{1}'),
+		             (11, 1, '8', '{}', '{}'),
+		             (12, 1, '', '{96}', '{9}'),
+		             (13, 1, '', '{1}', '{9}'),
+		             (10, 2, '', '{1}', '{9}')) v (item, house, variant, prices, units)`)
+	site := store.NewSite(storetest.AsRole(t, pool, store.RoleAPI), "us")
+	got, err := site.VendorDeals(t.Context(), 114)
+	if err != nil {
+		t.Fatal(err)
+	}
+	*got.UpdatedAt = got.UpdatedAt.UTC()
+	wantJSON(t, got, `{"updatedAt":"2027-01-05T10:00:00Z","deals":[`+
+		`{"id":11,"name":"Cloak","quality":"COMMON","iconUrl":null,"variant":"7","vendorPrice":500,"low":400,"units":1,"cost":400,"profit":100},`+
+		`{"id":10,"name":"Cloth","quality":"COMMON","iconUrl":null,"variant":"","vendorPrice":100,"low":90,"units":5,"cost":465,"profit":35}]}`)
+}

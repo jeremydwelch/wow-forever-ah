@@ -30,6 +30,10 @@ func (fake) Item(_ context.Context, _, item int32) (*store.ItemDetail, error) {
 	return &store.ItemDetail{}, nil
 }
 
+func (fake) VendorDeals(context.Context, int32) (*store.VendorDeals, error) {
+	return &store.VendorDeals{}, nil
+}
+
 func TestAPI(t *testing.T) {
 	var logged strings.Builder
 	api := httpapi.New(fake{}, slog.New(slog.NewTextHandler(&logged, nil)))
@@ -46,6 +50,7 @@ func TestAPI(t *testing.T) {
 		{"/api/houses/114/items/99999999999", http.StatusBadRequest, "item must be"},
 		{"/api/houses/114/items/1", http.StatusOK, `"variants"`},
 		{"/api/houses/114/items/404", http.StatusNotFound, "not found"},
+		{"/api/houses/114/vendor-deals", http.StatusOK, `"deals"`},
 		{"/api/houses", http.StatusInternalServerError, "something went wrong"},
 	} {
 		w := httptest.NewRecorder()

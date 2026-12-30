@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-29 | Vendor deals trust the item's vendor price for gear with bonus stats too | In real listings such gear stops just under that price, like plain items: half of the deals are within 1% of it |
 | 2026-12-29 | The site lives at `auctions.juiceboxapps.com`, through a Cloud Run domain mapping until launch | One domain serves later projects too, and has no Blizzard trademark. The mapping is free but a preview feature. Firebase Hosting replaces it at launch, at the same address |
 | 2026-12-29 | The analyzer builds a day for several houses in one read of the whole partitions, with indexes turned off | Vacuum scatters each house's rows, so an index read most of the partition anyway, in small reads, once per house. Production added no hourly history that way. Cost: 3 GB of memory instead of 1 |
 | 2026-12-29 | Until launch, one Cloud Run service serves the site and the API, behind a shared password. Firebase Hosting comes at launch | One thing to deploy. The password lets the Blizzard question, privacy policy and domain wait |

@@ -56,3 +56,18 @@ export interface ItemDetail extends ItemBase {
   historyStep: 'hour' | 'day' // commodities are hourly, gear is daily
   variants: Variant[] // cheapest first
 }
+
+export interface VendorDeals {
+  updatedAt: string | null // null if there are no deals
+  deals: VendorDeal[] // most profit first, at most 100
+}
+
+// Something to buy and sell to any vendor for more.
+export interface VendorDeal extends ItemBase {
+  variant: string // '' for no bonus stats
+  vendorPrice: number // what a vendor pays for one
+  low: number
+  units: number // cheap enough to gain from
+  cost: number // to buy all of those
+  profit: number
+}
