@@ -38,6 +38,14 @@ func (fake) Tooltip(context.Context, int32) (*store.Tooltip, error) {
 	return &store.Tooltip{}, nil
 }
 
+func (fake) Professions(context.Context) ([]store.Profession, error) {
+	return []store.Profession{{Name: "Alchemy"}}, nil
+}
+
+func (fake) Crafts(_ context.Context, _, profession int32) (*store.Crafts, error) {
+	return &store.Crafts{Crafts: []store.Craft{{RecipeID: profession}}}, nil
+}
+
 func TestAPI(t *testing.T) {
 	var logged strings.Builder
 	api := httpapi.New(fake{}, slog.New(slog.NewTextHandler(&logged, nil)))
@@ -57,6 +65,9 @@ func TestAPI(t *testing.T) {
 		{"/api/houses/114/vendor-deals", http.StatusOK, `"deals"`},
 		{"/api/items/1/tooltip", http.StatusOK, `"lines"`},
 		{"/api/items/x/tooltip", http.StatusBadRequest, "item must be"},
+		{"/api/professions", http.StatusOK, `"name":"Alchemy"`},
+		{"/api/houses/114/professions/171/crafts", http.StatusOK, `"recipeId":171`},
+		{"/api/houses/114/professions/x/crafts", http.StatusBadRequest, "profession must be"},
 		{"/api/houses", http.StatusInternalServerError, "something went wrong"},
 	} {
 		w := httptest.NewRecorder()

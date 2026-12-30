@@ -11,11 +11,15 @@ Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
 | `GET /api/houses/{id}/items?search=` | Search results with small graphs |
 | `GET /api/houses/{id}/items/{itemId}` | Everything on the item page |
 | `GET /api/houses/{id}/vendor-deals` | Items listed for at least 5 copper less than a vendor pays |
+| `GET /api/professions` | Professions that make items |
+| `GET /api/houses/{id}/professions/{professionId}/crafts` | What a profession's recipes earn, and where to buy each reagent |
 | `GET /api/items/{itemId}/tooltip` | The game's tooltip, as lines, from `catalog.items.preview` |
 
 - **House names and choices** are up to the site (`web/src/lib/house.ts`). The API gives the
   ID, faction and ruleset number.
 - **Search** returns up to 25 items this house has or had, the most listed first.
+- **Crafts:** profits are the analyzer's (`craft_profits`). The API works out what each reagent costs for
+  one craft, with the same code, from current prices.
 - **History** leaves out hours and days without data. 0 units means none were listed.
 - **Password:** until launch, everything but `POST /api/login` answers 401 without the
   session cookie, which login sets for 90 days. The cookie is derived from the password

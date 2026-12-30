@@ -69,11 +69,7 @@ func (d *Derived) ItemMarkets(ctx context.Context, houseKey int16, items []int32
 	out := make(map[int32]ItemMarket, len(prices))
 	for _, p := range prices {
 		observedAt = p.ObservedAt // the same for the whole house
-		m := ItemMarket{Low: p.Low}
-		for i, price := range p.LadderPrice { // the table checks that both arrays are as long
-			m.Ladder = append(m.Ladder, analysis.Step{Price: price, Units: p.LadderUnits[i]})
-		}
-		out[p.ItemID] = m
+		out[p.ItemID] = ItemMarket{Low: p.Low, Ladder: priceSteps(p.LadderPrice, p.LadderUnits)}
 	}
 	for _, w := range worth {
 		m := out[w.ItemID]
@@ -81,6 +77,15 @@ func (d *Derived) ItemMarkets(ctx context.Context, houseKey int16, items []int32
 		out[w.ItemID] = m
 	}
 	return out, observedAt, nil
+}
+
+// priceSteps joins item_now's two ladder columns, which the table checks are as long.
+func priceSteps(prices, units []int64) []analysis.Step {
+	out := make([]analysis.Step, len(prices))
+	for i, price := range prices {
+		out[i] = analysis.Step{Price: price, Units: units[i]}
+	}
+	return out
 }
 
 // ReplaceCraftProfits makes profits, by recipe, the house's current ones, in one

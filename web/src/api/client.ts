@@ -1,5 +1,5 @@
 // Every request the site makes.
-import type { House, ItemDetail, ItemSummary, Tooltip, VendorDeals } from './types'
+import type { Crafts, House, ItemDetail, ItemSummary, Profession, Tooltip, VendorDeals } from './types'
 
 // The visitor hasn't given the site's password, or it has changed.
 export class PasswordNeeded extends Error {}
@@ -32,6 +32,14 @@ export function getVendorDeals(houseId: string, signal: AbortSignal): Promise<Ve
 
 export function getTooltip(itemId: number, signal: AbortSignal): Promise<Tooltip | null> {
   return get(`/api/items/${itemId}/tooltip`, signal)
+}
+
+export async function getProfessions(signal: AbortSignal): Promise<Profession[]> {
+  return (await get<Profession[]>('/api/professions', signal)) ?? []
+}
+
+export function getCrafts(houseId: string, professionId: number, signal: AbortSignal): Promise<Crafts | null> {
+  return get(`/api/houses/${houseId}/professions/${professionId}/crafts`, signal)
 }
 
 // Whether the password was right. If so, the browser now has a cookie that

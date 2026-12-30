@@ -100,3 +100,44 @@ LIMIT @max_deals;
 SELECT COALESCE(i.preview, '{}')::jsonb AS preview,
        EXISTS (SELECT 1 FROM derived.item_now n WHERE n.item_id = i.id AND n.variant_key <> '') AS bonus_stats
 FROM catalog.items i WHERE i.id = $1;
+
+-- name: Professions :many
+-- Professions with a recipe that makes an item.
+SELECT p.id, p.name, count(*) AS recipes
+FROM catalog.professions p
+JOIN catalog.skill_tiers t ON t.profession_id = p.id
+JOIN catalog.recipes r ON r.skill_tier_id = t.id
+WHERE r.crafted_item_id IS NOT NULL
+GROUP BY p.id, p.name
+ORDER BY p.name, p.id;
+
+-- name: SiteCrafts :many
+-- What a profession's recipes earn in a house, most profit a day first. makes is
+-- the average for a recipe that makes a random number, as in CraftRecipes. A
+-- product the catalog doesn't have yet is named after its recipe.
+SELECT p.recipe_id, p.observed_at, p.sale_price, p.asking, p.per_craft, p.crafts, p.per_day,
+       r.crafted_item_id::integer AS product_id,
+       ((r.crafted_min + r.crafted_max) / 2)::bigint AS makes,
+       (r.crafted_min <> r.crafted_max)::boolean AS makes_varies,
+       COALESCE(i.name, r.name)::text AS name, COALESCE(i.quality, 'COMMON')::text AS quality, i.icon_url,
+       m.units_sold
+FROM derived.craft_profits p
+JOIN catalog.recipes r ON r.id = p.recipe_id
+JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
+LEFT JOIN catalog.items i ON i.id = r.crafted_item_id
+LEFT JOIN derived.market_values m ON m.house_key = p.house_key AND m.item_id = r.crafted_item_id AND m.variant_key = ''
+WHERE p.house_key = @house_key AND t.profession_id = @profession_id AND r.crafted_item_id IS NOT NULL
+ORDER BY p.per_day DESC NULLS LAST, p.per_craft DESC, r.name, p.recipe_id;
+
+-- name: SiteReagents :many
+-- The reagents of a profession's recipes. vendor_price is as in CraftRecipes.
+SELECT g.recipe_id, g.item_id, g.quantity,
+       COALESCE(i.name, 'Item ' || g.item_id)::text AS name, COALESCE(i.quality, 'COMMON')::text AS quality, i.icon_url,
+       COALESCE(CASE WHEN g.item_id = ANY(@vendor_items::integer[])
+                     THEN i.purchase_price / GREATEST(i.purchase_quantity, 1) END, 0)::bigint AS vendor_price
+FROM catalog.recipe_reagents g
+JOIN catalog.recipes r ON r.id = g.recipe_id
+JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
+LEFT JOIN catalog.items i ON i.id = g.item_id
+WHERE t.profession_id = @profession_id AND r.crafted_item_id IS NOT NULL
+ORDER BY g.recipe_id, g.item_id;

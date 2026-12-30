@@ -8,7 +8,7 @@ import { HistoryChart } from '../components/HistoryChart'
 import { ItemIcon, ItemName } from '../components/ItemIcon'
 import { ItemDetails } from '../components/ItemTooltip'
 import { WeekdayChart } from '../components/WeekdayChart'
-import { formatAge, formatCount, formatMoney, formatPoint, formatPrice } from '../lib/format'
+import { FEW_SALES, formatAge, formatCount, formatMoney, formatPoint, formatPrice } from '../lib/format'
 import { toPoints, type Point } from '../lib/series'
 
 export default function ItemPage() {
@@ -28,6 +28,13 @@ function BackToSearch() {
     return (
       <Link className="back" to={`/houses/${houseId}/vendor`}>
         ← Back to vendor deals
+      </Link>
+    )
+  }
+  if (state?.from === 'crafting') {
+    return (
+      <Link className="back" to={`/houses/${houseId}/crafting?profession=${state.profession}`}>
+        ← Back to crafting
       </Link>
     )
   }
@@ -155,9 +162,6 @@ function NowPrices({ item, variant }: { item: ItemDetail; variant: Variant }) {
     </dl>
   )
 }
-
-// Fewer sales than this say little about the price.
-const FEW_SALES = 5
 
 function WorthFact({ worth }: { worth: Worth | null }) {
   if (!worth || worth.price === null) {

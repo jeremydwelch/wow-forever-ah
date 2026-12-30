@@ -17,7 +17,7 @@ const crafterShare = 25
 // craftProfits rewrites what every recipe earns in each house, from the house's
 // current prices and what its items were worth after the last run.
 func (r *run) craftProfits(ctx context.Context, houses []int16) error {
-	vendorItems, err := vendorItemIDs()
+	vendorItems, err := catalog.VendorItemIDs()
 	if err != nil {
 		return err
 	}
@@ -45,18 +45,6 @@ func (r *run) craftProfits(ctx context.Context, houses []int16) error {
 		r.sum.Profits += len(profits)
 		return nil
 	})
-}
-
-func vendorItemIDs() ([]int32, error) {
-	list, err := catalog.LoadVendorItems("")
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]int32, len(list.Items))
-	for i, it := range list.Items {
-		ids[i] = int32(it.ID) //nolint:gosec // the list is compiled in, and its IDs are small
-	}
-	return ids, nil
 }
 
 // termsFor returns the terms at a faction's houses. Blackwater, the neutral one,

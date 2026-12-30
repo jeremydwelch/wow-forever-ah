@@ -18,4 +18,5 @@ is in [TASKS.md](TASKS.md).
 
 ## In game
 
+- Once the crafting page is live, check three recipes of your professions on it against prices in game (house 114), one with a vendor reagent, and tell Claude what differs.
 - Note the deposit for one item at each duration (2, 8 and 24 hours), with its vendor price and quantity. Needed for flip deals.

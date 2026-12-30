@@ -16,6 +16,7 @@ export function Layout() {
               Search
             </NavLink>
             <NavLink to={`/houses/${house}/vendor`}>Vendor deals</NavLink>
+            <NavLink to={`/houses/${house}/crafting`}>Crafting</NavLink>
           </nav>
           <HousePicker house={Number(house)} itemId={itemId} />
         </div>

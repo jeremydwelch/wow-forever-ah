@@ -26,6 +26,8 @@ type Data interface {
 	Item(ctx context.Context, houseID, itemID int32) (*store.ItemDetail, error)
 	VendorDeals(ctx context.Context, houseID int32) (*store.VendorDeals, error)
 	Tooltip(ctx context.Context, itemID int32) (*store.Tooltip, error)
+	Professions(ctx context.Context) ([]store.Profession, error)
+	Crafts(ctx context.Context, houseID, professionID int32) (*store.Crafts, error)
 }
 
 // errBadRequest is a request that can't be answered as asked.
@@ -57,11 +59,7 @@ func New(data Data, log *slog.Logger) http.Handler {
 		return data.Search(r.Context(), house, text)
 	})
 	handle("GET /api/houses/{house}/items/{item}", func(r *http.Request) (any, error) {
-		house, err := pathID(r, "house")
-		if err != nil {
-			return nil, err
-		}
-		item, err := pathID(r, "item")
+		house, item, err := houseAndID(r, "item")
 		if err != nil {
 			return nil, err
 		}
@@ -81,6 +79,16 @@ func New(data Data, log *slog.Logger) http.Handler {
 		}
 		return data.Tooltip(r.Context(), item)
 	})
+	handle("GET /api/professions", func(r *http.Request) (any, error) {
+		return data.Professions(r.Context())
+	})
+	handle("GET /api/houses/{house}/professions/{profession}/crafts", func(r *http.Request) (any, error) {
+		house, profession, err := houseAndID(r, "profession")
+		if err != nil {
+			return nil, err
+		}
+		return data.Crafts(r.Context(), house, profession)
+	})
 	return mux
 }
 
@@ -90,6 +98,15 @@ func pathID(r *http.Request, name string) (int32, error) {
 		return 0, errBadRequest(name + " must be a positive number")
 	}
 	return int32(id), nil
+}
+
+// houseAndID reads the house and one more ID from the address.
+func houseAndID(r *http.Request, name string) (house, id int32, err error) {
+	if house, err = pathID(r, "house"); err != nil {
+		return 0, 0, err
+	}
+	id, err = pathID(r, name)
+	return house, id, err
 }
 
 func searchText(r *http.Request) (string, error) {
