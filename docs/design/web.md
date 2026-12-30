@@ -16,6 +16,9 @@ The header has two rows of buttons, faction and ruleset, which together pick the
 - **React Router** picks the screen from the address. **TanStack Query** fetches data and
   remembers it for 5 minutes. **ECharts** draws the item page's chart and loads only there,
   because it's most of the download. The small graphs are plain SVG.
+- **Item tooltips** come from our own API, so visitors load no third-party script. Lists show
+  them on hover and keyboard focus; the item page shows them in full, as phones have no hover.
+  Random bonus stats aren't in the data, so the tooltip says when they are missing.
 - **Plain CSS** in one file, light and dark.
 - All requests are in `src/api/client.ts`, and the shapes they return in `src/api/types.ts`.
 - **Later:** deals, crafting (by profession, with cost breakdown), status (freshness per

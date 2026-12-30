@@ -6,6 +6,7 @@ import type { ItemDetail, LadderStep, Variant, Worth } from '../api/types'
 import { ButtonGroup } from '../components/ButtonGroup'
 import { HistoryChart } from '../components/HistoryChart'
 import { ItemIcon, ItemName } from '../components/ItemIcon'
+import { ItemDetails } from '../components/ItemTooltip'
 import { WeekdayChart } from '../components/WeekdayChart'
 import { formatAge, formatCount, formatMoney, formatPoint, formatPrice } from '../lib/format'
 import { toPoints, type Point } from '../lib/series'
@@ -119,7 +120,10 @@ function VariantView({ item, variant }: { item: ItemDetail; variant: Variant }) 
           <History step={item.historyStep} variant={variant} />
           <WeekdayChart history={variant.history} />
         </div>
-        <Ladder steps={variant.ladder} total={variant.units} />
+        <div>
+          <ItemDetails item={item} />
+          <Ladder steps={variant.ladder} total={variant.units} />
+        </div>
       </div>
     </>
   )

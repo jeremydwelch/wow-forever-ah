@@ -4,6 +4,7 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { searchItems } from '../api/client'
 import type { ItemSummary } from '../api/types'
 import { ItemIcon, ItemName } from '../components/ItemIcon'
+import { ItemLink } from '../components/ItemTooltip'
 import { Sparkline } from '../components/Sparkline'
 import { formatCount, formatPrice } from '../lib/format'
 import { savedHouse } from '../lib/house'
@@ -75,7 +76,7 @@ function Results({ houseId, text }: { houseId: string; text: string }) {
 function Result({ houseId, item, text }: { houseId: string; item: ItemSummary; text: string }) {
   return (
     <li>
-      <Link to={`/houses/${houseId}/items/${item.id}`} state={{ search: text }}>
+      <ItemLink item={item} to={`/houses/${houseId}/items/${item.id}`} state={{ search: text }}>
         <ItemIcon item={item} />
         <span className="name">
           <ItemName item={item} />
@@ -83,7 +84,7 @@ function Result({ houseId, item, text }: { houseId: string; item: ItemSummary; t
         </span>
         <Sparkline values={item.trend} label="Lowest price each day" />
         <span className="price">{item.units === 0 ? 'None listed' : formatPrice(item.low)}</span>
-      </Link>
+      </ItemLink>
     </li>
   )
 }
