@@ -111,9 +111,10 @@ down 2026-12-30: check against the code before you start.
 - **Vendor:** `sell_price`. It's 0 for about 1 item in 18, which vendors don't buy.
   Otherwise there is always at least this option.
 - **Auction:** the sale price after the cut, by the rules in
-  [crafting profit](#crafting-profit), but only if some sold in the last 14 days. With no
-  sales there is no auction option, for the item or for anything crafted from it: an asking
-  price alone isn't used.
+  [crafting profit](#crafting-profit). None if the item has no price.
+- **No sales in 14 days:** the price is only what sellers ask. List the option greyed out,
+  below all the others, and never recommend it. The same goes for a chain that ends in such a
+  sale; when picking a product's best option, use one with real sales or the vendor first.
 - **Craft:** the best option for the product (vendor, auction or a further craft), times the
   units made, less the other reagents. Show the whole chain: Linen Cloth → Bolt of Linen
   Cloth → Linen Bag, with each step's profession.
