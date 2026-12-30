@@ -145,6 +145,53 @@ down 2026-12-30: check against the code before you start.
   auction house, the bolt and the bag; ticking a reagent changes the order as expected; and
   tests cover a loop, a chain and a missing reagent.
 
+## Game data the API doesn't have
+
+Written 2026-12-30.
+
+- **Why:** some facts that rarely change aren't in Blizzard's API. We guess them, keep
+  them by hand, or do without.
+
+| Missing | Used for | Where it might be |
+|---|---|---|
+| Deposit formula | flips, crafting profit | addon; [by hand](../OWNER_TASKS.md#in-game) for a first look |
+| Skill to learn trainer recipes | the [skill filter](discovery.md#recipe-skill-and-cooldowns), which estimates it | addon, community |
+| What vendors sell | reagent costs ([hand-kept list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | addon, community |
+| Drop rates and where things drop | not planned yet | [community](discovery.md#possible-drop-rate-sources-not-evaluated-2026-12-24) |
+| What disenchanting gives | [price bounds](#price-bounds) | community |
+| Names of bonuses ("of the Bear") | item variants | game client |
+
+**Discovery (first)**
+
+- **Do:** for each row, look in the game client's tables, then in community sources:
+  [forever-db](https://www.curseforge.com/projects/1807282),
+  [Forever Drop Tables](https://github.com/valcheffnet/DropTables) and, for trainers,
+  [EG Link](https://github.com/JIVESCORP/eg-link-output-wowf), which the owner doesn't want
+  to use for now. Record the license and what credit it needs, whether the values are
+  Forever's or Classic's, how much it covers, and how often it's right against something
+  we already know.
+- **Watch for:** Classic values. An old Classic server database had the right skill for only
+  46% of the trainer recipes we compared.
+- **Done when:** `docs/discovery.md` says which source to use for each row, and the addon
+  tasks it makes pointless are deleted.
+
+**Addon (after the discovery)**
+
+- **What it is:** a small tool the owner installs, for data that rarely changes. It writes
+  a file on `/reload` or logout, which the owner hands over: addons can't send anything.
+  It only sees what the owner's character sees.
+- **Not in it:** auction prices, which the API has, and the owner's own trades, recipes or
+  characters.
+- **Functions**, all in the interface code of client 1.60.1.71619 but not yet tried in game:
+  - deposit: `C_AuctionHouse.CalculateItemDeposit` and `CalculateCommodityDeposit`
+  - trainers: `GetTrainerServiceInfo`, `GetTrainerServiceSkillReq`, `GetTrainerServiceCost`;
+    set `SetTrainerServiceTypeFilter` to show unavailable recipes too
+  - vendors: `C_MerchantFrame.GetItemInfo`, `GetMerchantItemLink`
+  - recipe sources: `C_TradeSkillUI.GetRecipeSourceText`
+- **Check early:** whether a trainer shows recipes to a character without that profession.
+- **Done when:** the deposit formula matches every recorded deposit, and the vendor list
+  and trainer skills come from what was recorded.
+
 ## Depth pricing
 
 - **Why:** the lowest price is true for one unit. What matters is the price at the amount

@@ -50,6 +50,16 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 - go: share the duplicated `sleep` and integer-narrowing helpers
 - site: remember my professions in the browser, and show only their recipes ([brief](docs/briefs.md#crafting-profit)); until then, picking one profession is enough
 
+### Game data the API doesn't have
+
+One [brief](docs/briefs.md#game-data-the-api-doesnt-have) covers all of these. The discovery comes first: it decides which addon tasks are still needed.
+
+- discovery: which data can we get from the game client or community sources such as forever-db, and may we use it
+- addon: a small addon the owner runs now and then, with a job that reads its file; first the auction deposit by item, amount and duration
+- addon: what each profession trainer teaches, with the skill and price
+- addon: what vendors sell, with price, stack size and limited stock
+- addon: the source the game gives for each recipe, if it's any use
+
 ## Plans
 
 Features and ideas. When one is ready, break it into tasks above.
