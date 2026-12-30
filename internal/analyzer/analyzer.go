@@ -32,6 +32,7 @@ type Summary struct {
 	DaysLeft  int
 	Created   []string
 	Dropped   []string
+	NowTook   time.Duration // time spent on current prices, before any history
 	Took      time.Duration
 }
 
@@ -42,6 +43,7 @@ func (s Summary) LogValue() slog.Value {
 		slog.Int("hours", s.Hours), slog.Int("hours_left", s.HoursLeft),
 		slog.Int("days", s.Days), slog.Int("days_left", s.DaysLeft),
 		slog.Int("partitions_created", len(s.Created)), slog.Int("partitions_dropped", len(s.Dropped)),
+		slog.Int("now_seconds", int(s.NowTook.Round(time.Second).Seconds())),
 		slog.Int("took_seconds", int(s.Took.Round(time.Second).Seconds())),
 	)
 }
@@ -75,7 +77,7 @@ func (r *run) all(ctx context.Context) error {
 	}
 	return errors.Join(
 		r.maintain(ctx),
-		r.eachHouse(ctx, houses, r.updateNow),
+		r.updateNow(ctx, houses),
 		r.history(ctx, houses),
 	)
 }
@@ -107,21 +109,45 @@ func (r *run) maintain(ctx context.Context) error {
 	return nil
 }
 
-// updateNow rewrites a house's current prices. A house whose snapshots have all
+// updateNow rewrites every house's current prices, from one read of all their
+// latest snapshots.
+func (r *run) updateNow(ctx context.Context, houses []int16) error {
+	start := time.Now()
+	defer func() { r.sum.NowTook = time.Since(start) }()
+	latest := map[int16][]store.Snapshot{}
+	var windows []store.Window
+	findErr := r.eachHouse(ctx, houses, func(ctx context.Context, key int16) error {
+		snaps, err := r.raw.LatestSnapshots(ctx, key)
+		if err != nil {
+			return fmt.Errorf("finding snapshots: %w", err)
+		}
+		latest[key] = snaps
+		for _, s := range snaps {
+			windows = append(windows, store.Window{First: s, Last: s})
+		}
+		return nil
+	})
+	versions, err := r.raw.ListingVersions(ctx, windows)
+	if err != nil {
+		r.sum.Failed += len(latest)
+		return errors.Join(findErr, fmt.Errorf("reading current listings: %w", err))
+	}
+	return errors.Join(findErr, r.eachHouse(ctx, houses, func(ctx context.Context, key int16) error {
+		snaps, found := latest[key]
+		if !found {
+			return nil // already reported
+		}
+		return r.saveNow(ctx, key, snaps, versions)
+	}))
+}
+
+// saveNow stores one house's current prices. A house whose snapshots have all
 // been deleted gets none, so its last prices don't outlive the raw data they
 // came from.
-func (r *run) updateNow(ctx context.Context, houseKey int16) error {
-	snaps, err := r.raw.LatestSnapshots(ctx, houseKey)
-	if err != nil {
-		return fmt.Errorf("finding snapshots: %w", err)
-	}
+func (r *run) saveNow(ctx context.Context, houseKey int16, snaps []store.Snapshot, versions map[store.Series][]analysis.ListingVersion) error {
 	var listings []auction.Listing
 	for _, s := range snaps {
-		found, err := r.raw.SnapshotListings(ctx, s)
-		if err != nil {
-			return fmt.Errorf("reading snapshot %d: %w", s.ID, err)
-		}
-		for _, l := range found {
+		for _, l := range analysis.At(versions[store.Series{HouseKey: houseKey, Kind: s.Kind}], s.ID) {
 			listings = append(listings, l)
 		}
 	}
