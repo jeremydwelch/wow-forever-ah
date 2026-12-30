@@ -1,12 +1,13 @@
 # Analyzer (`cmd/analyzer`)
 
-Built so far: steps 1 to 3 below, without hourly sales or `market_values`, and the partitions. Background: [plan](analyzer-plan.md). Tables: [data model](data-model.md#derived-layer-rebuildable).
+Built so far: steps 1 to 4 below, without hourly sales, and the partitions. Background: [plan](analyzer-plan.md). Tables: [data model](data-model.md#derived-layer-rebuildable).
 
 A run-once job, started at 20 past each hour, after the scrape, by Cloud Scheduler; locally, compose or `make analyze`. Reads `raw`, `catalog` and `app.settings`; writes `derived` only. Every function in `internal/analysis` is pure and unit-tested with golden fixtures. Each run, for each house:
 
 1. **Now:** rewrite `item_now` from the latest snapshot of each kind that isn't `suspect`. A house whose raw data is gone gets no rows, so prices never outlive the 29 days. One read covers all houses, in the same way as history below. `now_seconds` in the log is how long this step took; history only gets what's left of the 15 minutes.
 2. **Hours:** add `item_hours` for each `ok` commodity snapshot not in `house_hours`. Each is compared with the `ok` one before it, so the oldest snapshot gets no row. An item that ran out gets a row with 0 units.
-3. **Days:** build `item_days` for each finished local day not in `house_days`, then refresh `market_values`. A day is finished once the house has an `ok` snapshot from a later day, because the first scrape after midnight still returns the hour before it. Prices, units and listings are medians of the hours the item was listed. Of two middle values it takes the lower. An item neither listed that day nor sold in its first hour gets no row. It also holds the day's [guessed sales](../sales-inference.md).
+3. **Days:** build `item_days` for each finished local day not in `house_days`. A day is finished once the house has an `ok` snapshot from a later day, because the first scrape after midnight still returns the hour before it. Prices, units and listings are medians of the hours the item was listed. Of two middle values it takes the lower. An item neither listed that day nor sold in its first hour gets no row. It also holds the day's [guessed sales](../sales-inference.md).
+4. **Worth:** redo `market_values` for each house with a day built after its values were: the median price of the units sold in its last 14 finished days.
 
 **Hours and days are built together**, one local day at a time, for as many houses as fit in memory (`passListings`). Each pass reads the day's listing versions once and replays the snapshots.
 
@@ -20,7 +21,6 @@ A run-once job, started at 20 past each hour, after the scrape, by Cloud Schedul
 Each house's now, hour or day is one transaction, so a stopped run resumes cleanly and the site never shows half of one. The job also creates and drops the partitions.
 
 - **Sales inference:** compare each `ok` snapshot with the previous `ok` one and guess whether missing listings sold. Rules, examples and limits: [sales inference](../sales-inference.md).
-- **Market value:** the median sale price over [14 days](data-model.md#derived-layer-rebuildable). The site shows it beside the current price from `item_now`.
 - **Flips:** buy price below market value after **AH cut + deposit × (1 − sell probability)**. Output expected profit, ROI, estimated days to sell, and capital needed. Guard against outliers, thin markets and price manipulation. Rank by risk-adjusted profit.
 - **Craft profit:** reagent cost = min(AH cost at the depth needed, vendor price). Vendor price applies only to items in the **vendor item list** (`internal/catalog/vendor_items.json`, compiled in; the analyzer will read a replacement from `VENDOR_ITEMS_FILE` without a rebuild, planned) and is `purchase_price / purchase_quantity` from the API (vials are priced per 5, arrows per 200). Output value = max(AH net, vendor sell). Profit per craft, with confidence. Rank per profession per house.
 - Economics (cut %, deposit rules, Blackwater differences) live in `settings`.
