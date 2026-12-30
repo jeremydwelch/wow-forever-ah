@@ -26,8 +26,7 @@ Do first. One [brief](docs/briefs.md#crafting-profit) covers all of these; the l
 
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
-- analyzer: start no new backlog work after 12 minutes instead of 15, because runs that also update many worths hit the 25-minute limit
-- analyzer: then reprocess 2026-12-02 to 12-28 in production by about 2027-01-20, because at least 26 days rebuilt before the release that records them lack depth, undercuts and endings; after that, a day is lost for each day late
+- analyzer: reprocess 2026-12-23, 12-24 and 12-28 in production by about 2027-01-20, when their raw data starts to go: some houses' days were rebuilt before the release that records depth, undercuts and endings
 - analysis: flip deals (needs the deposit formula)
 - analyzer: sales in hours, once a screen shows them
 
