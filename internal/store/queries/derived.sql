@@ -56,9 +56,11 @@ DELETE FROM derived.item_days WHERE house_key = $1 AND day = $2;
 -- name: InsertItemDays :copyfrom
 INSERT INTO derived.item_days (sold_units, sold_sure_units, unsold_units, unsold_value, unknown_units, sold_prices,
                                sold_at_price, sell_hours_median, low, low_min, low_max, p10, p25, median, cost_10, cost_100, cost_1000, units, units_near_low,
-                               units_new, day, item_id, listings, house_key, hours_listed, variant_key)
+                               units_new, day, item_id, listings, house_key, hours_listed, variant_key,
+                               low_p25, low_p75, units_2pct, units_5pct, units_25pct, units_50pct, units_100pct,
+                               units_largest, price_steps)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-        $21, $22, $23, $24, $25, $26);
+        $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35);
 
 -- name: UpsertHouseDay :exec
 INSERT INTO derived.house_days (house_key, day, regular_hours, commodity_hours, analysis_version, built_at)

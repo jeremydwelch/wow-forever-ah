@@ -116,6 +116,15 @@ type InsertItemDaysParams struct {
 	HouseKey        int16
 	HoursListed     int16
 	VariantKey      string
+	LowP25          *int64
+	LowP75          *int64
+	Units2pct       *int64
+	Units5pct       *int64
+	Units25pct      *int64
+	Units50pct      *int64
+	Units100pct     *int64
+	UnitsLargest    *int64
+	PriceSteps      *int32
 }
 
 type InsertItemHoursParams struct {

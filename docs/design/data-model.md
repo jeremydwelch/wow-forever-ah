@@ -43,7 +43,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 
 ## Derived layer: rebuildable
 
-The tables exist (migrations 00008 and 00009), but the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
+The tables exist (migrations 00008 to 00010), but the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
 sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
 `item.modifiers` aren't part of it, because we don't know what they mean yet.
 
@@ -67,6 +67,8 @@ are commodities hasn't been counted.
 | `low`, `p10`, `p25`, `median` | yes | yes | median of the hours it was listed, plus `low_min` and `low_max`, the range of the hourly lows |
 | Price of many | `ladder_price[]`, `ladder_units[]`: the 50 cheapest price steps | `cost_10`, `cost_100`, `cost_1000`: average price per unit when buying that many, NULL if fewer are listed | same as hours, median; NULL for gear |
 | `units`, `listings`, `units_near_low` (within 10% of `low`) | yes | yes | median of the hours it was listed |
+| `low_p25`, `low_p75`: how much the hourly low moved | no | no | the hourly lows a quarter and three quarters of the way up |
+| `units_2pct`, `_5pct`, `_25pct`, `_50pct`, `_100pct` (within that much of the lowest price), `units_largest` (at the price with the most units), `price_steps` (different prices) | no | no | median of the hours it was listed |
 | `units_new` | no | yes | total |
 | `sold_units`, `unsold_units`, `unknown_units` | no | yes, plus `sold_value` | total, plus `unsold_value` |
 | `sold_prices[]`, `sold_at_price[]`: units sold at each price | no | no | yes |
@@ -80,6 +82,16 @@ are commodities hasn't been counted.
   of days. Daily medians couldn't be combined. Measured size per row with sales, against
   the three totals they replaced: about 40 bytes more for one price, 110 for five, 850
   for 50.
+- **Depth is NULL for items with one price** in every hour, 60% of them (2026-12-18): each
+  value would equal `units_near_low`. `price_steps` is still set; it's NULL only where depth
+  wasn't computed (`analysis_version` under 3).
+- **Size of each day's facts**, measured per `item_days` row in Postgres 17 with made-up
+  rows (2026-12-30). A row was 280 bytes before, index included. 100 bytes more is about
+  6.5 GB a year, at the 177,000 items listed at once on 2026-12-18.
+
+  | Fact | Bytes a row |
+  |---|---|
+  | Depth and spread of the lows | 74, or 24 for an item with one price |
 - **Hours out of stock** is the house's hours of data that day minus `hours_listed`.
 - **`house_hours`** (house_key, observed_at, snapshot_id, analysis_version) and
   **`house_days`** (house_key, day, regular_hours, commodity_hours, analysis_version,

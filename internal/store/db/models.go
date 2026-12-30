@@ -139,6 +139,15 @@ type DerivedItemDay struct {
 	VariantKey      string
 	SoldPrices      []int64
 	SoldAtPrice     []int64
+	LowP25          *int64
+	LowP75          *int64
+	Units2pct       *int64
+	Units5pct       *int64
+	Units25pct      *int64
+	Units50pct      *int64
+	Units100pct     *int64
+	UnitsLargest    *int64
+	PriceSteps      *int32
 }
 
 type DerivedItemHour struct {

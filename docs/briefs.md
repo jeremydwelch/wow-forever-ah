@@ -85,14 +85,13 @@ down 2026-12-30: check against the code before you start.
   [market timing](#market-timing) need them.
 - **Where:** new columns on `derived.item_days`, filled in the day pass. Each PR raises
   `analysis.Version`; the days raw still has are then reprocessed.
-- **First:** measure what each adds to a row, with made-up rows as the
-  [data model](design/data-model.md#derived-layer-rebuildable) did. `item_days` is already
-  at least 14 GB a year. Drop or coarsen a fact that costs too much.
+- **Size:** measured 2026-12-30, bytes added to a 280-byte row: undercuts 15, 6-hour
+  blocks 40 to 60, listing ends 60 to 75 for up to 3 combinations and 150 for 10 (as two
+  arrays, NULL when nothing left), relists 7. All fit, so none is dropped. The PR that adds
+  one moves its size to the [data model](design/data-model.md#derived-layer-rebuildable).
 
 | Fact, per item and day | For |
 |---|---|
-| Units within 2%, 5%, 25%, 50% and 100% of the lowest price (10% exists), the number of price steps, the units at the largest step | Depth over time, large blocks at one price |
-| The 25th and 75th percentile of the day's hourly lows | How much a price moves within a day |
 | Units newly listed below the previous hour's lowest price, and in how many hours | How fast undercutters arrive |
 | Lowest price and units sold in each 6-hour block of the local day | Time-of-day patterns past 29 days; gear's only view inside a day |
 | Units that left, split by outcome, by price above the lowest when first seen (none, up to 5%, 10%, 25%, more), by age (1, 2–4, 5–8, 9–24 hours) and by duration (2, 8, 24 hours) | Sell odds |

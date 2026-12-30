@@ -116,6 +116,38 @@ func TestDaysAndHoursOfSeveralHouses(t *testing.T) {
 	}
 }
 
+// Depth is only stored for items that had several prices.
+func TestDayDepth(t *testing.T) {
+	e := newEnv(t)
+	silk := cloth(3, 4, 90)
+	silk.ItemID = 4306
+	e.scrape(e.horde, auction.KindCommodity, 0, auction.StatusOK, cloth(1, 20, 50), cloth(2, 7, 60), silk)
+	e.scrape(e.horde, auction.KindCommodity, 26, auction.StatusOK)
+	if sum := e.run(); sum.Days != 1 || sum.Failed != 0 {
+		t.Fatalf("%+v, want 1 day", sum)
+	}
+	type row struct {
+		Item                                      int32
+		Steps                                     int32
+		Pct2, Pct5, Pct25, Pct50, Pct100, Largest *int64
+	}
+	rows, err := e.owner.Query(context.Background(), `
+		SELECT item_id, price_steps, units_2pct, units_5pct, units_25pct, units_50pct, units_100pct, units_largest
+		FROM derived.item_days ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowToStructByPos[row])
+	if err != nil {
+		t.Fatal(err)
+	}
+	near, all := int64(20), int64(27)
+	want := []row{{2589, 2, &near, &near, &all, &all, &all, &near}, {4306, 1, nil, nil, nil, nil, nil, nil}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
 // saleRow is the sales part of an item_days row.
 type saleRow struct {
 	Item                               int32
