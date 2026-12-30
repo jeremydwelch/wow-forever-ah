@@ -198,10 +198,11 @@ type Series struct {
 // Window is a stretch of snapshots of one house and kind.
 type Window struct {
 	First, Last Snapshot
+	Ages        bool // also read versions that ended before First, to tell when listings were first seen
 }
 
 // ListingVersions returns, for each window, the versions needed to rebuild all
-// its snapshots. Only what prices need is filled in: no bid, time left or extra.
+// its snapshots. Extra isn't filled in.
 // Windows must be of different series, and should be close in time: one read
 // covers them all.
 func (r *Raw) ListingVersions(ctx context.Context, windows []Window) (map[Series][]analysis.ListingVersion, error) {
@@ -236,7 +237,11 @@ func versionParams(windows []Window) db.ListingVersionsParams {
 	for _, w := range windows {
 		p.HouseKeys = append(p.HouseKeys, w.First.HouseKey)
 		p.Kinds = append(p.Kinds, string(rune(w.First.Kind)))
-		p.FirstIds = append(p.FirstIds, w.First.ID)
+		first := w.First.ID
+		if w.Ages {
+			first = 0
+		}
+		p.FirstIds = append(p.FirstIds, first)
 		p.LastIds = append(p.LastIds, w.Last.ID)
 		if w.First.FetchedAt.Before(p.Since) {
 			p.Since = w.First.FetchedAt
@@ -254,6 +259,7 @@ func versionFromRow(row db.ListingVersionsRow) analysis.ListingVersion {
 		Listing: auction.Listing{
 			ID: row.ListingID, ItemID: row.ItemID, BonusLists: row.BonusLists,
 			Quantity: row.Quantity, UnitPrice: row.UnitPrice, Buyout: row.Buyout,
+			Bid: row.Bid, TimeLeft: row.TimeLeft,
 		},
 		From: row.ValidFromSnapshot,
 	}

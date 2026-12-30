@@ -47,7 +47,7 @@ func TestDay(t *testing.T) {
 	ranOut := Sample{}
 
 	// A cheap listing that lasts an hour sets low_min but not low.
-	got, ok := Day([]Sample{hour(50, 10, 2), enough, hour(1, 5, 1), hour(60, 20, 4), bidOnly, ranOut})
+	got, ok := Day([]Sample{hour(50, 10, 2), enough, hour(1, 5, 1), hour(60, 20, 4), bidOnly, ranOut}, nil)
 	if !ok {
 		t.Fatal("not listed")
 	}
@@ -61,11 +61,15 @@ func TestDay(t *testing.T) {
 		t.Errorf("got %+v, want 5 hours, medians 10 units and 2 listings, 8 new", got)
 	}
 
-	if got, ok := Day([]Sample{bidOnly}); !ok || got.Low != nil || got.LowMin != nil || got.Units != 1 {
+	if got, ok := Day([]Sample{bidOnly}, nil); !ok || got.Low != nil || got.LowMin != nil || got.Units != 1 {
 		t.Errorf("bid-only: %+v %v, want supply without prices", got, ok)
 	}
-	if _, ok := Day([]Sample{ranOut}); ok {
-		t.Error("an item without listings all day should have no facts")
+	if _, ok := Day([]Sample{ranOut}, nil); ok {
+		t.Error("an item without listings or sales all day should have no facts")
+	}
+	left := Exit{Listing: commodity(1, 5, 70), Units: 5, Outcome: Sold}
+	if got, ok := Day([]Sample{ranOut}, []Exit{left}); !ok || got.HoursListed != 0 || got.Sales.SoldUnits() != 5 {
+		t.Errorf("sold in the first hour: %+v %v, want its sale", got, ok)
 	}
 }
 

@@ -54,6 +54,7 @@ type Exit struct {
 	Units      int32
 	Outcome    Outcome
 	Confidence Confidence
+	Listed     time.Duration // from first seen until found gone or smaller; 0 if its age is unknown
 }
 
 // Moment is one house's listings of one kind in an ok snapshot, by ID.
@@ -72,27 +73,50 @@ type Birth struct {
 	TimeLeft int16 // when first seen
 }
 
-// Add records the listings that are new in current. previous is the ok snapshot
-// before it, or the zero Moment. One that went away and came back keeps its
-// first birth.
-func (b Births) Add(previous, current Moment) {
-	for id, l := range current.Listings {
-		if _, known := b[id]; known {
+// SnapshotTime is one ok snapshot.
+type SnapshotTime struct {
+	ID int64
+	At time.Time
+}
+
+// BirthsOf works out when each listing was first seen in an ok snapshot. snaps
+// are of the same house and kind as versions, oldest first. They must go back a
+// listing's whole life, or an old listing looks new.
+func BirthsOf(versions []ListingVersion, snaps []SnapshotTime) Births {
+	out := Births{}
+	for _, v := range versions {
+		i, _ := slices.BinarySearchFunc(snaps, v.From, func(s SnapshotTime, id int64) int { return cmp.Compare(s.ID, id) })
+		if i == len(snaps) || v.To != 0 && v.To <= snaps[i].ID {
+			continue // it was in no ok snapshot
+		}
+		if b, earlier := out[v.Listing.ID]; earlier && !snaps[i].At.Before(b.Seen) {
 			continue
 		}
-		birth := Birth{After: previous.At, Seen: current.At, TimeLeft: l.TimeLeft}
-		if _, before := previous.Listings[id]; before {
-			birth.After = time.Time{} // it's older than the first snapshot added
+		b := Birth{Seen: snaps[i].At, TimeLeft: v.Listing.TimeLeft}
+		if i > 0 {
+			b.After = snaps[i-1].At
 		}
-		b[id] = birth
+		out[v.Listing.ID] = b
 	}
+	return out
+}
+
+// known says whether it's clear to within maxGap when the listing was posted.
+func (b Birth) known() bool { return !b.After.IsZero() && b.Seen.Sub(b.After) <= maxGap }
+
+// age returns how long ago the listing was first seen, or 0 if it may be older.
+func (b Birth) age(now time.Time) time.Duration {
+	if !b.known() {
+		return 0
+	}
+	return now.Sub(b.Seen)
 }
 
 // expiry returns the times a listing expires between, or false if its age is
 // unknown.
 func (b Birth) expiry() (from, to time.Time, ok bool) {
-	duration, known := durations[b.TimeLeft]
-	if !known || b.After.IsZero() || b.Seen.Sub(b.After) > maxGap {
+	duration, valid := durations[b.TimeLeft]
+	if !valid || !b.known() {
 		return time.Time{}, time.Time{}, false
 	}
 	return b.After.Add(duration), b.Seen.Add(duration), true
@@ -106,9 +130,9 @@ func Exits(kind auction.Kind, previous, current Moment, births Births) []Exit {
 		is, listed := current.Listings[id]
 		switch {
 		case !listed:
-			gone = append(gone, Exit{Listing: was, Units: was.Quantity})
+			gone = append(gone, Exit{Listing: was, Units: was.Quantity, Listed: births[id].age(current.At)})
 		case kind == auction.KindCommodity && is.Quantity < was.Quantity:
-			shrunk = append(shrunk, Exit{Listing: was, Units: was.Quantity - is.Quantity, Outcome: Sold, Confidence: High})
+			shrunk = append(shrunk, Exit{Listing: was, Units: was.Quantity - is.Quantity, Outcome: Sold, Confidence: High, Listed: births[id].age(current.At)})
 		}
 	}
 	tooMany := len(previous.Listings) >= massExit && len(gone)*2 > len(previous.Listings)

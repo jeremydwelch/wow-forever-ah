@@ -81,24 +81,32 @@ func (q *Queries) DeleteItemNow(ctx context.Context, houseKey int16) error {
 }
 
 type InsertItemDaysParams struct {
-	Low          *int64
-	LowMin       *int64
-	LowMax       *int64
-	P10          *int64
-	P25          *int64
-	Median       *int64
-	Cost10       *int64
-	Cost100      *int64
-	Cost1000     *int64
-	Units        int64
-	UnitsNearLow int64
-	UnitsNew     int64
-	Day          pgtype.Date
-	ItemID       int32
-	Listings     int32
-	HouseKey     int16
-	HoursListed  int16
-	VariantKey   string
+	SoldUnits       *int64
+	SoldSureUnits   *int64
+	UnsoldUnits     *int64
+	UnsoldValue     *int64
+	UnknownUnits    *int64
+	SoldPrices      []int64
+	SoldAtPrice     []int64
+	SellHoursMedian *float32
+	Low             *int64
+	LowMin          *int64
+	LowMax          *int64
+	P10             *int64
+	P25             *int64
+	Median          *int64
+	Cost10          *int64
+	Cost100         *int64
+	Cost1000        *int64
+	Units           int64
+	UnitsNearLow    int64
+	UnitsNew        int64
+	Day             pgtype.Date
+	ItemID          int32
+	Listings        int32
+	HouseKey        int16
+	HoursListed     int16
+	VariantKey      string
 }
 
 type InsertItemHoursParams struct {

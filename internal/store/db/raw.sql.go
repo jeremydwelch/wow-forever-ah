@@ -196,8 +196,8 @@ func (q *Queries) LatestSnapshots(ctx context.Context, houseKey int16) ([]Latest
 }
 
 const listingVersions = `-- name: ListingVersions :many
-SELECT v.house_key, v.kind, v.listing_id, v.item_id, v.bonus_lists, v.quantity, v.unit_price, v.buyout,
-       v.valid_from_snapshot, v.valid_to_snapshot
+SELECT v.house_key, v.kind, v.listing_id, v.item_id, v.bonus_lists, v.quantity, v.unit_price, v.buyout, v.bid,
+       v.time_left, v.valid_from_snapshot, v.valid_to_snapshot
 FROM raw.listing_versions v
 JOIN (
     SELECT unnest($1::smallint[]) AS house_key, unnest($2::text[])::"char" AS kind,
@@ -226,12 +226,15 @@ type ListingVersionsRow struct {
 	Quantity          int32
 	UnitPrice         *int64
 	Buyout            *int64
+	Bid               *int64
+	TimeLeft          int16
 	ValidFromSnapshot int64
 	ValidToSnapshot   *int64
 }
 
 // For each house and kind asked for, every listing version that was open in some
-// snapshot from its first to its last. The arrays go together, one entry each.
+// snapshot from its first to its last. The arrays go together, one entry each. A
+// first ID of 0 also gives the versions that ended before, back to since.
 // The times skip other days' partitions.
 func (q *Queries) ListingVersions(ctx context.Context, arg ListingVersionsParams) ([]ListingVersionsRow, error) {
 	rows, err := q.db.Query(ctx, listingVersions,
@@ -258,6 +261,8 @@ func (q *Queries) ListingVersions(ctx context.Context, arg ListingVersionsParams
 			&i.Quantity,
 			&i.UnitPrice,
 			&i.Buyout,
+			&i.Bid,
+			&i.TimeLeft,
 			&i.ValidFromSnapshot,
 			&i.ValidToSnapshot,
 		); err != nil {

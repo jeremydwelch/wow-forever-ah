@@ -168,12 +168,28 @@ func (d *Derived) SaveDay(ctx context.Context, h HouseDay) error {
 }
 
 func itemDayRow(houseKey int16, day pgtype.Date, k analysis.Key, f analysis.DayFacts) db.InsertItemDaysParams {
-	return db.InsertItemDaysParams{
+	row := db.InsertItemDaysParams{
 		HouseKey: houseKey, Day: day, ItemID: k.ItemID, VariantKey: k.Variant,
 		Low: f.Low, LowMin: f.LowMin, LowMax: f.LowMax, P10: f.P10, P25: f.P25, Median: f.Median,
 		Cost10: f.Cost10, Cost100: f.Cost100, Cost1000: f.Cost1000,
 		Units: f.Units, UnitsNearLow: f.UnitsNearLow, UnitsNew: f.UnitsNew, Listings: f.Listings,
 		HoursListed: dayHours(f.HoursListed),
+	}
+	addSales(&row, f.Sales)
+	return row
+}
+
+func addSales(row *db.InsertItemDaysParams, s analysis.Sales) {
+	sold := s.SoldUnits()
+	row.SoldUnits, row.SoldSureUnits = &sold, &s.SureUnits
+	row.UnsoldUnits, row.UnsoldValue, row.UnknownUnits = &s.UnsoldUnits, &s.UnsoldValue, &s.UnknownUnits
+	for _, step := range s.Sold {
+		row.SoldPrices = append(row.SoldPrices, step.Price)
+		row.SoldAtPrice = append(row.SoldAtPrice, step.Units)
+	}
+	if s.SellTime > 0 {
+		hours := float32(s.SellTime.Hours())
+		row.SellHoursMedian = &hours
 	}
 }
 

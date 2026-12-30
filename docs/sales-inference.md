@@ -27,8 +27,8 @@ against a made-up market where the truth is known (`internal/markettest`).
 
 **Not verified:** commodity buyers always get the cheapest units first.
 
-The rules are in code (`internal/analysis/sales.go`), but the analyzer doesn't use them
-yet.
+The rules are in code (`internal/analysis/sales.go`). The analyzer uses them for days
+(`item_days`), not yet for hours.
 
 ## Step 1: when does it expire?
 
@@ -103,7 +103,6 @@ auction that expires 17:15–18:15.
 - A sale in the hour a listing would expire counts as `not_sold`. This hits 2-hour
   auctions hardest: they're seen only once or twice.
 - An outcome is final once written, so a reprocess gives the same answer. If an `ok`
-  snapshot misses a listing that later returns, the outcome is wrong. The run will log
-  how many returned. A listing that returns keeps its first age.
+  snapshot misses a listing that later returns, the outcome is wrong. A listing that returns keeps its first age.
 - After the oldest stored snapshot, or a long outage, ages are unknown and many
   outcomes are `unknown` for up to 24 hours.
