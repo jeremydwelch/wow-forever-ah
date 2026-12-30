@@ -48,10 +48,10 @@ Source: community post (r/wowaddons, "How to access the WoW: Forever Auction Hou
 ## Update cadence (`probe watch`, ~24h)
 - **Run:** `probe watch -rulesets 2` (one ruleset is enough; see above), 2026-12-16 21:54 UTC → 2026-12-17 21:54 UTC: 30 endpoints (15 houses × regular + commodities), polled every 5 min, 289 rounds. Output: `data/probe/watch-20261216T215444Z.{log,jsonl}`. An earlier run (`watch-20261216T042253Z`) stopped after ~45 min when the machine crashed (not caused by the probe). It saw one update, also exactly hourly.
 - **Every house updates exactly hourly.** Every endpoint changed 24 times in 24h. Gap between `Last-Modified` changes: median 1h0m0s, min 59m49s, max 1h0m6s, on every endpoint.
-- **All houses update together**, within ~30 s of each other: every `Last-Modified` in the run fell between :32:12 and :32:40 past the hour. Regular and commodities for a house update together. The minute isn't fixed for good, though: the 2026-12-14 `discover` run saw :29:38–:30:02. On 2026-12-23 it was :15:45–:16:00. **Decision (2026-12-23):** scrape on the hour and don't follow the minute; prices can be up to an hour old when scraped.
+- **All houses update together**, within ~30 s of each other: every `Last-Modified` in the run fell between :32:12 and :32:40 past the hour. Regular and commodities for a house update together. The minute isn't fixed for good, though: the 2026-12-14 `discover` run saw :29:38–:30:02. On 2026-12-23 it was :15:45–:16:00. On 2026-12-30 it was :15:19–:15:35.
 - **Updates are visible within ~2.5 min.** Each change was first seen on the next 5-min poll, never later.
 - **Conditional requests work.** 7,920 × 304 Not Modified, 750 × 200 (30 initial fetches + 720 real changes). There were 0 "200 unchanged" responses, 0 stale CDN copies (despite `max-age=86400`) and 0 errors.
-- **What the scraper does with this:** one fetch per house per hour, started on the hour. It doesn't follow the update minute, which drifts. See [scraper](design/scraper.md).
+- **What the scraper does with this:** one fetch per house per hour, started about 5 minutes after the update. When the minute drifts, [move the start](design/scraper.md#moving-the-start-time).
 
 ## Static data (`probe static`, 2026-12-14)
 - **`static-forever-us` exists and has everything crafting needs.** → **Crafting is in scope.**

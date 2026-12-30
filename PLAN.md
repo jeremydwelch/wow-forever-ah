@@ -31,10 +31,10 @@ Out of scope: per-character inventory, known recipes, own-sales calibration, wri
 
 Production (Google Cloud, one region; all jobs and the site run the same image):
 ```
-Cloud Scheduler ── hourly, :00 ──► scraper job ──► Blizzard API
+Cloud Scheduler ── hourly, :20 ──► scraper job ──► Blizzard API
                 │                       ├────────► Cloud Storage (payloads, 7 days)
                 │                       └─ write ─► Cloud SQL (Postgres 17)
-                ├─ hourly, :20 ──► analyzer job ── raw → derived ─► Cloud SQL
+                ├─ hourly, :40 ──► analyzer job ── raw → derived ─► Cloud SQL
                 └─ weekly ───────► catalog job ──► Blizzard API, writes Cloud SQL
 
 browser ─► site (Cloud Run: React build + /api, behind a password) ── read ─► Cloud SQL

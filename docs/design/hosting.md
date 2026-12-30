@@ -11,7 +11,7 @@ One region, `us-west1`.
 | Website and API | One **Cloud Run** service, `site`, scales to zero, at most 2 instances. Behind a shared password until launch. At `auctions.juiceboxapps.com` through a Cloud Run domain mapping (a preview feature) |
 | At launch | **Firebase Hosting** in front: CDN, free TLS on the custom domain, `/api/*` rewrite to Cloud Run |
 | Scraper, analyzer, catalog, migrate | **Cloud Run Jobs** |
-| Schedules | **Cloud Scheduler**: scraper on the hour, analyzer at 20 past, catalog weekly |
+| Schedules | **Cloud Scheduler**: scraper at 20 past the hour, analyzer at 40 past ([how to move them](scraper.md#moving-the-start-time)), catalog weekly |
 | Database | **Cloud SQL for PostgreSQL 17**, smallest shared-core, single zone, automated backups (7 days). Private address only, reached from Cloud Run through Direct VPC egress |
 | Payload files | **Cloud Storage**, private bucket, 7-day lifecycle delete |
 | Secrets | **Secret Manager**: Blizzard credentials, DB role passwords, admin token |

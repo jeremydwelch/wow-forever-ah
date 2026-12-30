@@ -30,7 +30,7 @@ module "scraper" {
   # before the next hour's run.
   timeout = "1500s"
   schedule = {
-    cron                  = var.scraper_schedule
+    cron                  = "${var.scrape_minute} * * * *"
     service_account_email = google_service_account.scheduler.email
   }
 

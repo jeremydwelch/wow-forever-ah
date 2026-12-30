@@ -191,7 +191,7 @@ gcloud logging read 'resource.type="cloud_run_job" resource.labels.job_name="mig
   --limit 30 --format 'value(textPayload)'
 ```
 
-Then run the scraper once instead of waiting for the hour:
+Then run the scraper once instead of waiting for its schedule:
 
 ```sh
 gcloud run jobs execute scraper --region "$REGION" --project "$PROJECT_ID" --wait
@@ -202,7 +202,7 @@ gcloud logging read 'resource.type="cloud_run_job" resource.labels.job_name="scr
 The newest line should say `run finished` with `failed: 0`. A run started just
 before the houses update may wait up to 15 minutes for it.
 
-The analyzer runs at 20 past every hour and needs no first run. The catalog job runs
+The analyzer runs every hour, 20 minutes after the scraper, and needs no first run. The catalog job runs
 on Wednesdays. Start its first run now; it can take hours,
 so this doesn't wait for it:
 

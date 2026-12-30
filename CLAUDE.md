@@ -92,8 +92,8 @@ their PC. When you're blocked on one, add a line there, under where it can be do
   region-wide. The API doesn't map houses to rulesets: the owner's table is in
   `web/src/lib/house.ts`. The owner plays Normal Horde, house 114.
 - Every house's data updates **hourly, all together**, at a minute that drifts
-  (:32, later :15). The scraper runs on the hour, on purpose: don't chase the
-  minute. It uses `If-Modified-Since` (304 when unchanged).
+  (:32, later :15). The scraper starts about 5 minutes later. When the minute moves,
+  change `scrape_minute` ([how](docs/design/scraper.md#moving-the-start-time)). It uses `If-Modified-Since` (304 when unchanged).
 - About half of AH gear IDs 404 in `static-forever-us`; fall back to
   `static-classic1x-us`.
 - What a vendor pays is `catalog.items.vendor_pays`. The API's `sell_price` is wrong for

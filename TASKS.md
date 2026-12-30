@@ -12,7 +12,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 Do first. [Brief](docs/briefs.md#crafting-profit), which the last task in this file also uses.
 
-- fix: every profession on the crafting page says "We can't work out a profit for any of these recipes here right now" ([what we know](docs/briefs.md#crafting-page-is-empty))
 - catalog: replace the estimated recipe skills with what trainers ask ([what we know](docs/discovery.md#recipe-skill-and-cooldowns))
 
 ### Depth pricing
