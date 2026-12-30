@@ -14,4 +14,5 @@ is in [TASKS.md](TASKS.md).
 ## In game
 
 - Check three recipes of your professions on the crafting page against prices in game (house 114), one with a vendor reagent, and tell Claude what differs.
+- If you have gear whose tooltip price differs from the API's `sell_price` (such as Centaur Hoofwarmers: 40s 82c and 71s 10c), note its deposit. It tells us [which price](docs/discovery.md#other) gear uses.
 - If you're ever at Blackwater, note one deposit there, with the duration, vendor price and quantity. We haven't checked [its rates](docs/discovery.md#other).

@@ -61,7 +61,8 @@ Source: community post (r/wowaddons, "How to access the WoW: Forever Auction Hou
     Centaur Hoofwarmers say 71s 10c in `sell_price` and 40s 82c in the preview, and the game
     pays 40s 82c. They differ on 77 of 700 pieces of gear, all with IDs over 200000.
   - **No price in the preview means vendors don't buy it**, whatever `sell_price` says: Blinding
-    Powder, most enchanting materials and Craftsman's Writs. On 350 items it always
+    Powder, most enchanting materials and Craftsman's Writs. The owner checked Blinding Powder
+    and Strange Dust in game. On 350 items it always
     agreed with bit 0x1000 of `ItemSparse.Flags_1` in the game client.
   - In our database, `catalog.items.vendor_pays` has the right one.
   - `purchase_price` = what a vendor would charge, *if* a vendor sells it (Coarse Thread: 10c / 2c).
@@ -113,7 +114,7 @@ Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/leg
 
 ## Other
 - From the owner (2026-12-25): auctions last 2, 8 or 24 hours. The cut is 5%, or 15% at the neutral house (Blackwater), where the deposit is 5 times higher.
-- Deposit, from the owner (2026-12-30): a share of what a vendor pays for the whole stack,
+- Deposit, from the owner (2026-12-30): a share of `sell_price` for the whole stack,
   rounded down, at least 1c. In code: `analysis.Deposit`. The seller gets it
   back if the item sells, and loses it if not.
 
@@ -122,14 +123,17 @@ Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/leg
   | Alliance, Horde | 5% | 20% | 60% |
   | Blackwater | 25% | 100% | 300% |
 
-  The normal rates match six real deposits (2026-12-30):
+  The normal rates match seven real deposits (2026-12-30):
 
-  | Listed | Vendor pays | 2 hours | 8 hours | 24 hours |
+  | Listed | `sell_price` | 2 hours | 8 hours | 24 hours |
   |---|---|---|---|---|
   | 1 Linen Cloth | 13c | 1c | 2c | 7c |
   | 19 Wool Cloth | 6s 27c | 31c | 1s 25c | 3s 76c |
+  | 1 Blinding Powder | 1s 25c | | | 75c |
 
-  Not checked: Blackwater, and gear.
+  Vendors refuse Blinding Powder, so the deposit doesn't use
+  [what they really pay](#static-data-probe-static-2026-12-14).
+  Not checked: Blackwater, and gear whose two prices differ.
 
 ## Possible drop-rate sources (not evaluated, 2026-12-24)
 Blizzard's API has no drop rates or spawn locations. Community data that might fill the gap, to be checked in [this task](briefs.md#game-data-the-api-doesnt-have):
