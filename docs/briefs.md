@@ -84,6 +84,22 @@ down 2026-12-30: check against the code before you start.
 - **Done when:** the crafting page for the owner's professions on house 114 matches a
   hand count for three recipes, one of them with a vendor reagent.
 
+## Crafting page is empty
+
+- **Seen:** 2026-12-30, about 15:15 UTC, on every profession.
+- **Means:** the API sent no crafts, so `derived.craft_profits` has no usable rows for the
+  house.
+- **Likely cause:** no analyzer run had saved profits yet. The code that saves them
+  (#105) was released at 14:40 UTC, after that hour's run started at 14:20.
+- **Check first:** the page after the 15:20 UTC run, and `profits` in the analyzer's
+  `run finished` log. If `profits` is 0, look at `craftProfits` in
+  `internal/analyzer/crafts.go`. If it isn't, look at `Crafts` in
+  `internal/store/sitecrafts.go`, which drops recipes with a reagent it can't price.
+- **Fix either way:** the page says the same thing when profits were never worked out and
+  when no recipe has one. Tell them apart.
+- **Done when:** the owner's professions on house 114 list recipes, and the two cases have
+  different messages.
+
 ## Depth pricing
 
 - **Why:** the lowest price is true for one unit. What matters is the price at the amount
