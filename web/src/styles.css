@@ -246,7 +246,7 @@ select {
 .now {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: start;
   gap: 16px 40px;
   margin: 20px 0 32px;
 }
@@ -258,10 +258,13 @@ select {
   margin: 0;
   font-size: 18px;
 }
-.now .lead dd {
+.now .lead dd:not(.note) {
   font-size: 36px;
   font-weight: 700;
   line-height: 1.15;
+}
+.now .lead .note {
+  font-size: 14px;
 }
 .columns {
   display: grid;

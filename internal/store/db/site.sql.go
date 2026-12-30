@@ -204,6 +204,43 @@ func (q *Queries) ItemVariantsNow(ctx context.Context, arg ItemVariantsNowParams
 	return items, nil
 }
 
+const itemWorth = `-- name: ItemWorth :many
+SELECT variant_key, sale_median, units_sold
+FROM derived.market_values WHERE item_id = $1 AND house_key = $2
+`
+
+type ItemWorthParams struct {
+	ItemID   int32
+	HouseKey int16
+}
+
+type ItemWorthRow struct {
+	VariantKey string
+	SaleMedian *int64
+	UnitsSold  *int64
+}
+
+// What each variant is worth. units_sold is NULL if sales weren't worked out.
+func (q *Queries) ItemWorth(ctx context.Context, arg ItemWorthParams) ([]ItemWorthRow, error) {
+	rows, err := q.db.Query(ctx, itemWorth, arg.ItemID, arg.HouseKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ItemWorthRow
+	for rows.Next() {
+		var i ItemWorthRow
+		if err := rows.Scan(&i.VariantKey, &i.SaleMedian, &i.UnitsSold); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lastHour = `-- name: LastHour :one
 SELECT observed_at FROM derived.house_hours WHERE house_key = $1 ORDER BY observed_at DESC LIMIT 1
 `

@@ -76,10 +76,18 @@ type Variant struct {
 	Key      string         `json:"key"` // "" for no bonus stats
 	Low      *int64         `json:"low"`
 	Median   *int64         `json:"median"`
+	Worth    *Worth         `json:"worth"` // null if not worked out yet
 	Units    int64          `json:"units"`
 	Listings int32          `json:"listings"`
 	Ladder   []LadderStep   `json:"ladder"`  // cheapest first
 	History  []HistoryPoint `json:"history"` // oldest first; hours or days without data are left out
+}
+
+// Worth is what an item sold for over the last 14 finished days. Sales are a
+// guess (docs/sales-inference.md).
+type Worth struct {
+	Price *int64 `json:"price"` // median per unit sold; null if nothing sold
+	Sold  int64  `json:"sold"`  // units
 }
 
 // LadderStep is how many units are for sale at one price.
@@ -213,11 +221,27 @@ func (s *Site) Item(ctx context.Context, houseID, itemID int32) (*ItemDetail, er
 	if err != nil {
 		return nil, err
 	}
+	worth, err := s.worth(ctx, house, itemID)
+	if err != nil {
+		return nil, err
+	}
 	return &ItemDetail{
 		ItemBase:  ItemBase{ID: item.ID, Name: item.Name, Quality: item.Quality, IconURL: item.IconUrl},
 		ItemClass: item.ItemClass, ItemLevel: item.ItemLevel, RequiredLevel: item.RequiredLevel,
-		UpdatedAt: updated, HistoryStep: step, Variants: variants(now, history),
+		UpdatedAt: updated, HistoryStep: step, Variants: variants(now, history, worth),
 	}, nil
+}
+
+// worth returns what an item is worth, by variant.
+func (s *Site) worth(ctx context.Context, house int16, itemID int32) (map[string]*Worth, error) {
+	rows, err := s.q.ItemWorth(ctx, db.ItemWorthParams{ItemID: itemID, HouseKey: house})
+	out := make(map[string]*Worth, len(rows))
+	for _, r := range rows {
+		if r.UnitsSold != nil {
+			out[r.VariantKey] = &Worth{Price: r.SaleMedian, Sold: *r.UnitsSold}
+		}
+	}
+	return out, err
 }
 
 // updatedAt is when the current prices were seen, or for an item that isn't
@@ -279,20 +303,21 @@ func dayPoints(days []db.SiteDaysRow, rows []db.ItemDaysRow) map[string][]Histor
 	return out
 }
 
-// variants joins what's listed now with the history. A variant may have only one.
-func variants(now []db.ItemVariantsNowRow, history map[string][]HistoryPoint) []Variant {
+// variants joins what's listed now with the history and what it's worth. A
+// variant may be only listed or only have history.
+func variants(now []db.ItemVariantsNowRow, history map[string][]HistoryPoint, worth map[string]*Worth) []Variant {
 	out := []Variant{}
 	listed := map[string]bool{}
 	for _, n := range now {
 		listed[n.VariantKey] = true
 		out = append(out, Variant{
-			Key: n.VariantKey, Low: n.Low, Median: n.Median, Units: n.Units, Listings: n.Listings,
+			Key: n.VariantKey, Low: n.Low, Median: n.Median, Worth: worth[n.VariantKey], Units: n.Units, Listings: n.Listings,
 			Ladder: ladderSteps(n.LadderPrice, n.LadderUnits), History: orEmpty(history[n.VariantKey]),
 		})
 	}
 	for key, points := range history {
 		if !listed[key] {
-			out = append(out, Variant{Key: key, Ladder: []LadderStep{}, History: orEmpty(points)})
+			out = append(out, Variant{Key: key, Worth: worth[key], Ladder: []LadderStep{}, History: orEmpty(points)})
 		}
 	}
 	slices.SortFunc(out, func(a, b Variant) int {
