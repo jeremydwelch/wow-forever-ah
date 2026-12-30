@@ -121,7 +121,7 @@ It must serve only our own site: the API terms don't allow a public data API.
 3. Sales guesses, from [measured listing lifetimes](../discovery.md#how-long-listings-last-2026-12-29).
 4. Market value, from sales.
 5. A first page: search an item, see its worth, current price and history.
-6. Crafting. Flips, once the deposit formula is known.
+6. Crafting. Flips.
 
 Prices come first because they need no guessing. Waiting costs little: raw data from
 2026-12-23 is kept until about 2027-01-21, and the analyzer can work through it later.

@@ -33,7 +33,7 @@ Do first. [Brief](docs/briefs.md#crafting-profit), which the last task in this f
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
 - analyzer: reprocess 2026-12-23, 12-24 and 12-28 in production by about 2027-01-20, when their raw data starts to go: some houses' days were rebuilt before the release that records depth, undercuts and endings
-- analysis: flip deals (needs the deposit formula)
+- analysis: flip deals, with the [approximate deposit](docs/discovery.md#other)
 - analyzer: sales in hours, once a screen shows them
 
 ### After Analyzer v1

@@ -28,7 +28,7 @@ function Method() {
       <summary>How this is worked out</summary>
       <ul>
         <li>The sale price is what the item sold for lately, or the lowest listing now if that's less.</li>
-        <li>The auction house's cut is taken off, but not the deposit, which we can't work out yet.</li>
+        <li>The auction house's cut is taken off, but not the deposit, which you get back if the item sells.</li>
         <li>Profit a day assumes you make a quarter of the item's sales. That share is a guess.</li>
         <li>A recipe with a cooldown counts for one character who crafts it each time it's ready.</li>
         <li>
