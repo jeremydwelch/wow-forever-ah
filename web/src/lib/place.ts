@@ -9,3 +9,11 @@ export function placeTop(anchor: { top: number; bottom: number }, height: number
   if (above >= 0) return above
   return Math.max(0, windowHeight - height)
 }
+
+const EDGE = 20 // the page's own margin
+
+// Where the left of a box goes: in line with its anchor, or further left if it
+// would be cut off. All are pixels from the window's left.
+export function placeLeft(anchorLeft: number, width: number, windowWidth: number): number {
+  return Math.max(0, Math.min(anchorLeft, windowWidth - EDGE - width))
+}

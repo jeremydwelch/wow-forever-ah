@@ -5,6 +5,7 @@ Design: [docs/design/web.md](../docs/design/web.md). Run `make web`; before a pu
 
 - `src/pages` has one file per screen, `src/components` shared parts, `src/lib` pure
   functions with tests, `src/api` requests and types.
+- Show an item's name with `ItemName`, never as plain text: it adds the color and the tooltip.
 - Prices are copper. Show them with `formatMoney`.
 - `null` units means no data; 0 means none listed. Never show one as the other.
 - Colors are variables at the top of `styles.css`, each with a light and a dark value.

@@ -317,7 +317,7 @@ select {
   position: fixed;
   z-index: 1;
   width: 320px;
-  max-width: calc(100vw - 84px);
+  max-width: calc(100vw - 40px);
   pointer-events: none;
 }
 .floating .tooltip {

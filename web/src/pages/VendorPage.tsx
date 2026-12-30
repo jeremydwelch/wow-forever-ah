@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { getVendorDeals } from '../api/client'
 import type { VendorDeal } from '../api/types'
-import { ItemIcon, ItemName } from '../components/ItemIcon'
-import { ItemLink } from '../components/ItemTooltip'
+import { ItemIcon } from '../components/ItemIcon'
+import { ItemName } from '../components/ItemName'
 import { formatAge, formatCount, formatMoney } from '../lib/format'
 
 export function VendorPage() {
@@ -44,7 +44,7 @@ function Deal({ houseId, deal }: { houseId: string; deal: VendorDeal }) {
   const query = deal.variant && `?${new URLSearchParams({ variant: deal.variant })}`
   return (
     <li>
-      <ItemLink item={deal} to={`/houses/${houseId}/items/${deal.id}${query}`} state={{ from: 'vendor' }}>
+      <Link to={`/houses/${houseId}/items/${deal.id}${query}`} state={{ from: 'vendor' }}>
         <ItemIcon item={deal} />
         <span className="name">
           <ItemName item={deal} />
@@ -56,7 +56,7 @@ function Deal({ houseId, deal }: { houseId: string; deal: VendorDeal }) {
           {formatMoney(deal.profit)} profit
           <span className="note">Costs {formatMoney(deal.cost)}</span>
         </span>
-      </ItemLink>
+      </Link>
     </li>
   )
 }
