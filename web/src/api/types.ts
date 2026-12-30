@@ -99,6 +99,13 @@ export interface Craft {
   reagents: CraftBuy[]
   // How long to wait between crafts. When shared, the other shared recipes have to wait too.
   cooldown: { minutes: number; shared: boolean } | null
+  skill: Skill | null // null = not known
+}
+
+// What it takes to learn a recipe.
+export interface Skill {
+  level: number
+  estimated: boolean // can be 25 off, or more
 }
 
 // The cheapest way to buy a reagent for one craft.

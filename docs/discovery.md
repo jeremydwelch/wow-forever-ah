@@ -84,7 +84,7 @@ Checked 2026-12-30, on every recipe.
 - **A recipe in the API has neither.** Of the 2,312 that make an item, only three descriptions mention a cooldown.
 - **Skill:** the item that teaches a recipe says it, in `preview_item.requirements.skill.level` (Recipe: Transmute Arcanite: Alchemy 275). About 690 recipes have such an item. What trainers teach has none.
 - **The game client's tables** ([wago.tools](https://wago.tools/llms.txt) exports them as CSV; product `wowf`) cover every recipe: `SkillLineAbility.ID` is the API's recipe ID, and its `Spell` leads to `SpellCooldowns`. `RecoveryTime` is a recipe's own cooldown, `CategoryRecoveryTime` one shared by its `SpellCategories.Category`.
-- **The client has no learning skill either.** `MinSkillLineRank` is nearly always 1. `TrivialSkillLineRankLow`, where a recipe turns yellow, is 0 to 45 above the scroll's skill, within 10 for only 29% of 659 recipes.
+- **The client has no learning skill either.** `MinSkillLineRank` is nearly always 1. `TrivialSkillLineRankLow`, where a recipe turns yellow, is 0 to 45 above the scroll's skill for nearly all, within 10 for only 29% of 659 recipes. **Yellow minus 20** is our estimate: against 680 recipes with a known skill, 60% are within 5 and 65% within 10.
 - **Cooldowns:** 15 recipes, listed in `internal/catalog/cooldowns.json`. Arcanite and Legionite 47 hours, the essences 23, Mooncloth 95; Truesilver and Iron to Gold are one hour in Forever.
 
 ## Blizzard Developer API terms (read 2026-12-15)

@@ -141,3 +141,15 @@ JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
 LEFT JOIN catalog.items i ON i.id = g.item_id
 WHERE t.profession_id = @profession_id AND r.crafted_item_id IS NOT NULL
 ORDER BY g.recipe_id, g.item_id;
+
+-- name: TaughtSkills :many
+-- The skill it takes to learn a profession's recipes that an item teaches, from
+-- that item's tooltip. An item that isn't in the catalog can't tell.
+SELECT r.id AS recipe_id, min((s.preview #>> '{requirements,skill,level}')::integer)::integer AS skill
+FROM catalog.recipes r
+JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
+JOIN catalog.items s ON s.preview #>> '{recipe,item,item,id}' = r.crafted_item_id::text
+                    AND s.preview #>> '{requirements,skill,profession,id}' = t.profession_id::text
+WHERE t.profession_id = @profession_id AND s.item_class_id = 9 -- recipes
+  AND s.preview #>> '{requirements,skill,level}' IS NOT NULL
+GROUP BY r.id;
