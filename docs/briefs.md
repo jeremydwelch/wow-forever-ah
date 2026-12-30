@@ -78,33 +78,6 @@ down 2026-12-30: check against the code before you start.
 - **Done when:** the crafting page for the owner's professions on house 114 matches a
   hand count for three recipes, one of them with a vendor reagent.
 
-## Facts to record
-
-- **Why:** raw data is deleted after 29 days, and none of these can be worked out from
-  the daily rows we keep. [Sell odds](#sell-odds), [real size](#real-size) and
-  [market timing](#market-timing) need them.
-- **Where:** new columns on `derived.item_days`, filled in the day pass. Each PR raises
-  `analysis.Version`; the days raw still has are then reprocessed.
-- **First:** measure what each adds to a row, with made-up rows as the
-  [data model](design/data-model.md#derived-layer-rebuildable) did. `item_days` is already
-  at least 14 GB a year. Drop or coarsen a fact that costs too much.
-
-| Fact, per item and day | For |
-|---|---|
-| Units within 2%, 5%, 25%, 50% and 100% of the lowest price (10% exists), the number of price steps, the units at the largest step | Depth over time, large blocks at one price |
-| The 25th and 75th percentile of the day's hourly lows | How much a price moves within a day |
-| Units newly listed below the previous hour's lowest price, and in how many hours | How fast undercutters arrive |
-| Lowest price and units sold in each 6-hour block of the local day | Time-of-day patterns past 29 days; gear's only view inside a day |
-| Units that left, split by outcome, by price above the lowest when first seen (none, up to 5%, 10%, 25%, more), by age (1, 2–4, 5–8, 9–24 hours) and by duration (2, 8, 24 hours) | Sell odds |
-| Units counted as sold where the same item and quantity was listed again in the same hour, at the same price or lower | Changing the relist rule later, without raw |
-| Each day's worth, as the site showed it | A backtest that can't use hindsight |
-
-- **Not here:** sudden changes (a market bought out, a large block, out of stock) are
-  saved with [market timing](#market-timing). Until then they're lost after 29 days with
-  the hourly rows.
-- **Done when:** all are stored for every day raw still has, and the data model lists
-  them with their measured size.
-
 ## Depth pricing
 
 - **Why:** the lowest price is true for one unit. What matters is the price at the amount
@@ -123,7 +96,7 @@ down 2026-12-30: check against the code before you start.
 
 - **Why:** no site we found says whether a listing at a given price will sell. Booty Bay
   Broker shows one sell-through number per item. This is the clearest gap.
-- **Needs:** how listings ended, by price ([facts](#facts-to-record)), for some weeks.
+- **Needs:** how listings ended, by price ([data model](design/data-model.md#derived-layer-rebuildable)), for some weeks.
 - **Do:** for each price band, the share of listings still unsold after each hour. A
   listing that expired or was cancelled counts as "stopped watching", not "never sells"
   (the Kaplan-Meier method, used for stock limit orders). Items with few sales are
@@ -164,8 +137,9 @@ down 2026-12-30: check against the code before you start.
   this matches them and adds how reliable each pattern is.
 - **Do:** weekday and 6-hour patterns, shown only if larger than the cut and seen in 3 of
   4 weeks. How many days a dip takes to halve, pooled by item group. Save sudden changes
-  as they happen: bought out, a large block, out of stock, dumped.
-- **Needs:** the 6-hour blocks ([facts](#facts-to-record)) and 8 weeks of history. With
+  as they happen: bought out, a large block, out of stock, dumped. Until then
+  they're lost after 29 days, with the hourly rows.
+- **Needs:** the 6-hour blocks ([data model](design/data-model.md#derived-layer-rebuildable)) and 8 weeks of history. With
   thousands of items, some patterns appear by chance.
 
 ## Catching up
@@ -175,7 +149,7 @@ blocks automated readers, so details may be off.
 
 - **Relists:** they leave out units listed again within the hour at the same price or
   lower. Ours count as sales ([limits](sales-inference.md#known-limits)). Measure with
-  the relist [fact](#facts-to-record), then change the rule.
+  `relisted_units` in the [data model](design/data-model.md#derived-layer-rebuildable), then change the rule.
 - **Confidence:** they show high, medium or low with the reason (few sales, few listings,
   old data), and a filter. We show "rough guess" under 5 sales.
 - **Trend:** they show the change over 24 hours, 7 and 30 days, and where today's price

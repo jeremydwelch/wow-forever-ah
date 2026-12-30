@@ -116,6 +116,28 @@ type InsertItemDaysParams struct {
 	HouseKey        int16
 	HoursListed     int16
 	VariantKey      string
+	LowP25          *int64
+	LowP75          *int64
+	Units2pct       *int64
+	Units5pct       *int64
+	Units25pct      *int64
+	Units50pct      *int64
+	Units100pct     *int64
+	UnitsLargest    *int64
+	PriceSteps      *int32
+	UnitsUndercut   *int64
+	HoursUndercut   *int16
+	Low00           *int64
+	Low06           *int64
+	Low12           *int64
+	Low18           *int64
+	Sold00          *int64
+	Sold06          *int64
+	Sold12          *int64
+	Sold18          *int64
+	RelistedUnits   *int64
+	EndingCodes     []int16
+	EndingUnits     []int64
 }
 
 type InsertItemHoursParams struct {
@@ -160,6 +182,22 @@ type InsertMarketValuesParams struct {
 	HouseKey   int16
 	DaysListed int16
 	VariantKey string
+}
+
+const keepWorth = `-- name: KeepWorth :exec
+INSERT INTO derived.worth_days (sale_median, units_sold, day, item_id, house_key, variant_key)
+SELECT m.sale_median, m.units_sold, d.day, m.item_id, m.house_key, m.variant_key
+FROM derived.market_values m
+JOIN (SELECT max(h.day) AS day FROM derived.house_days h WHERE h.house_key = $1) d ON d.day IS NOT NULL
+WHERE m.house_key = $1 AND m.sale_median IS NOT NULL
+  AND NOT EXISTS (SELECT FROM derived.worth_days w WHERE w.house_key = $1 AND w.day = d.day)
+`
+
+// Copies a house's market values to worth_days under its last finished day, unless
+// that day was kept before: then these include a reprocessed day.
+func (q *Queries) KeepWorth(ctx context.Context, houseKey int16) error {
+	_, err := q.db.Exec(ctx, keepWorth, houseKey)
+	return err
 }
 
 const markDays = `-- name: MarkDays :execrows

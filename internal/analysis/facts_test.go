@@ -96,6 +96,17 @@ func TestUnitsNearLow(t *testing.T) {
 	}
 }
 
+func TestDepth(t *testing.T) {
+	f := Facts{Ladder: []Step{{100, 1}, {102, 2}, {105, 4}, {110, 8}, {125, 64}, {150, 16}, {200, 32}, {201, 5}}}
+	want := Depth{Within2: 3, Within5: 7, Within25: 79, Within50: 95, Within100: 127, Largest: 64, Steps: 8}
+	if got := f.Depth(); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	if got := (Facts{Listings: 1, Units: 1}).Depth(); got != (Depth{}) {
+		t.Errorf("without a buyout: got %+v, want nothing", got)
+	}
+}
+
 func TestNoPrice(t *testing.T) {
 	f := Facts{Listings: 1, Units: 1}
 	if _, ok := f.Low(); ok {

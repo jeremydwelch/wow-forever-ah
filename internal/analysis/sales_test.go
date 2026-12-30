@@ -151,13 +151,16 @@ func TestSalesOf(t *testing.T) {
 		return Exit{Listing: commodity(1, units, price), Units: units, Outcome: o, Confidence: c, Listed: listed}
 	}
 	bidOnly := Exit{Listing: auction.Listing{Quantity: 1}, Units: 1, Outcome: Unknown}
+	relisted := exit(3, 90, Sold, Medium, 9*time.Hour)
+	relisted.Relisted = true
 	got := SalesOf([]Exit{
 		exit(5, 60, Sold, Medium, 4*time.Hour), exit(2, 50, Sold, High, time.Hour), exit(1, 60, Sold, High, 0),
-		exit(3, 90, Sold, Medium, 9*time.Hour), exit(10, 70, NotSold, Medium, 0), exit(4, 80, NotSold, Low, 0), bidOnly,
+		relisted, exit(10, 70, NotSold, Medium, 0), exit(4, 80, NotSold, Low, 0), bidOnly,
 	})
 	want := Sales{
 		Sold: []Step{{50, 2}, {60, 6}, {90, 3}}, SureUnits: 3,
 		UnsoldUnits: 14, UnsoldValue: 1020, UnknownUnits: 1, SellTime: 4 * time.Hour,
+		Relisted: 3, Endings: []Ending{{1000, 11}, {2000, 14}, {3000, 1}}, // no ages
 	}
 	if !reflect.DeepEqual(got, want) || got.SoldUnits() != 11 {
 		t.Errorf("got  %+v\nwant %+v", got, want)

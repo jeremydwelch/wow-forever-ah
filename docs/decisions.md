@@ -6,7 +6,8 @@ hard to guess from the code.
 | Date | Decision | Reason |
 |---|---|---|
 | 2026-12-30 | Crafting profit is built before flips and the other new features | The owner wants to know what to craft and sell. Flips still wait for the deposit formula |
-| 2026-12-30 | Record the facts for sell odds, depth and timing before building what uses them | Raw data is gone after 29 days, and the daily rows we keep can't give them. Cost: larger `item_days` rows, not measured yet ([list](briefs.md#facts-to-record)) |
+| 2026-12-30 | Each day's worth is kept in its own table, not on `item_days` | A reprocess rewrites `item_days`, which would replace what the site showed with hindsight. Cost: about 90 bytes more per item and day |
+| 2026-12-30 | Record the facts for sell odds, depth and timing before building what uses them | Raw data is gone after 29 days, and the daily rows we keep can't give them. Cost: at most about 200 bytes more on a 280-byte `item_days` row, 13 GB a year ([measured](design/data-model.md#derived-layer-rebuildable)) |
 | 2026-12-29 | Claude reviews each PR once, when it leaves draft, and only comments | Reviews use the owner's Claude subscription limits, and reviewing every push would repeat them for each rebase of a stack. Risk: fixes made after the review aren't reviewed |
 | 2026-12-29 | Vendor deals trust the item's vendor price for gear with bonus stats too | In real listings such gear stops just under that price, like plain items: half of the deals are within 1% of it |
 | 2026-12-29 | The site lives at `auctions.juiceboxapps.com`, through a Cloud Run domain mapping until launch | One domain serves later projects too, and has no Blizzard trademark. The mapping is free but a preview feature. Firebase Hosting replaces it at launch, at the same address |

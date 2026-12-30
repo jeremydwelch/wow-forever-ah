@@ -111,15 +111,39 @@ func (f Facts) Percentile(p int64) (int64, bool) {
 func (f Facts) Low() (int64, bool) { return f.Percentile(0) }
 
 // UnitsNearLow counts the units priced within 10% of the lowest.
-func (f Facts) UnitsNearLow() int64 {
+func (f Facts) UnitsNearLow() int64 { return f.UnitsWithin(10) }
+
+// UnitsWithin counts the units priced at most percent above the lowest.
+func (f Facts) UnitsWithin(percent int64) int64 {
 	low, _ := f.Low()
 	var units int64
 	for _, s := range f.Ladder {
-		if s.Price*10 <= low*11 {
+		if s.Price*100 <= low*(100+percent) {
 			units += s.Units
 		}
 	}
 	return units
+}
+
+// Depth is how the units with a buyout are spread over prices.
+type Depth struct {
+	Within2, Within5, Within25, Within50, Within100 int64 // units at most that many percent above the lowest price
+
+	Largest int64 // units at the price that has the most
+	Steps   int32 // different prices
+}
+
+// Depth returns the spread. UnitsNearLow completes it with the 10% step.
+func (f Facts) Depth() Depth {
+	d := Depth{
+		Within2: f.UnitsWithin(2), Within5: f.UnitsWithin(5), Within25: f.UnitsWithin(25),
+		Within50: f.UnitsWithin(50), Within100: f.UnitsWithin(100),
+	}
+	for _, s := range f.Ladder {
+		d.Largest = max(d.Largest, s.Units)
+		d.Steps++
+	}
+	return d
 }
 
 // Cost returns the average price per unit when buying the n cheapest, or
