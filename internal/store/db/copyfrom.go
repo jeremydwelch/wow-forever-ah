@@ -198,3 +198,42 @@ func (r iteratorForInsertListingVersions) Err() error {
 func (q *Queries) InsertListingVersions(ctx context.Context, arg []InsertListingVersionsParams) (int64, error) {
 	return q.db.CopyFrom(ctx, []string{"raw", "listing_versions"}, []string{"house_key", "kind", "listing_id", "item_id", "bonus_lists", "quantity", "unit_price", "buyout", "bid", "time_left", "extra", "valid_from_snapshot", "observed_from"}, &iteratorForInsertListingVersions{rows: arg})
 }
+
+// iteratorForInsertMarketValues implements pgx.CopyFromSource.
+type iteratorForInsertMarketValues struct {
+	rows                 []InsertMarketValuesParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForInsertMarketValues) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForInsertMarketValues) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].SaleMedian,
+		r.rows[0].UnitsSold,
+		r.rows[0].LowMedian,
+		r.rows[0].ComputedAt,
+		r.rows[0].ItemID,
+		r.rows[0].HouseKey,
+		r.rows[0].DaysListed,
+		r.rows[0].VariantKey,
+	}, nil
+}
+
+func (r iteratorForInsertMarketValues) Err() error {
+	return nil
+}
+
+func (q *Queries) InsertMarketValues(ctx context.Context, arg []InsertMarketValuesParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"derived", "market_values"}, []string{"sale_median", "units_sold", "low_median", "computed_at", "item_id", "house_key", "days_listed", "variant_key"}, &iteratorForInsertMarketValues{rows: arg})
+}

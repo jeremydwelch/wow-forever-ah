@@ -30,6 +30,7 @@ type Summary struct {
 	HoursLeft int // still to do, because time ran out
 	Days      int // house-days added
 	DaysLeft  int
+	Values    int // market values worked out
 	Created   []string
 	Dropped   []string
 	NowTook   time.Duration // time spent on current prices, before any history
@@ -41,7 +42,7 @@ func (s Summary) LogValue() slog.Value {
 	return slog.GroupValue(
 		slog.Int("houses", s.Houses), slog.Int("failed", s.Failed), slog.Int("items", s.Items),
 		slog.Int("hours", s.Hours), slog.Int("hours_left", s.HoursLeft),
-		slog.Int("days", s.Days), slog.Int("days_left", s.DaysLeft),
+		slog.Int("days", s.Days), slog.Int("days_left", s.DaysLeft), slog.Int("values", s.Values),
 		slog.Int("partitions_created", len(s.Created)), slog.Int("partitions_dropped", len(s.Dropped)),
 		slog.Int("now_seconds", int(s.NowTook.Round(time.Second).Seconds())),
 		slog.Int("took_seconds", int(s.Took.Round(time.Second).Seconds())),
@@ -79,6 +80,7 @@ func (r *run) all(ctx context.Context) error {
 		r.maintain(ctx),
 		r.updateNow(ctx, houses),
 		r.history(ctx, houses),
+		r.marketValues(ctx, houses),
 	)
 }
 

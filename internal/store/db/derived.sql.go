@@ -80,6 +80,15 @@ func (q *Queries) DeleteItemNow(ctx context.Context, houseKey int16) error {
 	return err
 }
 
+const deleteMarketValues = `-- name: DeleteMarketValues :exec
+DELETE FROM derived.market_values WHERE house_key = $1
+`
+
+func (q *Queries) DeleteMarketValues(ctx context.Context, houseKey int16) error {
+	_, err := q.db.Exec(ctx, deleteMarketValues, houseKey)
+	return err
+}
+
 type InsertItemDaysParams struct {
 	SoldUnits       *int64
 	SoldSureUnits   *int64
@@ -142,6 +151,17 @@ type InsertItemNowParams struct {
 	VariantKey   string
 }
 
+type InsertMarketValuesParams struct {
+	SaleMedian *int64
+	UnitsSold  *int64
+	LowMedian  *int64
+	ComputedAt time.Time
+	ItemID     int32
+	HouseKey   int16
+	DaysListed int16
+	VariantKey string
+}
+
 const markDays = `-- name: MarkDays :execrows
 UPDATE derived.house_days SET analysis_version = 0
 WHERE house_key = ANY($1::smallint[]) AND day >= $2 AND day < $3
@@ -178,6 +198,57 @@ func (q *Queries) MarkHours(ctx context.Context, arg MarkHoursParams) (int64, er
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const marketDays = `-- name: MarketDays :many
+SELECT item_id, variant_key, low, hours_listed, sold_units, sold_prices, sold_at_price
+FROM derived.item_days i
+WHERE i.house_key = $1
+  AND i.day > (SELECT max(d.day) FROM derived.house_days d WHERE d.house_key = $1) - $2::integer
+`
+
+type MarketDaysParams struct {
+	HouseKey int16
+	Days     int32
+}
+
+type MarketDaysRow struct {
+	ItemID      int32
+	VariantKey  string
+	Low         *int64
+	HoursListed int16
+	SoldUnits   *int64
+	SoldPrices  []int64
+	SoldAtPrice []int64
+}
+
+// A house's items on its last finished days.
+func (q *Queries) MarketDays(ctx context.Context, arg MarketDaysParams) ([]MarketDaysRow, error) {
+	rows, err := q.db.Query(ctx, marketDays, arg.HouseKey, arg.Days)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MarketDaysRow
+	for rows.Next() {
+		var i MarketDaysRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.VariantKey,
+			&i.Low,
+			&i.HoursListed,
+			&i.SoldUnits,
+			&i.SoldPrices,
+			&i.SoldAtPrice,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const pendingHours = `-- name: PendingHours :many
@@ -252,6 +323,36 @@ func (q *Queries) RetentionDays(ctx context.Context, key string) (int32, error) 
 	var days int32
 	err := row.Scan(&days)
 	return days, err
+}
+
+const staleMarketValues = `-- name: StaleMarketValues :many
+SELECT d.house_key FROM derived.house_days d
+LEFT JOIN (SELECT house_key, max(computed_at) AS computed_at FROM derived.market_values GROUP BY house_key) m USING (house_key)
+WHERE d.house_key = ANY($1::smallint[])
+GROUP BY d.house_key, m.computed_at
+HAVING m.computed_at IS NULL OR m.computed_at < max(d.built_at)
+ORDER BY d.house_key
+`
+
+// The houses with a day built after their market values.
+func (q *Queries) StaleMarketValues(ctx context.Context, houseKeys []int16) ([]int16, error) {
+	rows, err := q.db.Query(ctx, staleMarketValues, houseKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int16
+	for rows.Next() {
+		var house_key int16
+		if err := rows.Scan(&house_key); err != nil {
+			return nil, err
+		}
+		items = append(items, house_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const upsertHouseDay = `-- name: UpsertHouseDay :exec

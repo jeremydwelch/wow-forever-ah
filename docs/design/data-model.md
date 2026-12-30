@@ -43,7 +43,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 
 ## Derived layer: rebuildable
 
-The tables exist (migrations 00008 and 00009), but `market_values` and the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
+The tables exist (migrations 00008 and 00009), but the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
 sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
 `item.modifiers` aren't part of it, because we don't know what they mean yet.
 
@@ -88,7 +88,8 @@ are commodities hasn't been counted.
 - **`market_values`** (house_key, item_id, variant_key, sale_median, units_sold,
   low_median, days_listed, computed_at) sums up the last 14 finished days.
   - `sale_median` is what the item is **worth**: the median price of the units sold. Under
-    5 `units_sold` means low confidence. NULL means nothing sold, so the site says "no
+    5 `units_sold` means low confidence. NULL `units_sold` means no day has sales worked out. NULL
+    `sale_median` alone means nothing sold, so the site says "no
     recent sales" and shows the lowest listing as an asking price.
   - `low_median` is what it's usually listed at. It isn't worth: once the cheap listings
     sell, only the overpriced ones are left.

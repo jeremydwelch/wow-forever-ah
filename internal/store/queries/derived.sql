@@ -74,3 +74,26 @@ WHERE house_key = ANY(@house_keys::smallint[]) AND observed_at >= @from_time::ti
 -- name: MarkDays :execrows
 UPDATE derived.house_days SET analysis_version = 0
 WHERE house_key = ANY(@house_keys::smallint[]) AND day >= @from_day AND day < @to_day;
+
+-- name: StaleMarketValues :many
+-- The houses with a day built after their market values.
+SELECT d.house_key FROM derived.house_days d
+LEFT JOIN (SELECT house_key, max(computed_at) AS computed_at FROM derived.market_values GROUP BY house_key) m USING (house_key)
+WHERE d.house_key = ANY(@house_keys::smallint[])
+GROUP BY d.house_key, m.computed_at
+HAVING m.computed_at IS NULL OR m.computed_at < max(d.built_at)
+ORDER BY d.house_key;
+
+-- name: MarketDays :many
+-- A house's items on its last finished days.
+SELECT item_id, variant_key, low, hours_listed, sold_units, sold_prices, sold_at_price
+FROM derived.item_days i
+WHERE i.house_key = @house_key
+  AND i.day > (SELECT max(d.day) FROM derived.house_days d WHERE d.house_key = @house_key) - @days::integer;
+
+-- name: DeleteMarketValues :exec
+DELETE FROM derived.market_values WHERE house_key = $1;
+
+-- name: InsertMarketValues :copyfrom
+INSERT INTO derived.market_values (sale_median, units_sold, low_median, computed_at, item_id, house_key, days_listed, variant_key)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);

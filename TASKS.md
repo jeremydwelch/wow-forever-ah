@@ -13,7 +13,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
 - analyzer: reprocess all raw data, so older days get sales; from about 2027-01-21 the oldest days are lost
-- analyzer: `market_values`, the median sale price over 14 days
 - analysis: flip deals (needs the deposit formula)
 - analyzer: sales in hours, once a screen shows them
 - api + web: items listed below what a vendor pays ([brief](docs/briefs.md#below-vendor-price))

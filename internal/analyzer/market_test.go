@@ -1,0 +1,55 @@
+package analyzer_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
+)
+
+// value returns an item's sale median and units sold in market_values.
+func (e env) value(house int16, item int32) (median, sold *int64) {
+	e.t.Helper()
+	if err := e.owner.QueryRow(context.Background(), `
+		SELECT sale_median, units_sold FROM derived.market_values WHERE house_key = $1 AND item_id = $2`, house, item).Scan(&median, &sold); err != nil {
+		e.t.Fatal(err)
+	}
+	return median, sold
+}
+
+func TestMarketValues(t *testing.T) {
+	e := newEnv(t)
+	e.scrape(e.horde, auction.KindCommodity, 0, auction.StatusOK, cloth(1, 20, 55))
+	e.scrape(e.horde, auction.KindCommodity, 1, auction.StatusOK, cloth(1, 15, 55))
+	e.scrape(e.horde, auction.KindCommodity, 2, auction.StatusOK, cloth(1, 15, 55))
+	if sum := e.run(); sum.Days != 1 || sum.Values != 1 {
+		t.Fatalf("%+v, want a day and its value", sum)
+	}
+	if median, sold := e.value(e.horde, 2589); median == nil || *median != 55 || sold == nil || *sold != 5 {
+		t.Errorf("got %v from %v units, want 55 from 5", median, sold)
+	}
+	if sum := e.run(); sum.Values != 0 {
+		t.Errorf("%+v, want no work without a new day", sum)
+	}
+
+	// A day too old to count, and then one that does.
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := e.owner.Exec(context.Background(), sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	day := e.start.In(e.zone)
+	for ago, price := range map[int]int64{14: 1, 13: 70} {
+		date := day.AddDate(0, 0, -ago).Format(time.DateOnly)
+		exec(`INSERT INTO derived.item_days (day, units, units_near_low, units_new, item_id, listings, house_key, hours_listed, variant_key,
+				sold_units, sold_sure_units, unsold_units, unsold_value, unknown_units, sold_prices, sold_at_price)
+			VALUES ($1, 0, 0, 0, 2589, 0, $2, 0, '', 100, 0, 0, 0, 0, ARRAY[$3::bigint], '{100}')`, date, e.horde, price)
+		exec(`INSERT INTO derived.house_days VALUES ($1, $2, 24, 24, 2, now())`, e.horde, date)
+	}
+	e.run()
+	if median, sold := e.value(e.horde, 2589); *median != 70 || *sold != 105 {
+		t.Errorf("got %d from %d units, want 70 from 105: 14 days, not 15", *median, *sold)
+	}
+}
