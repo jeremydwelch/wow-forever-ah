@@ -102,3 +102,13 @@ DELETE FROM derived.market_values WHERE house_key = $1;
 -- name: InsertMarketValues :copyfrom
 INSERT INTO derived.market_values (sale_median, units_sold, low_median, computed_at, item_id, house_key, days_listed, variant_key)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+
+-- name: KeepWorth :exec
+-- Copies a house's market values to worth_days under its last finished day, unless
+-- that day was kept before: then these include a reprocessed day.
+INSERT INTO derived.worth_days (sale_median, units_sold, day, item_id, house_key, variant_key)
+SELECT m.sale_median, m.units_sold, d.day, m.item_id, m.house_key, m.variant_key
+FROM derived.market_values m
+JOIN (SELECT max(h.day) AS day FROM derived.house_days h WHERE h.house_key = @house_key) d ON d.day IS NOT NULL
+WHERE m.house_key = @house_key AND m.sale_median IS NOT NULL
+  AND NOT EXISTS (SELECT FROM derived.worth_days w WHERE w.house_key = @house_key AND w.day = d.day);

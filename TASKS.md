@@ -19,12 +19,6 @@ Do first. One [brief](docs/briefs.md#crafting-profit) covers all of these; the l
 - site: remember my professions in the browser, and show only their recipes
 - site: the item page lists the recipes that make and use the item
 
-### Facts to record
-
-Nothing is lost if these are merged and reprocessed by about 2027-01-20; after that, a day for each day late. [Brief](docs/briefs.md#facts-to-record).
-
-- analyzer: keep each day's worth as it was shown, for the backtest
-
 ### Depth pricing
 
 [Brief](docs/briefs.md#depth-pricing).
@@ -36,7 +30,7 @@ Nothing is lost if these are merged and reprocessed by about 2027-01-20; after t
 
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
-- analyzer: reprocess all raw data, so older days get sales; from about 2027-01-21 the oldest days are lost
+- analyzer: once the recorded facts are released, reprocess all raw data by about 2027-01-20, so older days get sales and those facts; after that, a day is lost for each day late
 - analysis: flip deals (needs the deposit formula)
 - analyzer: sales in hours, once a screen shows them
 

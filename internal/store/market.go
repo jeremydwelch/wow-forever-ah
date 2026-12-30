@@ -36,7 +36,8 @@ func (d *Derived) MarketDays(ctx context.Context, houseKey int16) (map[analysis.
 	return out, nil
 }
 
-// ReplaceMarketValues makes values the house's market values, in one transaction.
+// ReplaceMarketValues makes values the house's market values, in one transaction. It
+// also keeps the first ones to include a new day, for good.
 func (d *Derived) ReplaceMarketValues(ctx context.Context, houseKey int16, values map[analysis.Key]analysis.MarketValue) error {
 	return pgx.BeginFunc(ctx, d.pool, func(tx pgx.Tx) error {
 		var now time.Time // the database's clock, like house_days.built_at
@@ -56,6 +57,9 @@ func (d *Derived) ReplaceMarketValues(ctx context.Context, houseKey int16, value
 		}
 		if _, err := q.InsertMarketValues(ctx, rows); err != nil {
 			return fmt.Errorf("copying market_values: %w", err)
+		}
+		if err := q.KeepWorth(ctx, houseKey); err != nil {
+			return fmt.Errorf("keeping the day's worth: %w", err)
 		}
 		return nil
 	})
