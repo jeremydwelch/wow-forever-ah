@@ -5,6 +5,7 @@ import { getItem } from '../api/client'
 import type { ItemDetail, LadderStep, Variant, Worth } from '../api/types'
 import { ButtonGroup } from '../components/ButtonGroup'
 import { HistoryChart } from '../components/HistoryChart'
+import { HowToGet } from '../components/HowToGet'
 import { ItemIcon } from '../components/ItemIcon'
 import { ItemDetails, ItemName } from '../components/ItemName'
 import { WeekdayChart } from '../components/WeekdayChart'
@@ -128,6 +129,7 @@ function VariantView({ item, variant }: { item: ItemDetail; variant: Variant }) 
           <WeekdayChart history={variant.history} />
         </div>
         <div>
+          <HowToGet item={item} />
           <ItemDetails item={item} />
           <Ladder steps={variant.ladder} total={variant.units} />
         </div>

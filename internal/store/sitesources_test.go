@@ -1,0 +1,61 @@
+package store_test
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jeremydwelch/wow-forever-ah/internal/store"
+	"github.com/jeremydwelch/wow-forever-ah/internal/store/storetest"
+)
+
+func TestSources(t *testing.T) {
+	pool := storetest.New(t)
+	exec := func(sql string, args ...any) { t.Helper(); mustExec(t, pool, sql, args...) }
+	exec(`INSERT INTO raw.houses (region, house_id, first_seen, last_seen) VALUES ('us', 114, now(), now())`)
+	exec(`INSERT INTO catalog.professions VALUES (1, 'Tailoring', 'PRIMARY', 'b', now())`)
+	exec(`INSERT INTO catalog.skill_tiers VALUES (1, 1, 'Tailoring', 1, 300, 'b', now())`)
+	// Vendors sell the thread (2320), 5 for 50.
+	exec(`INSERT INTO catalog.items (id, name, quality, item_class_id, item_class, item_subclass_id, item_subclass, item_level, required_level,
+			is_stackable, sell_price, purchase_price, purchase_quantity, source_namespace, static_build, fetched_at)
+		SELECT id, name, 'COMMON', 7, '', 0, '', 1, 0, true, 1, 50, 5, 'n', 'b', now()
+		FROM (VALUES (2320, 'Coarse Thread'), (2589, 'Linen Cloth'), (500, 'Bandage')) v (id, name)`)
+	exec(`INSERT INTO catalog.recipes VALUES
+		(1, 1, '', 'Bandage', 500, 1, 1, 'b', now()),
+		(2, 1, '', 'Pile of Bandages', 500, 2, 4, 'b', now()),
+		(3, 1, '', 'Reagent sold out', 500, 1, 1, 'b', now()),
+		(4, 1, '', 'Bandage from a bandage', 500, 1, 1, 'b', now()),
+		(5, 1, '', 'Something else', 501, 1, 1, 'b', now())`)
+	exec(`INSERT INTO catalog.recipe_reagents VALUES (1, 2589, 1), (2, 2589, 2), (2, 2320, 1), (3, 999, 1), (4, 500, 1), (5, 2589, 1)`)
+	exec(`INSERT INTO derived.item_now (observed_at, low, p10, p25, median, units, units_near_low, ladder_price, ladder_units, item_id, listings, house_key, variant_key)
+		VALUES (now(), 20, 20, 20, 20, 9, 1, '{20}', '{9}', 2589, 2, 1, '')`)
+	site := store.NewSite(storetest.AsRole(t, pool, store.RoleAPI), "us")
+
+	const cloth = `{"id":2589,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,`
+	for _, tt := range []struct {
+		name string
+		item int32
+		want string
+	}{
+		// The pile costs 50 for 3, so less for each than the one for 20.
+		{"cheapest per unit first", 500, `{"vendorPrice":null,"recipes":[` +
+			`{"recipeId":2,"profession":"Tailoring","makes":3,"varies":true,"cost":50,"reagents":[` +
+			`{"id":2320,"name":"Coarse Thread","quality":"COMMON","iconUrl":null,"units":1,"vendorUnits":1,"cost":10},` +
+			cloth + `"units":2,"vendorUnits":0,"cost":40}],"cooldown":null,"skill":null},` +
+			`{"recipeId":1,"profession":"Tailoring","makes":1,"varies":false,"cost":20,"reagents":[` +
+			cloth + `"units":1,"vendorUnits":0,"cost":20}],"cooldown":null,"skill":null}],"unpriced":1}`},
+		{"sold by vendors", 2320, `{"vendorPrice":10,"recipes":[],"unpriced":0}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := site.Sources(t.Context(), 114, tt.item)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantJSON(t, got, tt.want)
+		})
+	}
+	for _, id := range [][2]int32{{999, 500}, {114, 999}} {
+		if _, err := site.Sources(t.Context(), id[0], id[1]); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("house %d item %d: got %v, want ErrNotFound", id[0], id[1], err)
+		}
+	}
+}

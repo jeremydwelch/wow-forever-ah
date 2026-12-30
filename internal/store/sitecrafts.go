@@ -70,7 +70,11 @@ func (s *Site) Crafts(ctx context.Context, houseID, professionID int32) (*Crafts
 	if err != nil {
 		return nil, err
 	}
-	buys, err := s.craftBuys(ctx, house, professionID)
+	recipes := make([]int32, len(rows))
+	for i, r := range rows {
+		recipes[i] = r.RecipeID
+	}
+	buys, err := s.craftBuys(ctx, house, recipes)
 	if err != nil {
 		return nil, err
 	}
@@ -118,14 +122,14 @@ func totalCost(buys []CraftBuy) int64 {
 	return total
 }
 
-// craftBuys returns what to buy for one craft of each of a profession's recipes,
-// by recipe. Recipes with a reagent that can't be bought now are left out.
-func (s *Site) craftBuys(ctx context.Context, house int16, professionID int32) (map[int32][]CraftBuy, error) {
+// craftBuys returns what to buy for one craft of each recipe, by recipe. Recipes
+// with a reagent that can't be bought now are left out.
+func (s *Site) craftBuys(ctx context.Context, house int16, recipes []int32) (map[int32][]CraftBuy, error) {
 	vendorItems, err := catalog.VendorItemIDs()
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.q.SiteReagents(ctx, db.SiteReagentsParams{VendorItems: vendorItems, ProfessionID: professionID})
+	rows, err := s.q.SiteReagents(ctx, db.SiteReagentsParams{VendorItems: vendorItems, RecipeIds: recipes})
 	if err != nil {
 		return nil, err
 	}

@@ -12,3 +12,7 @@ export function parseSkill(text: string | null): number | null {
 export function canLearn(needed: Skill | null, skill: number | null): boolean {
   return skill === null || needed === null || needed.level <= skill
 }
+
+export function describeSkill({ level, estimated }: Skill): string {
+  return `Skill ${estimated ? 'about ' : ''}${level}`
+}

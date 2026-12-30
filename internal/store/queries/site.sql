@@ -130,14 +130,30 @@ WHERE p.house_key = @house_key AND t.profession_id = @profession_id AND r.crafte
 ORDER BY p.per_day DESC NULLS LAST, p.per_craft DESC, r.name, p.recipe_id;
 
 -- name: SiteReagents :many
--- The reagents of a profession's recipes. vendor_price is as in CraftRecipes.
+-- What some recipes use. vendor_price is as in CraftRecipes.
 SELECT g.recipe_id, g.item_id, g.quantity,
        COALESCE(i.name, 'Item ' || g.item_id)::text AS name, COALESCE(i.quality, 'COMMON')::text AS quality, i.icon_url,
        COALESCE(CASE WHEN g.item_id = ANY(@vendor_items::integer[])
                      THEN i.purchase_price / GREATEST(i.purchase_quantity, 1) END, 0)::bigint AS vendor_price
 FROM catalog.recipe_reagents g
-JOIN catalog.recipes r ON r.id = g.recipe_id
-JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
 LEFT JOIN catalog.items i ON i.id = g.item_id
-WHERE t.profession_id = @profession_id AND r.crafted_item_id IS NOT NULL
+WHERE g.recipe_id = ANY(@recipe_ids::integer[])
 ORDER BY g.recipe_id, g.item_id;
+
+-- name: RecipesMaking :many
+-- The recipes that make an item, without any that need the item itself. makes is
+-- as in SiteCrafts.
+SELECT r.id, p.name AS profession, ((r.crafted_min + r.crafted_max) / 2)::bigint AS makes,
+       (r.crafted_min <> r.crafted_max)::boolean AS makes_varies
+FROM catalog.recipes r
+JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
+JOIN catalog.professions p ON p.id = t.profession_id
+WHERE r.crafted_item_id = @item_id::integer
+  AND NOT EXISTS (SELECT FROM catalog.recipe_reagents g WHERE g.recipe_id = r.id AND g.item_id = r.crafted_item_id)
+ORDER BY r.id;
+
+-- name: VendorPrice :one
+-- What a vendor asks for one, or 0 if vendors don't sell it.
+SELECT COALESCE(CASE WHEN id = ANY(@vendor_items::integer[])
+                     THEN purchase_price / GREATEST(purchase_quantity, 1) END, 0)::bigint AS vendor_price
+FROM catalog.items WHERE id = @item_id;

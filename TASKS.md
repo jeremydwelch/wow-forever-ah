@@ -14,7 +14,14 @@ Do first. [Brief](docs/briefs.md#crafting-profit), which the last task in this f
 
 - fix: every profession on the crafting page says "We can't work out a profit for any of these recipes here right now" ([what we know](docs/briefs.md#crafting-page-is-empty))
 - catalog: replace the estimated recipe skills with what trainers ask ([what we know](docs/discovery.md#recipe-skill-and-cooldowns))
-- site: the item page lists the recipes that make and use the item
+
+### What to do with an item
+
+[Brief](docs/briefs.md#what-to-do-with-an-item).
+
+- analysis: what one unit of an item earns by vendor, auction or crafting, following recipes that lead to other recipes
+- api: an item's options, most profit first, with the reagents the visitor already has counted as free
+- site: "What should I do with this item?" on the item page: a recommendation, every option, and ticks for reagents I have
 
 ### Depth pricing
 
@@ -30,14 +37,6 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 - analyzer: reprocess 2026-12-23, 12-24 and 12-28 in production by about 2027-01-20, when their raw data starts to go: some houses' days were rebuilt before the release that records depth, undercuts and endings
 - analysis: flip deals (needs the deposit formula)
 - analyzer: sales in hours, once a screen shows them
-
-### What to do with an item
-
-[Brief](docs/briefs.md#what-to-do-with-an-item).
-
-- analysis: what one unit of an item earns by vendor, auction or crafting, following recipes that lead to other recipes
-- api: an item's options, most profit first, with the reagents the visitor already has counted as free
-- site: "What should I do with this item?" on the item page: a recommendation, every option, and ticks for reagents I have
 
 ### After Analyzer v1
 

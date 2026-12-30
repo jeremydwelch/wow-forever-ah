@@ -310,6 +310,51 @@ func (q *Queries) Professions(ctx context.Context) ([]ProfessionsRow, error) {
 	return items, nil
 }
 
+const recipesMaking = `-- name: RecipesMaking :many
+SELECT r.id, p.name AS profession, ((r.crafted_min + r.crafted_max) / 2)::bigint AS makes,
+       (r.crafted_min <> r.crafted_max)::boolean AS makes_varies
+FROM catalog.recipes r
+JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
+JOIN catalog.professions p ON p.id = t.profession_id
+WHERE r.crafted_item_id = $1::integer
+  AND NOT EXISTS (SELECT FROM catalog.recipe_reagents g WHERE g.recipe_id = r.id AND g.item_id = r.crafted_item_id)
+ORDER BY r.id
+`
+
+type RecipesMakingRow struct {
+	ID          int32
+	Profession  string
+	Makes       int64
+	MakesVaries bool
+}
+
+// The recipes that make an item, without any that need the item itself. makes is
+// as in SiteCrafts.
+func (q *Queries) RecipesMaking(ctx context.Context, itemID int32) ([]RecipesMakingRow, error) {
+	rows, err := q.db.Query(ctx, recipesMaking, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecipesMakingRow
+	for rows.Next() {
+		var i RecipesMakingRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Profession,
+			&i.Makes,
+			&i.MakesVaries,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const searchItems = `-- name: SearchItems :many
 SELECT i.id, i.name, i.quality, i.icon_url,
        COALESCE(n.low, -1)::bigint AS low, COALESCE(n.units, 0)::bigint AS units
@@ -573,16 +618,14 @@ SELECT g.recipe_id, g.item_id, g.quantity,
        COALESCE(CASE WHEN g.item_id = ANY($1::integer[])
                      THEN i.purchase_price / GREATEST(i.purchase_quantity, 1) END, 0)::bigint AS vendor_price
 FROM catalog.recipe_reagents g
-JOIN catalog.recipes r ON r.id = g.recipe_id
-JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
 LEFT JOIN catalog.items i ON i.id = g.item_id
-WHERE t.profession_id = $2 AND r.crafted_item_id IS NOT NULL
+WHERE g.recipe_id = ANY($2::integer[])
 ORDER BY g.recipe_id, g.item_id
 `
 
 type SiteReagentsParams struct {
-	VendorItems  []int32
-	ProfessionID int32
+	VendorItems []int32
+	RecipeIds   []int32
 }
 
 type SiteReagentsRow struct {
@@ -595,9 +638,9 @@ type SiteReagentsRow struct {
 	VendorPrice int64
 }
 
-// The reagents of a profession's recipes. vendor_price is as in CraftRecipes.
+// What some recipes use. vendor_price is as in CraftRecipes.
 func (q *Queries) SiteReagents(ctx context.Context, arg SiteReagentsParams) ([]SiteReagentsRow, error) {
-	rows, err := q.db.Query(ctx, siteReagents, arg.VendorItems, arg.ProfessionID)
+	rows, err := q.db.Query(ctx, siteReagents, arg.VendorItems, arg.RecipeIds)
 	if err != nil {
 		return nil, err
 	}
@@ -690,4 +733,23 @@ func (q *Queries) VendorDeals(ctx context.Context, arg VendorDealsParams) ([]Ven
 		return nil, err
 	}
 	return items, nil
+}
+
+const vendorPrice = `-- name: VendorPrice :one
+SELECT COALESCE(CASE WHEN id = ANY($1::integer[])
+                     THEN purchase_price / GREATEST(purchase_quantity, 1) END, 0)::bigint AS vendor_price
+FROM catalog.items WHERE id = $2
+`
+
+type VendorPriceParams struct {
+	VendorItems []int32
+	ItemID      int32
+}
+
+// What a vendor asks for one, or 0 if vendors don't sell it.
+func (q *Queries) VendorPrice(ctx context.Context, arg VendorPriceParams) (int64, error) {
+	row := q.db.QueryRow(ctx, vendorPrice, arg.VendorItems, arg.ItemID)
+	var vendor_price int64
+	err := row.Scan(&vendor_price)
+	return vendor_price, err
 }

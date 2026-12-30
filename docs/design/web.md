@@ -5,7 +5,7 @@ The screens:
 | Address | Shows |
 |---|---|
 | `/houses/{houseId}?search=` | Matching items with lowest price, units and a small price graph |
-| `/houses/{houseId}/items/{itemId}` | What it's worth, current prices, units at each price, price and units over time (hourly for commodities, daily for gear), and the average price by weekday |
+| `/houses/{houseId}/items/{itemId}` | What it's worth, whether to buy or make it, current prices, units at each price, price and units over time (hourly for commodities, daily for gear), and the average price by weekday |
 | `/houses/{houseId}/crafting?profession=` | A profession's recipes, most profit a day first. Each opens to show what every reagent costs and where to buy it |
 | `/houses/{houseId}/vendor` | Items listed for at least 5 copper less than a vendor pays, most profit first |
 
