@@ -240,6 +240,49 @@ select {
   color: light-dark(#a85100, #ff8000);
 }
 
+/* Crafting */
+.crafts {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+  list-style: none;
+}
+.crafts li {
+  border-bottom: 1px solid var(--rule);
+}
+.crafts summary {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 8px;
+  color: inherit;
+}
+.crafts summary:hover {
+  background: var(--hover);
+}
+.crafts .price .note,
+.breakdown th .note {
+  display: block;
+  font-weight: 400;
+}
+.breakdown {
+  max-width: 560px;
+  padding: 0 8px 20px 64px;
+}
+.breakdown th {
+  font-weight: 400;
+}
+.breakdown td {
+  padding-right: 0;
+  text-align: right;
+  white-space: nowrap;
+}
+.breakdown .total > * {
+  border-bottom: 1px solid var(--rule);
+  font-weight: 600;
+}
+
 /* Item tooltip */
 .tooltip {
   padding: 10px 12px;
@@ -457,6 +500,9 @@ td {
   }
   .weekdays .long {
     display: none;
+  }
+  .breakdown {
+    padding-left: 8px;
   }
   .results a {
     grid-template-columns: 40px minmax(0, 1fr) auto;

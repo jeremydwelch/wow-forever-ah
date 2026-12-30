@@ -174,3 +174,57 @@ func TestVendorDeals(t *testing.T) {
 		`{"id":11,"name":"Cloak","quality":"COMMON","iconUrl":null,"variant":"7","vendorPrice":500,"low":400,"units":1,"cost":400,"profit":100},`+
 		`{"id":10,"name":"Cloth","quality":"COMMON","iconUrl":null,"variant":"","vendorPrice":100,"low":90,"units":5,"cost":465,"profit":35}]}`)
 }
+
+func TestCrafts(t *testing.T) {
+	pool := storetest.New(t)
+	exec := func(sql string, args ...any) { t.Helper(); mustExec(t, pool, sql, args...) }
+	exec(`INSERT INTO raw.houses (region, house_id, first_seen, last_seen) VALUES ('us', 114, now(), now())`)
+	exec(`INSERT INTO catalog.professions VALUES (1, 'Tailoring', 'PRIMARY', 'b', now()), (2, 'Skinning', 'PRIMARY', 'b', now()), (3, 'Alchemy', 'PRIMARY', 'b', now())`)
+	exec(`INSERT INTO catalog.skill_tiers VALUES (1, 1, 'Tailoring', 1, 300, 'b', now()), (3, 3, 'Alchemy', 1, 300, 'b', now())`)
+	// Vendors sell the thread (2320), at 10 each. The bomb isn't in the catalog yet.
+	exec(`INSERT INTO catalog.items (id, name, quality, item_class_id, item_class, item_subclass_id, item_subclass, item_level, required_level,
+			is_stackable, sell_price, purchase_price, purchase_quantity, source_namespace, static_build, fetched_at)
+		SELECT id, name, 'COMMON', 7, '', 0, '', 1, 0, true, 1, 50, 5, 'n', 'b', now()
+		FROM (VALUES (2320, 'Coarse Thread'), (2589, 'Linen Cloth'), (500, 'Bandage')) v (id, name)`)
+	exec(`INSERT INTO catalog.recipes VALUES
+		(1, 1, '', 'Bandage', 500, 1, 1, 'b', now()),
+		(2, 1, '', 'Bomb', 501, 1, 4, 'b', now()),
+		(3, 1, '', 'No profit saved', 502, 1, 1, 'b', now()),
+		(4, 1, '', 'Just sold out', 503, 1, 1, 'b', now()),
+		(5, 1, '', 'Enchant', NULL, NULL, NULL, 'b', now()),
+		(6, 3, '', 'Potion', 504, 1, 1, 'b', now())`)
+	exec(`INSERT INTO catalog.recipe_reagents VALUES (1, 2320, 3), (1, 2589, 2), (2, 2589, 1), (3, 2589, 1), (4, 2320, 1), (4, 999, 1), (6, 2589, 1)`)
+	exec(`INSERT INTO derived.item_now (observed_at, low, p10, p25, median, units, units_near_low, ladder_price, ladder_units, item_id, listings, house_key, variant_key)
+		VALUES (now(), 20, 20, 20, 20, 9, 1, '{20,30}', '{1,8}', 2589, 2, 1, ''), (now(), 8, 8, 8, 8, 6, 1, '{8,12}', '{1,5}', 2320, 2, 1, '')`)
+	exec(`INSERT INTO derived.market_values (sale_median, units_sold, computed_at, item_id, house_key, days_listed, variant_key)
+		VALUES (200, 56, now(), 500, 1, 14, ''), (9, 9, now(), 500, 1, 14, '7')`)
+	exec(`INSERT INTO derived.craft_profits (observed_at, sale_price, per_craft, per_day, recipe_id, crafts, house_key, asking)
+		VALUES ('2027-01-05 10:00Z', 100, 170, NULL, 2, 9, 1, true), ('2027-01-05 10:00Z', 200, 112, 112, 1, 4, 1, false),
+		       ('2027-01-05 10:00Z', 200, 1, 999, 4, 4, 1, false), ('2027-01-05 10:00Z', 200, 1, 999, 6, 4, 1, false)`)
+	site := store.NewSite(storetest.AsRole(t, pool, store.RoleAPI), "us")
+
+	professions, err := site.Professions(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantJSON(t, professions, `[{"id":3,"name":"Alchemy","recipes":1},{"id":1,"name":"Tailoring","recipes":4}]`)
+
+	got, err := site.Crafts(t.Context(), 114, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	*got.UpdatedAt = got.UpdatedAt.UTC()
+	// One thread is cheaper at auction than from a vendor.
+	wantJSON(t, got, `{"updatedAt":"2027-01-05T10:00:00Z","crafts":[`+
+		`{"recipeId":1,"product":{"id":500,"name":"Bandage","quality":"COMMON","iconUrl":null},"makes":1,"varies":false,`+
+		`"salePrice":200,"asking":false,"sold":56,"cost":78,"profit":112,"profitable":4,"perDay":112,"reagents":[`+
+		`{"id":2320,"name":"Coarse Thread","quality":"COMMON","iconUrl":null,"units":3,"vendorUnits":2,"cost":28},`+
+		`{"id":2589,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"units":2,"vendorUnits":0,"cost":50}]},`+
+		`{"recipeId":2,"product":{"id":501,"name":"Bomb","quality":"COMMON","iconUrl":null},"makes":2,"varies":true,`+
+		`"salePrice":100,"asking":true,"sold":null,"cost":20,"profit":170,"profitable":9,"perDay":null,"reagents":[`+
+		`{"id":2589,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"units":1,"vendorUnits":0,"cost":20}]}]}`)
+
+	if _, err := site.Crafts(t.Context(), 999, 1); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("unknown house: got %v, want ErrNotFound", err)
+	}
+}

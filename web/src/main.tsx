@@ -5,6 +5,7 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { PasswordNeeded } from './api/client'
 import { Layout } from './components/Layout'
 import { PasswordGate } from './components/PasswordGate'
+import { CraftingPage } from './pages/CraftingPage'
 import { HomeRedirect, NotFound, SearchPage } from './pages/SearchPage'
 import { VendorPage } from './pages/VendorPage'
 import './styles.css'
@@ -34,6 +35,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/houses/:houseId" element={<Layout />}>
                 <Route index element={<SearchPage />} />
                 <Route path="vendor" element={<VendorPage />} />
+                <Route path="crafting" element={<CraftingPage />} />
                 <Route path="items/:itemId" element={<ItemPage />} />
               </Route>
               <Route path="*" element={<NotFound />} />

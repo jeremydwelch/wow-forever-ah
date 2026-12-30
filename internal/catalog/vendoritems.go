@@ -49,6 +49,19 @@ func LoadVendorItems(path string) (*VendorItems, error) {
 	return v, nil
 }
 
+// VendorItemIDs returns the IDs in the built-in list.
+func VendorItemIDs() ([]int32, error) {
+	list, err := LoadVendorItems("")
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]int32, len(list.Items))
+	for i, it := range list.Items {
+		ids[i] = int32(it.ID) //nolint:gosec // the list is compiled in, and its IDs are small
+	}
+	return ids, nil
+}
+
 // ParseVendorItems decodes and validates a vendor item list: the list must be
 // non-empty (a replacement file that's empty would silently turn off vendor
 // pricing), IDs positive and unique, names non-empty, and unknown fields or

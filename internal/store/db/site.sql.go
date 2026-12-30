@@ -273,6 +273,43 @@ func (q *Queries) LastHour(ctx context.Context, houseKey int16) (time.Time, erro
 	return observed_at, err
 }
 
+const professions = `-- name: Professions :many
+SELECT p.id, p.name, count(*) AS recipes
+FROM catalog.professions p
+JOIN catalog.skill_tiers t ON t.profession_id = p.id
+JOIN catalog.recipes r ON r.skill_tier_id = t.id
+WHERE r.crafted_item_id IS NOT NULL
+GROUP BY p.id, p.name
+ORDER BY p.name, p.id
+`
+
+type ProfessionsRow struct {
+	ID      int32
+	Name    string
+	Recipes int64
+}
+
+// Professions with a recipe that makes an item.
+func (q *Queries) Professions(ctx context.Context) ([]ProfessionsRow, error) {
+	rows, err := q.db.Query(ctx, professions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProfessionsRow
+	for rows.Next() {
+		var i ProfessionsRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Recipes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const searchItems = `-- name: SearchItems :many
 SELECT i.id, i.name, i.quality, i.icon_url,
        COALESCE(n.low, -1)::bigint AS low, COALESCE(n.units, 0)::bigint AS units
@@ -322,6 +359,82 @@ func (q *Queries) SearchItems(ctx context.Context, arg SearchItemsParams) ([]Sea
 			&i.IconUrl,
 			&i.Low,
 			&i.Units,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const siteCrafts = `-- name: SiteCrafts :many
+SELECT p.recipe_id, p.observed_at, p.sale_price, p.asking, p.per_craft, p.crafts, p.per_day,
+       r.crafted_item_id::integer AS product_id,
+       ((r.crafted_min + r.crafted_max) / 2)::bigint AS makes,
+       (r.crafted_min <> r.crafted_max)::boolean AS makes_varies,
+       COALESCE(i.name, r.name)::text AS name, COALESCE(i.quality, 'COMMON')::text AS quality, i.icon_url,
+       m.units_sold
+FROM derived.craft_profits p
+JOIN catalog.recipes r ON r.id = p.recipe_id
+JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
+LEFT JOIN catalog.items i ON i.id = r.crafted_item_id
+LEFT JOIN derived.market_values m ON m.house_key = p.house_key AND m.item_id = r.crafted_item_id AND m.variant_key = ''
+WHERE p.house_key = $1 AND t.profession_id = $2 AND r.crafted_item_id IS NOT NULL
+ORDER BY p.per_day DESC NULLS LAST, p.per_craft DESC, r.name, p.recipe_id
+`
+
+type SiteCraftsParams struct {
+	HouseKey     int16
+	ProfessionID int32
+}
+
+type SiteCraftsRow struct {
+	RecipeID    int32
+	ObservedAt  time.Time
+	SalePrice   int64
+	Asking      bool
+	PerCraft    int64
+	Crafts      int32
+	PerDay      *int64
+	ProductID   int32
+	Makes       int64
+	MakesVaries bool
+	Name        string
+	Quality     string
+	IconUrl     *string
+	UnitsSold   *int64
+}
+
+// What a profession's recipes earn in a house, most profit a day first. makes is
+// the average for a recipe that makes a random number, as in CraftRecipes. A
+// product the catalog doesn't have yet is named after its recipe.
+func (q *Queries) SiteCrafts(ctx context.Context, arg SiteCraftsParams) ([]SiteCraftsRow, error) {
+	rows, err := q.db.Query(ctx, siteCrafts, arg.HouseKey, arg.ProfessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SiteCraftsRow
+	for rows.Next() {
+		var i SiteCraftsRow
+		if err := rows.Scan(
+			&i.RecipeID,
+			&i.ObservedAt,
+			&i.SalePrice,
+			&i.Asking,
+			&i.PerCraft,
+			&i.Crafts,
+			&i.PerDay,
+			&i.ProductID,
+			&i.Makes,
+			&i.MakesVaries,
+			&i.Name,
+			&i.Quality,
+			&i.IconUrl,
+			&i.UnitsSold,
 		); err != nil {
 			return nil, err
 		}
@@ -452,6 +565,63 @@ func (q *Queries) SiteItem(ctx context.Context, id int32) (SiteItemRow, error) {
 		&i.RequiredLevel,
 	)
 	return i, err
+}
+
+const siteReagents = `-- name: SiteReagents :many
+SELECT g.recipe_id, g.item_id, g.quantity,
+       COALESCE(i.name, 'Item ' || g.item_id)::text AS name, COALESCE(i.quality, 'COMMON')::text AS quality, i.icon_url,
+       COALESCE(CASE WHEN g.item_id = ANY($1::integer[])
+                     THEN i.purchase_price / GREATEST(i.purchase_quantity, 1) END, 0)::bigint AS vendor_price
+FROM catalog.recipe_reagents g
+JOIN catalog.recipes r ON r.id = g.recipe_id
+JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
+LEFT JOIN catalog.items i ON i.id = g.item_id
+WHERE t.profession_id = $2 AND r.crafted_item_id IS NOT NULL
+ORDER BY g.recipe_id, g.item_id
+`
+
+type SiteReagentsParams struct {
+	VendorItems  []int32
+	ProfessionID int32
+}
+
+type SiteReagentsRow struct {
+	RecipeID    int32
+	ItemID      int32
+	Quantity    int16
+	Name        string
+	Quality     string
+	IconUrl     *string
+	VendorPrice int64
+}
+
+// The reagents of a profession's recipes. vendor_price is as in CraftRecipes.
+func (q *Queries) SiteReagents(ctx context.Context, arg SiteReagentsParams) ([]SiteReagentsRow, error) {
+	rows, err := q.db.Query(ctx, siteReagents, arg.VendorItems, arg.ProfessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SiteReagentsRow
+	for rows.Next() {
+		var i SiteReagentsRow
+		if err := rows.Scan(
+			&i.RecipeID,
+			&i.ItemID,
+			&i.Quantity,
+			&i.Name,
+			&i.Quality,
+			&i.IconUrl,
+			&i.VendorPrice,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const vendorDeals = `-- name: VendorDeals :many

@@ -6,6 +6,7 @@ The screens:
 |---|---|
 | `/houses/{houseId}?search=` | Matching items with lowest price, units and a small price graph |
 | `/houses/{houseId}/items/{itemId}` | What it's worth, current prices, units at each price, price and units over time (hourly for commodities, daily for gear), and the average price by weekday |
+| `/houses/{houseId}/crafting?profession=` | A profession's recipes, most profit a day first. Each opens to show what every reagent costs and where to buy it |
 | `/houses/{houseId}/vendor` | Items listed for at least 5 copper less than a vendor pays, most profit first |
 
 The header has two rows of buttons, faction and ruleset, which together pick the house
@@ -21,7 +22,7 @@ The header has two rows of buttons, faction and ruleset, which together pick the
   Random bonus stats aren't in the data, so the tooltip says when they are missing.
 - **Plain CSS** in one file, light and dark.
 - All requests are in `src/api/client.ts`, and the shapes they return in `src/api/types.ts`.
-- **Later:** deals, crafting (by profession, with cost breakdown), status (freshness per
+- **Later:** deals, status (freshness per
   house), admin (token login, commands, settings, house labels).
 - **Password page:** shown instead of any screen while the API answers 401.
 - **Production:** the image holds the built files, and `cmd/api` serves them beside the API.

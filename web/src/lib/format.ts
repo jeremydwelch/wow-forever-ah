@@ -4,8 +4,12 @@ export function formatCount(n: number): string {
   return count.format(n)
 }
 
+// Fewer sales than this say little about the price.
+export const FEW_SALES = 5
+
 // Copper as "12g 3s 4c", leaving out zero parts. 10,000 copper = 1 gold.
 export function formatMoney(copper: number): string {
+  if (copper < 0) return `−${formatMoney(-copper)}`
   const parts: [number, string][] = [
     [Math.floor(copper / 10_000), 'g'],
     [Math.floor(copper / 100) % 100, 's'],

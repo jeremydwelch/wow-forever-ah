@@ -1,0 +1,196 @@
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useParams, useSearchParams } from 'react-router'
+import { getCrafts, getProfessions } from '../api/client'
+import type { Craft, CraftBuy, Profession } from '../api/types'
+import { ItemIcon, ItemName } from '../components/ItemIcon'
+import { ItemLink } from '../components/ItemTooltip'
+import { FEW_SALES, formatAge, formatCount, formatMoney } from '../lib/format'
+
+const MOST_CRAFTS = 1000 // where the analyzer stops counting
+
+export function CraftingPage() {
+  return (
+    <>
+      <h1>Crafting profit</h1>
+      <p>Buy the reagents, craft, and sell at auction. Open a recipe to see what each reagent costs.</p>
+      <Professions />
+      <Method />
+    </>
+  )
+}
+
+function Method() {
+  return (
+    <details className="note">
+      <summary>How this is worked out</summary>
+      <ul>
+        <li>The sale price is what the item sold for lately, or the lowest listing now if that's less.</li>
+        <li>The auction house's cut is taken off, but not the deposit, which we can't work out yet.</li>
+        <li>Profit a day assumes you make a quarter of the item's sales. That share is a guess.</li>
+        <li>We don't know which recipes have a cooldown, or the skill they need.</li>
+        <li>For 30 recipes that use an enchanting essence, the game's data doesn't say how many, so their cost is too low.</li>
+      </ul>
+    </details>
+  )
+}
+
+// The profession lives in the URL, so Back, shared links and changing the house keep it.
+function Professions() {
+  const [params, setParams] = useSearchParams()
+  const { data, error, isPending } = useQuery({
+    queryKey: ['professions'],
+    queryFn: ({ signal }) => getProfessions(signal),
+  })
+
+  if (isPending) return <p className="note">Loading…</p>
+  if (error) return <p role="alert">The professions didn't load. Try again in a minute.</p>
+  const chosen = data.find((p) => String(p.id) === params.get('profession')) ?? data[0]
+  if (!chosen) return <p>No recipes yet.</p>
+  return (
+    <>
+      <label className="variant">
+        Profession
+        <select value={chosen.id} onChange={(e) => setParams({ profession: e.target.value }, { replace: true })}>
+          {data.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Crafts profession={chosen} />
+    </>
+  )
+}
+
+function Crafts({ profession }: { profession: Profession }) {
+  const { houseId = '' } = useParams()
+  const [now] = useState(Date.now) // when the page opened
+  const { data, error, isPending } = useQuery({
+    queryKey: ['crafts', houseId, profession.id],
+    queryFn: ({ signal }) => getCrafts(houseId, profession.id, signal),
+  })
+
+  if (isPending) return <p className="note">Loading…</p>
+  if (error) return <p role="alert">The recipes didn't load. Try again in a minute.</p>
+  if (!data?.updatedAt) return <p>We can't work out a profit for any of these recipes here right now.</p>
+  const unknown = profession.recipes - data.crafts.length
+  return (
+    <>
+      <p className="note">Prices from {formatAge(Date.parse(data.updatedAt), now)}. Most profit a day first.</p>
+      <ul className="crafts">
+        {data.crafts.map((craft) => (
+          <Recipe key={craft.recipeId} houseId={houseId} professionId={profession.id} craft={craft} />
+        ))}
+      </ul>
+      {unknown > 0 && (
+        <p className="note">
+          {formatCount(unknown)} more {unknown === 1 ? 'recipe is' : 'recipes are'} left out, because a reagent isn't for sale or
+          the item has no price.
+        </p>
+      )}
+    </>
+  )
+}
+
+interface RecipeProps {
+  houseId: string
+  professionId: number
+  craft: Craft
+}
+
+function Recipe({ houseId, professionId, craft }: RecipeProps) {
+  const [open, setOpen] = useState(false)
+  return (
+    <li>
+      <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary>
+          <ItemIcon item={craft.product} />
+          <span className="name">
+            <ItemName item={craft.product} />
+            <span className="note">{describeSales(craft)}</span>
+          </span>
+          <span className="price">
+            {craft.perDay === null ? 'Not known yet' : `${formatMoney(craft.perDay)} a day`}
+            <span className="note">{formatMoney(craft.profit)} a craft</span>
+          </span>
+        </summary>
+        {open && <Breakdown houseId={houseId} professionId={professionId} craft={craft} />}
+      </details>
+    </li>
+  )
+}
+
+const SALES_DAYS = 14
+
+function describeSales({ asking, sold }: Craft): string {
+  if (sold === null) return 'Sales not known yet'
+  if (asking || sold === 0) return 'No recent sales, so this uses the asking price'
+  if (sold < FEW_SALES) return `Rough guess: only ${formatCount(sold)} sold in ${SALES_DAYS} days`
+  if (sold < SALES_DAYS) return `${formatCount(sold)} sold in ${SALES_DAYS} days`
+  return `About ${formatCount(Math.round(sold / SALES_DAYS))} sold a day`
+}
+
+// The sum from sale price to profit, for one craft.
+function Breakdown({ houseId, professionId, craft }: RecipeProps) {
+  const back = { from: 'crafting', profession: professionId }
+  const makes = craft.varies ? `about ${craft.makes}` : craft.makes
+  return (
+    <div className="breakdown">
+      <table>
+        <tbody>
+          {craft.reagents.map((reagent) => (
+            <tr key={reagent.id}>
+              <th scope="row">
+                {formatCount(reagent.units)} ×{' '}
+                <ItemLink item={reagent} to={`/houses/${houseId}/items/${reagent.id}`} state={back}>
+                  {reagent.name}
+                </ItemLink>
+                <span className="note">{whereToBuy(reagent)}</span>
+              </th>
+              <td>{formatMoney(reagent.cost)}</td>
+            </tr>
+          ))}
+          <tr className="total">
+            <th scope="row">Reagents for one craft</th>
+            <td>{formatMoney(craft.cost)}</td>
+          </tr>
+          <tr>
+            <th scope="row">
+              {craft.asking ? 'Asking price' : 'Sale price'}
+              {craft.makes > 1 && ` of ${makes}, at ${formatMoney(craft.salePrice)} each`}
+            </th>
+            <td>{formatMoney(craft.salePrice * craft.makes)}</td>
+          </tr>
+          <tr>
+            <th scope="row">After the auction house's cut</th>
+            <td>{formatMoney(craft.profit + craft.cost)}</td>
+          </tr>
+          <tr className="total">
+            <th scope="row">Profit</th>
+            <td>{formatMoney(craft.profit)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="note">{describeSupply(craft.profitable)}</p>
+      <ItemLink item={craft.product} to={`/houses/${houseId}/items/${craft.product.id}`} state={back}>
+        Prices and history of {craft.product.name}
+      </ItemLink>
+    </div>
+  )
+}
+
+function whereToBuy({ units, vendorUnits }: CraftBuy): string {
+  if (vendorUnits === 0) return 'At auction'
+  if (vendorUnits === units) return 'From a vendor'
+  return `${formatCount(units - vendorUnits)} at auction, ${formatCount(vendorUnits)} from a vendor`
+}
+
+// Each craft can cost more than the last, as the cheap reagents run out.
+function describeSupply(profitable: number): string {
+  if (profitable === 0) return 'Not worth crafting at these prices.'
+  if (profitable === 1) return 'Only the first craft makes a profit, as reagents get more expensive.'
+  if (profitable >= MOST_CRAFTS) return `At least ${formatCount(MOST_CRAFTS)} crafts in a row make a profit.`
+  return `${formatCount(profitable)} crafts in a row make a profit, before reagents cost too much or run out.`
+}
