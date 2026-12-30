@@ -7,7 +7,7 @@ A run-once job, started at 20 past each hour, after the scrape, by Cloud Schedul
 1. **Now:** rewrite `item_now` from the latest snapshot of each kind that isn't `suspect`. A house whose raw data is gone gets no rows, so prices never outlive the 29 days. One read covers all houses, in the same way as history below. `now_seconds` in the log is how long this step took; history only gets what's left of the 15 minutes.
 2. **Hours:** add `item_hours` for each `ok` commodity snapshot not in `house_hours`. Each is compared with the `ok` one before it, so the oldest snapshot gets no row. An item that ran out gets a row with 0 units.
 3. **Days:** build `item_days` for each finished local day not in `house_days`. A day is finished once the house has an `ok` snapshot from a later day, because the first scrape after midnight still returns the hour before it. Prices, units and listings are medians of the hours the item was listed. Of two middle values it takes the lower. An item neither listed that day nor sold in its first hour gets no row. It also holds the day's [guessed sales](../sales-inference.md).
-4. **Worth:** redo `market_values` for each house with a day built after its values were: the median price of the units sold in its last 14 finished days.
+4. **Worth:** redo `market_values` for each house with a day built after its values were: the median price of the units sold in its last 14 finished days. The first values to include a day are also kept in `worth_days`.
 
 **Hours and days are built together**, one local day at a time, for as many houses as fit in memory (`passListings`). Each pass reads the day's listing versions once and replays the snapshots.
 

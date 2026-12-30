@@ -211,6 +211,15 @@ type DerivedMarketValue struct {
 	VariantKey string
 }
 
+type DerivedWorthDay struct {
+	SaleMedian int64
+	UnitsSold  int64
+	Day        pgtype.Date
+	ItemID     int32
+	HouseKey   int16
+	VariantKey string
+}
+
 type RawHouse struct {
 	HouseKey  int16
 	Region    string

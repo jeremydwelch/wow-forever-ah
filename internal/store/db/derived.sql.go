@@ -184,6 +184,22 @@ type InsertMarketValuesParams struct {
 	VariantKey string
 }
 
+const keepWorth = `-- name: KeepWorth :exec
+INSERT INTO derived.worth_days (sale_median, units_sold, day, item_id, house_key, variant_key)
+SELECT m.sale_median, m.units_sold, d.day, m.item_id, m.house_key, m.variant_key
+FROM derived.market_values m
+JOIN (SELECT max(h.day) AS day FROM derived.house_days h WHERE h.house_key = $1) d ON d.day IS NOT NULL
+WHERE m.house_key = $1 AND m.sale_median IS NOT NULL
+  AND NOT EXISTS (SELECT FROM derived.worth_days w WHERE w.house_key = $1 AND w.day = d.day)
+`
+
+// Copies a house's market values to worth_days under its last finished day, unless
+// that day was kept before: then these include a reprocessed day.
+func (q *Queries) KeepWorth(ctx context.Context, houseKey int16) error {
+	_, err := q.db.Exec(ctx, keepWorth, houseKey)
+	return err
+}
+
 const markDays = `-- name: MarkDays :execrows
 UPDATE derived.house_days SET analysis_version = 0
 WHERE house_key = ANY($1::smallint[]) AND day >= $2 AND day < $3

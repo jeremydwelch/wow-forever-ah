@@ -26,7 +26,7 @@ partitions are dropped, not deleted from.
 |---|---|---|---|---|
 | `raw` | scraper only | analyzer, admin tools | exactly what the API returned, normalized but uninterpreted | append-only (the only update is closing a listing version's validity range); **no inference, no stats** |
 | `catalog` | catalog job only | all | items, media, professions, recipes | re-fetchable from the API at any time |
-| `derived` | analyzer only | api | stats, estimated sales, market values, deals, crafts, analyzer progress | rebuildable from `raw` + `catalog` + `app.settings`, except `item_days` older than raw |
+| `derived` | analyzer only | api | stats, estimated sales, market values, deals, crafts, analyzer progress | rebuildable from `raw` + `catalog` + `app.settings`, except `worth_days`, and `item_days` older than raw |
 | `app` | api (admin), services | all | settings, commands, house labels | small operational state |
 
 DB roles: `ah_scraper` (write `raw` only), `ah_catalog` (write `catalog`, read item IDs from `raw.listing_versions`), `ah_analyzer` (read-only on `raw`/`catalog`, write `derived`), `ah_api` (read-only on `derived`/`catalog`, write `app`). A buggy analyzer physically can't damage raw data. With a hosted DB, create the same roles (all providers support plain `CREATE ROLE`/`GRANT`).
@@ -43,7 +43,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 
 ## Derived layer: rebuildable
 
-The tables exist (migrations 00008 to 00012), but the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
+The tables exist (migrations 00008 to 00013), but the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
 sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
 `item.modifiers` aren't part of it, because we don't know what they mean yet.
 
@@ -54,6 +54,7 @@ sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
 | `derived.item_days` | house, item, variant, local day | no limit, monthly partitions | at least 14 GB a year |
 | `derived.house_hours`, `derived.house_days` | house and hour or day | with the rows they describe | tiny |
 | `derived.market_values` | house, item, variant | rewritten when a day is added | small |
+| `derived.worth_days` | house, day, item, variant with a worth | no limit | 108 bytes a row; how many items have a worth isn't counted yet |
 
 Sizes are row sizes measured in Postgres 17 with made-up rows, indexes included, times
 the counts from one snapshot of every house (2026-12-24). A day sees more items than one
@@ -112,6 +113,10 @@ are commodities hasn't been counted.
     recent sales" and shows the lowest listing as an asking price.
   - `low_median` is what it's usually listed at. It isn't worth: once the cheap listings
     sell, only the overpriced ones are left.
+- **`worth_days`** keeps `sale_median` and `units_sold` as they were when they first included
+  each day, so a backtest sees what the site showed. A reprocess doesn't change it. It can't
+  be rebuilt, starts with the first day after its release, and has no row for a day whose
+  worth was never shown, such as one of several built in the same run.
 - **No table of single sales.** A house's day is computed from raw in one pass. Any
   outcome can be worked out again while its raw data exists.
 - **`item_days` can't be fully rebuilt.** Days older than raw retention exist only here

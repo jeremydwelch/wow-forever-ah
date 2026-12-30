@@ -2,8 +2,11 @@ package analyzer_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 )
@@ -18,6 +21,23 @@ func (e env) value(house int16, item int32) (median, sold *int64) {
 	return median, sold
 }
 
+// worth returns what worth_days holds for an item, as day (counting from the
+// test's first), price and units.
+func (e env) worth(house int16, item int32) [][3]int64 {
+	e.t.Helper()
+	rows, err := e.owner.Query(context.Background(), `
+		SELECT ARRAY[day - $3::date, sale_median, units_sold]::bigint[] FROM derived.worth_days
+		WHERE house_key = $1 AND item_id = $2 ORDER BY day`, house, item, e.start.In(e.zone).Format(time.DateOnly))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[[3]int64])
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return out
+}
+
 func TestMarketValues(t *testing.T) {
 	e := newEnv(t)
 	e.scrape(e.horde, auction.KindCommodity, 0, auction.StatusOK, cloth(1, 20, 55))
@@ -28,6 +48,10 @@ func TestMarketValues(t *testing.T) {
 	}
 	if median, sold := e.value(e.horde, 2589); median == nil || *median != 55 || sold == nil || *sold != 5 {
 		t.Errorf("got %v from %v units, want 55 from 5", median, sold)
+	}
+	shown := [][3]int64{{0, 55, 5}}
+	if got := e.worth(e.horde, 2589); !slices.Equal(got, shown) {
+		t.Errorf("kept %v, want %v", got, shown)
 	}
 	if sum := e.run(); sum.Values != 0 {
 		t.Errorf("%+v, want no work without a new day", sum)
@@ -51,5 +75,8 @@ func TestMarketValues(t *testing.T) {
 	e.run()
 	if median, sold := e.value(e.horde, 2589); *median != 70 || *sold != 105 {
 		t.Errorf("got %d from %d units, want 70 from 105: 14 days, not 15", *median, *sold)
+	}
+	if got := e.worth(e.horde, 2589); !slices.Equal(got, shown) {
+		t.Errorf("kept %v, want still %v: that's what the site showed that day", got, shown)
 	}
 }
