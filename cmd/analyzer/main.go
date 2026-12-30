@@ -30,9 +30,10 @@ import (
 	"github.com/jeremydwelch/wow-forever-ah/internal/store"
 )
 
-// historyBudget is how long a run may spend catching up. Cloud Run stops it
-// after 25 minutes, and what's left waits for the next hour.
-const historyBudget = 15 * time.Minute
+// historyBudget is how far into a run it may still start catching up. Cloud Run
+// stops the run after 25 minutes, and by then it must also finish the pass it's on
+// and update worth. What's left waits for the next hour.
+const historyBudget = 12 * time.Minute
 
 var (
 	reprocessFrom = flag.String("reprocess-from", "", "mark hours and days for a rebuild from this date (YYYY-MM-DD), then exit")

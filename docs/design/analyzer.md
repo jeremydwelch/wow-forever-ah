@@ -4,7 +4,7 @@ Built so far: steps 1 to 5 below, without hourly sales, and the partitions. Back
 
 A run-once job, started at 20 past each hour, after the scrape, by Cloud Scheduler; locally, compose or `make analyze`. Reads `raw`, `catalog` and `app.settings`; writes `derived` only. Every function in `internal/analysis` is pure and unit-tested with golden fixtures. Each run, for each house:
 
-1. **Now:** rewrite `item_now` from the latest snapshot of each kind that isn't `suspect`. A house whose raw data is gone gets no rows, so prices never outlive the 29 days. One read covers all houses, in the same way as history below. `now_seconds` in the log is how long this step took; history only gets what's left of the 15 minutes.
+1. **Now:** rewrite `item_now` from the latest snapshot of each kind that isn't `suspect`. A house whose raw data is gone gets no rows, so prices never outlive the 29 days. One read covers all houses, in the same way as history below. `now_seconds` in the log is how long this step took; history only gets what's left of the 12 minutes.
 2. **Hours:** add `item_hours` for each `ok` commodity snapshot not in `house_hours`. Each is compared with the `ok` one before it, so the oldest snapshot gets no row. An item that ran out gets a row with 0 units.
 3. **Days:** build `item_days` for each finished local day not in `house_days`. A day is finished once the house has an `ok` snapshot from a later day, because the first scrape after midnight still returns the hour before it. Prices, units and listings are medians of the hours the item was listed. Of two middle values it takes the lower. An item neither listed that day nor sold in its first hour gets no row. It also holds the day's [guessed sales](../sales-inference.md).
 4. **Worth:** redo `market_values` for each house with a day built after its values were: the median price of the units sold in its last 14 finished days. The first values to include a day are also kept in `worth_days`.
@@ -18,7 +18,7 @@ A run-once job, started at 20 past each hour, after the scrape, by Cloud Schedul
 - **A big house's day is read in two parts,** gear and commodities, because three days of both don't fit in the job's 3 GB. With made-up listings, the largest read took a third less memory than before days looked back 50 hours.
 - **Today comes first,** so current graphs don't wait for a backlog. Then the oldest day.
 - History goes back 28 days, not 29: the oldest day raw keeps can lack listings posted the day before.
-- It stops starting new passes 15 minutes into a run. Then the job stops, logs `hours_left` and `days_left`, and the next run carries on.
+- It stops starting new passes 12 minutes into a run, because Cloud Run stops the job at 25 and the last pass and step 4 come after. Then the job logs `hours_left` and `days_left`, and the next run carries on.
 
 Each house's now, hour or day is one transaction, so a stopped run resumes cleanly and the site never shows half of one. The job also creates and drops the partitions.
 
