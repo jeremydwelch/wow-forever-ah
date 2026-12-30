@@ -82,7 +82,7 @@ down 2026-12-30: check against the code before you start.
 - **Not known:** a product with random bonus stats has no single worth. 30 recipes have a
   reagent left out ([why](decisions.md)), so their cost is too low.
 - **Left out:** crafting a reagent instead of buying it, and which recipes a character
-  knows. The site only remembers the visitor's professions, in the browser.
+  knows. Visitors pick one profession at a time; remembering theirs, in the browser, comes later.
 - **Done when:** the crafting page for the owner's professions on house 114 matches a
   hand count for three recipes, one of them with a vendor reagent.
 
