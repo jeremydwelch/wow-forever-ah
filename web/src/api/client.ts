@@ -1,5 +1,5 @@
 // Every request the site makes.
-import type { House, ItemDetail, ItemSummary } from './types'
+import type { House, ItemDetail, ItemSummary, VendorDeals } from './types'
 
 // The visitor hasn't given the site's password, or it has changed.
 export class PasswordNeeded extends Error {}
@@ -24,6 +24,10 @@ export async function searchItems(houseId: string, text: string, signal: AbortSi
 
 export function getItem(houseId: string, itemId: string, signal: AbortSignal): Promise<ItemDetail | null> {
   return get(`/api/houses/${houseId}/items/${itemId}`, signal)
+}
+
+export function getVendorDeals(houseId: string, signal: AbortSignal): Promise<VendorDeals | null> {
+  return get(`/api/houses/${houseId}/vendor-deals`, signal)
 }
 
 // Whether the password was right. If so, the browser now has a cookie that

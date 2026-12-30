@@ -24,6 +24,7 @@ type Data interface {
 	Houses(ctx context.Context) ([]store.SiteHouse, error)
 	Search(ctx context.Context, houseID int32, text string) ([]store.ItemSummary, error)
 	Item(ctx context.Context, houseID, itemID int32) (*store.ItemDetail, error)
+	VendorDeals(ctx context.Context, houseID int32) (*store.VendorDeals, error)
 }
 
 // errBadRequest is a request that can't be answered as asked.
@@ -64,6 +65,13 @@ func New(data Data, log *slog.Logger) http.Handler {
 			return nil, err
 		}
 		return data.Item(r.Context(), house, item)
+	})
+	handle("GET /api/houses/{house}/vendor-deals", func(r *http.Request) (any, error) {
+		house, err := pathID(r, "house")
+		if err != nil {
+			return nil, err
+		}
+		return data.VendorDeals(r.Context(), house)
 	})
 	return mux
 }

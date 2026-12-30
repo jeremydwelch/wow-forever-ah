@@ -19,10 +19,18 @@ export default function ItemPage() {
   )
 }
 
-// Goes back to the results you came from, or to an empty search.
+// Goes back to the list you came from, or to an empty search.
 function BackToSearch() {
   const { houseId } = useParams()
-  const text: string = useLocation().state?.search ?? ''
+  const { state } = useLocation()
+  if (state?.from === 'vendor') {
+    return (
+      <Link className="back" to={`/houses/${houseId}/vendor`}>
+        ← Back to vendor deals
+      </Link>
+    )
+  }
+  const text: string = state?.search ?? ''
   const query = text && `?${new URLSearchParams({ search: text })}`
   return (
     <Link className="back" to={`/houses/${houseId}${query}`}>

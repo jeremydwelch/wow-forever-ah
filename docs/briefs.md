@@ -4,19 +4,6 @@ Context for tasks in [TASKS.md](../TASKS.md) that need more than one line. The P
 that finishes a task deletes its brief. Written 2026-12-24: check against the code
 before you start.
 
-## Below vendor price
-
-- **Why:** an item listed for less than a vendor pays is a sure profit: buy it, sell it
-  to any vendor. No market guess is needed.
-- **What:** for the chosen house, list items whose buyout per unit is at least 5 copper
-  (a setting) under the vendor's price. Show units, profit per unit and in total, and
-  how old the prices are; most total profit first.
-- **From:** `catalog.items.sell_price` against the steps of `item_now`'s ladder, which
-  count every unit cheap enough. It doesn't need sales. No AH cut: nothing is resold there.
-- **Check first:** that `sell_price` is right for gear with bonus lists, that 0 means
-  "can't be sold", and that it's per unit, not per stack.
-- **Limit:** data is up to an hour or two old, so the best ones may be gone.
-
 ## Directory rules
 
 - **Why:** CLAUDE.md loads on every prompt, even rules for areas not being touched.
