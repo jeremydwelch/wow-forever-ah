@@ -8,7 +8,3 @@ export function ItemIcon({ item }: { item: ItemBase }) {
     </span>
   )
 }
-
-export function ItemName({ item }: { item: ItemBase }) {
-  return <span className={`quality-${item.quality.toLowerCase()}`}>{item.name}</span>
-}

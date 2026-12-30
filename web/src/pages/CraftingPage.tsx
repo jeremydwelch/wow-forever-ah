@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useParams, useSearchParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { getCrafts, getProfessions } from '../api/client'
 import type { Craft, CraftBuy, Profession, Skill } from '../api/types'
-import { ItemIcon, ItemName } from '../components/ItemIcon'
-import { ItemLink } from '../components/ItemTooltip'
+import { ItemIcon } from '../components/ItemIcon'
+import { ItemName } from '../components/ItemName'
 import { FEW_SALES, formatAge, formatCount, formatEvery, formatMoney } from '../lib/format'
 import { canLearn, parseSkill, SKILLS } from '../lib/skill'
 
@@ -182,9 +182,9 @@ function Breakdown({ houseId, query, craft }: RecipeProps) {
             <tr key={reagent.id}>
               <th scope="row">
                 {formatCount(reagent.units)} ×{' '}
-                <ItemLink item={reagent} to={`/houses/${houseId}/items/${reagent.id}`} state={back}>
-                  {reagent.name}
-                </ItemLink>
+                <Link to={`/houses/${houseId}/items/${reagent.id}`} state={back}>
+                  <ItemName item={reagent} />
+                </Link>
                 <span className="note">{whereToBuy(reagent)}</span>
               </th>
               <td>{formatMoney(reagent.cost)}</td>
@@ -215,9 +215,9 @@ function Breakdown({ houseId, query, craft }: RecipeProps) {
       {craft.cooldown?.shared && (
         <p className="note">Most transmutes share a cooldown: after one, the others have to wait too. So don't add up their profits.</p>
       )}
-      <ItemLink item={craft.product} to={`/houses/${houseId}/items/${craft.product.id}`} state={back}>
-        Prices and history of {craft.product.name}
-      </ItemLink>
+      <Link to={`/houses/${houseId}/items/${craft.product.id}`} state={back}>
+        Prices and history of <ItemName item={craft.product} />
+      </Link>
     </div>
   )
 }
