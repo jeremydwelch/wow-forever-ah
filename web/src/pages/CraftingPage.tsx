@@ -2,11 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { getCrafts, getProfessions } from '../api/client'
-import type { Craft, CraftBuy, Profession, Skill } from '../api/types'
+import type { Craft, Profession } from '../api/types'
 import { ItemIcon } from '../components/ItemIcon'
 import { ItemName } from '../components/ItemName'
 import { FEW_SALES, formatAge, formatCount, formatEvery, formatMoney } from '../lib/format'
-import { canLearn, parseSkill, SKILLS } from '../lib/skill'
+import { canLearn, describeSkill, parseSkill, SKILLS } from '../lib/skill'
+import { whereToBuy } from '../lib/sources'
 
 const MOST_CRAFTS = 1000 // where the analyzer stops counting
 
@@ -156,10 +157,6 @@ function Recipe({ houseId, query, craft }: RecipeProps) {
   )
 }
 
-function describeSkill({ level, estimated }: Skill): string {
-  return `Skill ${estimated ? 'about ' : ''}${level}`
-}
-
 const SALES_DAYS = 14
 
 function describeSales({ asking, sold }: Craft): string {
@@ -220,12 +217,6 @@ function Breakdown({ houseId, query, craft }: RecipeProps) {
       </Link>
     </div>
   )
-}
-
-function whereToBuy({ units, vendorUnits }: CraftBuy): string {
-  if (vendorUnits === 0) return 'At auction'
-  if (vendorUnits === units) return 'From a vendor'
-  return `${formatCount(units - vendorUnits)} at auction, ${formatCount(vendorUnits)} from a vendor`
 }
 
 // Each craft can cost more than the last, as the cheap reagents run out.

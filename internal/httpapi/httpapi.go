@@ -24,6 +24,7 @@ type Data interface {
 	Houses(ctx context.Context) ([]store.SiteHouse, error)
 	Search(ctx context.Context, houseID int32, text string) ([]store.ItemSummary, error)
 	Item(ctx context.Context, houseID, itemID int32) (*store.ItemDetail, error)
+	Sources(ctx context.Context, houseID, itemID int32) (*store.Sources, error)
 	VendorDeals(ctx context.Context, houseID int32) (*store.VendorDeals, error)
 	Tooltip(ctx context.Context, itemID int32) (*store.Tooltip, error)
 	Professions(ctx context.Context) ([]store.Profession, error)
@@ -64,6 +65,13 @@ func New(data Data, log *slog.Logger) http.Handler {
 			return nil, err
 		}
 		return data.Item(r.Context(), house, item)
+	})
+	handle("GET /api/houses/{house}/items/{item}/sources", func(r *http.Request) (any, error) {
+		house, item, err := houseAndID(r, "item")
+		if err != nil {
+			return nil, err
+		}
+		return data.Sources(r.Context(), house, item)
 	})
 	handle("GET /api/houses/{house}/vendor-deals", func(r *http.Request) (any, error) {
 		house, err := pathID(r, "house")

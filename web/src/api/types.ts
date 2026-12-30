@@ -1,4 +1,4 @@
-// What the API returns. The same shapes are in internal/store (site.go, deals.go, sitecrafts.go). Prices are copper per unit. A price is null when
+// What the API returns. The same shapes are in internal/store (site.go, deals.go, sitecrafts.go, sitesources.go). Prices are copper per unit. A price is null when
 // nothing for sale has a buyout.
 
 export interface House {
@@ -113,6 +113,25 @@ export interface CraftBuy extends ItemBase {
   units: number
   vendorUnits: number // how many of the units to buy from a vendor
   cost: number // of all the units
+}
+
+// How to get an item, other than buying it at auction.
+export interface Sources {
+  vendorPrice: number | null // for one; null = vendors don't sell it
+  recipes: Source[] // cheapest per unit first
+  unpriced: number // more recipes, with a reagent that can't be bought now
+}
+
+// A recipe that makes the item, and what one craft costs.
+export interface Source {
+  recipeId: number
+  profession: string
+  makes: number // units one craft makes
+  varies: boolean // makes is an average
+  cost: number // of one craft's reagents
+  reagents: CraftBuy[]
+  cooldown: { minutes: number; shared: boolean } | null
+  skill: Skill | null // null = not known
 }
 
 export interface TooltipLine {

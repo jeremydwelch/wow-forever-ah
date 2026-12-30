@@ -136,9 +136,12 @@ down 2026-12-30: check against the code before you start.
 - **Later:** a confidence rating on everything sold at auction ([catching up](#catching-up)).
 - **Known limits:** the deposit is left out until its formula is known. A ticked reagent
   counts as free even if selling it would earn more. The most profit may be on something that
-  rarely sells, so show units sold a day. Recipes [missing a reagent](decisions.md) look too
+  rarely sells, so show units sold a day. That doesn't change the order until there's a
+  confidence rating. Recipes [missing a reagent](decisions.md) look too
   cheap.
-- **Overlaps:** the Crafting task that lists the recipes using an item, and the floor in
+- **Beside it (built):** "How do I get it?" compares buying the item with making it. This
+  section is the only list of the recipes that use it.
+- **Overlaps:** the floor in
   [price bounds](#price-bounds), which needs the same number. Disenchanting gear is a fourth
   option once price bounds has its table.
 - **Done when:** on house 114, Linen Cloth's options match a hand count for the vendor, the

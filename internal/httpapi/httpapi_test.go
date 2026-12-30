@@ -30,6 +30,10 @@ func (fake) Item(_ context.Context, _, item int32) (*store.ItemDetail, error) {
 	return &store.ItemDetail{}, nil
 }
 
+func (fake) Sources(context.Context, int32, int32) (*store.Sources, error) {
+	return &store.Sources{}, nil
+}
+
 func (fake) VendorDeals(context.Context, int32) (*store.VendorDeals, error) {
 	return &store.VendorDeals{}, nil
 }
@@ -62,6 +66,8 @@ func TestAPI(t *testing.T) {
 		{"/api/houses/114/items/99999999999", http.StatusBadRequest, "item must be"},
 		{"/api/houses/114/items/1", http.StatusOK, `"variants"`},
 		{"/api/houses/114/items/404", http.StatusNotFound, "not found"},
+		{"/api/houses/114/items/1/sources", http.StatusOK, `"recipes"`},
+		{"/api/houses/114/items/x/sources", http.StatusBadRequest, "item must be"},
 		{"/api/houses/114/vendor-deals", http.StatusOK, `"deals"`},
 		{"/api/items/1/tooltip", http.StatusOK, `"lines"`},
 		{"/api/items/x/tooltip", http.StatusBadRequest, "item must be"},
