@@ -177,6 +177,9 @@ func itemDayRow(houseKey int16, day pgtype.Date, k analysis.Key, f analysis.DayF
 	}
 	row.LowP25, row.LowP75 = f.LowP25, f.LowP75
 	addDepth(&row, f)
+	undercutHours := dayHours(f.HoursUndercut)
+	row.UnitsUndercut, row.HoursUndercut = &f.UnitsUndercut, &undercutHours
+	addBlocks(&row, f.Blocks)
 	addSales(&row, f.Sales)
 	return row
 }
@@ -191,6 +194,19 @@ func addDepth(row *db.InsertItemDaysParams, f analysis.DayFacts) {
 	}
 	row.Units2pct, row.Units5pct, row.Units25pct = &d.Within2, &d.Within5, &d.Within25
 	row.Units50pct, row.Units100pct, row.UnitsLargest = &d.Within50, &d.Within100, &d.Largest
+}
+
+func addBlocks(row *db.InsertItemDaysParams, b [analysis.Blocks]analysis.BlockFacts) {
+	row.Low00, row.Low06, row.Low12, row.Low18 = b[0].Low, b[1].Low, b[2].Low, b[3].Low
+	row.Sold00, row.Sold06, row.Sold12, row.Sold18 = nonZero(b[0].Sold), nonZero(b[1].Sold), nonZero(b[2].Sold), nonZero(b[3].Sold)
+}
+
+// nonZero returns nil (SQL NULL, which takes no room) for 0.
+func nonZero(n int64) *int64 {
+	if n == 0 {
+		return nil
+	}
+	return &n
 }
 
 func addSales(row *db.InsertItemDaysParams, s analysis.Sales) {

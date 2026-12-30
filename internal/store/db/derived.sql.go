@@ -125,6 +125,16 @@ type InsertItemDaysParams struct {
 	Units100pct     *int64
 	UnitsLargest    *int64
 	PriceSteps      *int32
+	UnitsUndercut   *int64
+	HoursUndercut   *int16
+	Low00           *int64
+	Low06           *int64
+	Low12           *int64
+	Low18           *int64
+	Sold00          *int64
+	Sold06          *int64
+	Sold12          *int64
+	Sold18          *int64
 }
 
 type InsertItemHoursParams struct {

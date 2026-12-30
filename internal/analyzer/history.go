@@ -270,11 +270,15 @@ type dayParts struct {
 	exits   map[analysis.Key][]analysis.Exit
 }
 
-func (d dayParts) add(kind auction.Kind, facts map[analysis.Key]analysis.HourFacts, exits []analysis.Exit) {
+// add adds one snapshot, taken in the given block of the day.
+func (d dayParts) add(kind auction.Kind, block int, facts map[analysis.Key]analysis.HourFacts, exits []analysis.Exit) {
 	for k, h := range facts {
-		d.samples[k] = append(d.samples[k], h.Sample(kind))
+		s := h.Sample(kind)
+		s.Block = block
+		d.samples[k] = append(d.samples[k], s)
 	}
 	for _, e := range exits {
+		e.Block = block
 		k := analysis.KeyOf(e.Listing)
 		d.exits[k] = append(d.exits[k], e)
 	}
@@ -322,7 +326,8 @@ func (r *run) replay(ctx context.Context, w work, steps []store.PendingHour, ver
 		}
 		if w.buildDay {
 			kind := step.Snapshot.Kind
-			day.add(kind, facts, analysis.Exits(kind, analysis.Moment{At: step.Previous.ObservedAt, Listings: previous},
+			block := analysis.BlockOf(step.Snapshot.ObservedAt, r.zone)
+			day.add(kind, block, facts, analysis.Exits(kind, analysis.Moment{At: step.Previous.ObservedAt, Listings: previous},
 				analysis.Moment{At: step.Snapshot.ObservedAt, Listings: current}, births))
 		}
 		lastID, last = step.Snapshot.ID, current

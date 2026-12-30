@@ -64,6 +64,16 @@ func (r iteratorForInsertItemDays) Values() ([]interface{}, error) {
 		r.rows[0].Units100pct,
 		r.rows[0].UnitsLargest,
 		r.rows[0].PriceSteps,
+		r.rows[0].UnitsUndercut,
+		r.rows[0].HoursUndercut,
+		r.rows[0].Low00,
+		r.rows[0].Low06,
+		r.rows[0].Low12,
+		r.rows[0].Low18,
+		r.rows[0].Sold00,
+		r.rows[0].Sold06,
+		r.rows[0].Sold12,
+		r.rows[0].Sold18,
 	}, nil
 }
 
@@ -72,7 +82,7 @@ func (r iteratorForInsertItemDays) Err() error {
 }
 
 func (q *Queries) InsertItemDays(ctx context.Context, arg []InsertItemDaysParams) (int64, error) {
-	return q.db.CopyFrom(ctx, []string{"derived", "item_days"}, []string{"sold_units", "sold_sure_units", "unsold_units", "unsold_value", "unknown_units", "sold_prices", "sold_at_price", "sell_hours_median", "low", "low_min", "low_max", "p10", "p25", "median", "cost_10", "cost_100", "cost_1000", "units", "units_near_low", "units_new", "day", "item_id", "listings", "house_key", "hours_listed", "variant_key", "low_p25", "low_p75", "units_2pct", "units_5pct", "units_25pct", "units_50pct", "units_100pct", "units_largest", "price_steps"}, &iteratorForInsertItemDays{rows: arg})
+	return q.db.CopyFrom(ctx, []string{"derived", "item_days"}, []string{"sold_units", "sold_sure_units", "unsold_units", "unsold_value", "unknown_units", "sold_prices", "sold_at_price", "sell_hours_median", "low", "low_min", "low_max", "p10", "p25", "median", "cost_10", "cost_100", "cost_1000", "units", "units_near_low", "units_new", "day", "item_id", "listings", "house_key", "hours_listed", "variant_key", "low_p25", "low_p75", "units_2pct", "units_5pct", "units_25pct", "units_50pct", "units_100pct", "units_largest", "price_steps", "units_undercut", "hours_undercut", "low_00", "low_06", "low_12", "low_18", "sold_00", "sold_06", "sold_12", "sold_18"}, &iteratorForInsertItemDays{rows: arg})
 }
 
 // iteratorForInsertItemHours implements pgx.CopyFromSource.

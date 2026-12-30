@@ -116,6 +116,36 @@ func TestDaysAndHoursOfSeveralHouses(t *testing.T) {
 	}
 }
 
+// Day 1 starts at hour 2, in the first block, and hour 9 is in the second.
+func TestDayBlocks(t *testing.T) {
+	e := newEnv(t)
+	e.scrape(e.horde, auction.KindCommodity, 1, auction.StatusOK, cloth(1, 20, 55))
+	e.scrape(e.horde, auction.KindCommodity, 2, auction.StatusOK, cloth(1, 15, 55), cloth(2, 4, 50), cloth(3, 1, 60))
+	e.scrape(e.horde, auction.KindCommodity, 9, auction.StatusOK, cloth(1, 12, 55), cloth(3, 1, 60))
+	e.scrape(e.horde, auction.KindCommodity, 26, auction.StatusOK)
+	e.run()
+
+	var undercut, low0, low6, sold0, sold6 int64
+	var hours int16
+	var low12, sold12 *int64
+	if err := e.owner.QueryRow(context.Background(), `
+		SELECT units_undercut, hours_undercut, low_00, low_06, low_12, sold_00, sold_06, sold_12
+		FROM derived.item_days WHERE day = $1::date + 1`, e.start.In(e.zone).Format(time.DateOnly)).
+		Scan(&undercut, &hours, &low0, &low6, &low12, &sold0, &sold6, &sold12); err != nil {
+		t.Fatal(err)
+	}
+	if undercut != 4 || hours != 1 {
+		t.Errorf("%d units undercut in %d hours, want 4 in 1", undercut, hours)
+	}
+	if low0 != 50 || low6 != 55 || low12 != nil {
+		t.Errorf("lows %d, %d, %v; want 50, 55 and none", low0, low6, low12)
+	}
+	// The cheapest listing went between 2 and 9: too long a gap for more than a guess, but sold.
+	if sold0 != 5 || sold6 != 7 || sold12 != nil {
+		t.Errorf("sold %d, %d, %v; want 5, 7 and none", sold0, sold6, sold12)
+	}
+}
+
 // Depth is only stored for items that had several prices.
 func TestDayDepth(t *testing.T) {
 	e := newEnv(t)

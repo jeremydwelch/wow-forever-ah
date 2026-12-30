@@ -33,9 +33,10 @@ type Prices struct {
 // Sample is one item in one hour.
 type Sample struct {
 	Prices
-	Units, UnitsNearLow, UnitsNew int64
-	Listings                      int32
-	Depth                         Depth
+	Units, UnitsNearLow, UnitsNew, UnitsUndercut int64
+	Listings                                     int32
+	Depth                                        Depth
+	Block                                        int // of the local day, for Day
 }
 
 // Sample sums up an hour without its ladder. Only commodities can be bought in
@@ -45,7 +46,7 @@ func (h HourFacts) Sample(kind auction.Kind) Sample {
 		Prices: Prices{
 			Low: known(h.Percentile(0)), P10: known(h.Percentile(10)), P25: known(h.Percentile(25)), Median: known(h.Percentile(50)),
 		},
-		Units: h.Units, UnitsNearLow: h.UnitsNearLow(), UnitsNew: h.UnitsNew, Listings: h.Listings,
+		Units: h.Units, UnitsNearLow: h.UnitsNearLow(), UnitsNew: h.UnitsNew, UnitsUndercut: h.UnitsUndercut, Listings: h.Listings,
 		Depth: h.Depth(),
 	}
 	if kind == auction.KindCommodity {
@@ -62,13 +63,16 @@ func known(price int64, ok bool) *int64 {
 }
 
 // DayFacts is what one item did in one day. Prices, units and listings are
-// medians of the hours it was listed; UnitsNew is the day's total.
+// medians of the hours it was listed; UnitsNew and UnitsUndercut are the day's
+// totals, and Block isn't used.
 type DayFacts struct {
 	Sample
 	LowMin, LowMax *int64 // range of the hourly lows
 	LowP25, LowP75 *int64 // the hourly lows a quarter and three quarters of the way up
 	SeveralPrices  bool   // in some hour; if not, Depth says no more than UnitsNearLow
 	HoursListed    int
+	HoursUndercut  int // hours with UnitsUndercut
+	Blocks         [Blocks]BlockFacts
 	Sales          Sales
 }
 
@@ -78,8 +82,13 @@ func Day(hours []Sample, exits []Exit) (DayFacts, bool) {
 	d := DayFacts{Sales: SalesOf(exits)}
 	for _, h := range hours {
 		d.UnitsNew += h.UnitsNew
+		d.UnitsUndercut += h.UnitsUndercut
+		if h.UnitsUndercut > 0 {
+			d.HoursUndercut++
+		}
 	}
 	listed := slices.DeleteFunc(slices.Clone(hours), func(h Sample) bool { return h.Listings == 0 })
+	d.Blocks = blocksOf(listed, exits)
 	if len(listed) == 0 {
 		return d, len(exits) > 0
 	}
