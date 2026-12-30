@@ -39,13 +39,7 @@ type Craft struct {
 	PerDay     *int64            `json:"perDay"`     // profit on one crafter's share of a day's sales, or fewer with a cooldown; null if not worked out
 	Reagents   []CraftBuy        `json:"reagents"`
 	Cooldown   *catalog.Cooldown `json:"cooldown"` // null if there's none
-	Skill      *Skill            `json:"skill"`    // null if not known
-}
-
-// Skill is what it takes to learn a recipe.
-type Skill struct {
-	Level     int32 `json:"level"`
-	Estimated bool  `json:"estimated"` // worked out from when the recipe turns yellow
+	Skill      *catalog.Skill    `json:"skill"`    // null if not known
 }
 
 // CraftBuy is the cheapest way to buy a reagent for one craft.
@@ -84,7 +78,7 @@ func (s *Site) Crafts(ctx context.Context, houseID, professionID int32) (*Crafts
 	if err != nil {
 		return nil, err
 	}
-	skills, err := s.skills(ctx, professionID)
+	skills, err := catalog.RecipeSkills()
 	if err != nil {
 		return nil, err
 	}
@@ -102,36 +96,16 @@ func (s *Site) Crafts(ctx context.Context, houseID, professionID int32) (*Crafts
 			Product:  ItemBase{ID: r.ProductID, Name: r.Name, Quality: r.Quality, IconURL: r.IconUrl},
 			Makes:    r.Makes, Varies: r.MakesVaries, SalePrice: r.SalePrice, Asking: r.Asking, Sold: r.UnitsSold,
 			Cost: totalCost(reagents), Profit: r.PerCraft, Profitable: r.Crafts, PerDay: r.PerDay, Reagents: reagents,
-			Cooldown: cooldownOf(cooldowns, r.RecipeID), Skill: skills[r.RecipeID],
+			Cooldown: find(cooldowns, r.RecipeID), Skill: find(skills, r.RecipeID),
 		})
 	}
 	return out, nil
 }
 
-// skills returns what it takes to learn a profession's recipes, by recipe: from
-// the item that teaches it, or else an estimate.
-func (s *Site) skills(ctx context.Context, professionID int32) (map[int32]*Skill, error) {
-	estimates, err := catalog.EstimatedSkills()
-	if err != nil {
-		return nil, err
-	}
-	taught, err := s.q.TaughtSkills(ctx, professionID)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[int32]*Skill, len(estimates))
-	for id, level := range estimates {
-		out[id] = &Skill{Level: level, Estimated: true}
-	}
-	for _, r := range taught {
-		out[r.RecipeID] = &Skill{Level: r.Skill}
-	}
-	return out, nil
-}
-
-func cooldownOf(cooldowns map[int32]catalog.Cooldown, recipe int32) *catalog.Cooldown {
-	if c, ok := cooldowns[recipe]; ok {
-		return &c
+// find returns a recipe's value, or nil if it has none.
+func find[T any](byRecipe map[int32]T, recipe int32) *T {
+	if v, ok := byRecipe[recipe]; ok {
+		return &v
 	}
 	return nil
 }

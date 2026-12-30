@@ -82,9 +82,14 @@ Source: community post (r/wowaddons, "How to access the WoW: Forever Auction Hou
 ## Recipe skill and cooldowns
 Checked 2026-12-30, on every recipe.
 - **A recipe in the API has neither.** Of the 2,312 that make an item, only three descriptions mention a cooldown.
-- **Skill:** the item that teaches a recipe says it, in `preview_item.requirements.skill.level` (Recipe: Transmute Arcanite: Alchemy 275). About 690 recipes have such an item. What trainers teach has none.
-- **The game client's tables** ([wago.tools](https://wago.tools/llms.txt) exports them as CSV; product `wowf`) cover every recipe: `SkillLineAbility.ID` is the API's recipe ID, and its `Spell` leads to `SpellCooldowns`. `RecoveryTime` is a recipe's own cooldown, `CategoryRecoveryTime` one shared by its `SpellCategories.Category`.
-- **The client has no learning skill either.** `MinSkillLineRank` is nearly always 1. `TrivialSkillLineRankLow`, where a recipe turns yellow, is 0 to 45 above the scroll's skill for nearly all, within 10 for only 29% of 659 recipes. **Yellow minus 20** is our estimate: against 680 recipes with a known skill, 60% are within 5 and 65% within 10.
+- **The game client's tables** ([wago.tools](https://wago.tools/llms.txt) exports them as CSV; product `wowf`) cover every recipe: `SkillLineAbility.ID` is the API's recipe ID, and `Spell` is what it crafts with. For cooldowns, look the spell up in `SpellCooldowns`: `RecoveryTime` is the recipe's own, `CategoryRecoveryTime` is shared by its `SpellCategories.Category`.
+- **Skill, from the item that teaches the recipe:** 1,680 of 2,312 recipes, in `internal/catalog/recipe_skills.json`. To make the file again, for each recipe's spell:
+  1. In `ItemEffect`, find rows with that `SpellID` and `TriggerType` 6, or whose spell teaches it (`SpellEffect` with `Effect` 36 and that `EffectTriggerSpell`).
+  2. `ItemXItemEffect` gives their items. Keep those with `Item.ClassID` 9 (recipes).
+  3. `ItemSparse.RequiredSkillRank` is the skill, if `RequiredSkill` is the profession or its skill tier (First Aid's books). Take the lowest: 4 recipes have items that differ.
+- **Checks:** all 737 items we have from both the client and the API (`preview_item.requirements.skill`) agree. 133 recipes are only taught by items 200000 to 239999, which look like Season of Discovery leftovers, so they may not be in the game.
+- **Skill, from trainers:** not in the API, and no client table we found has it. `MinSkillLineRank` is nearly always 1. For the other recipes we estimate it: where the recipe turns yellow (`TrivialSkillLineRankLow`) minus 20, the median gap. On recipes with a known skill that is within 5 for 57% and within 10 for 68%. Two recipes have neither.
+- **Possible sources for trainers' skills, not used:** our own addon, reading `GetTrainerServiceSkillReq` at each trainer. Or [EG Link](https://github.com/JIVESCORP/eg-link-output-wowf), what players' addons recorded: about 370 recipes, matching all 12 we could compare. It's CC BY 4.0, so the site would have to credit it.
 - **Cooldowns:** 15 recipes, listed in `internal/catalog/cooldowns.json`. Arcanite and Legionite 47 hours, the essences 23, Mooncloth 95; Truesilver and Iron to Gold are one hour in Forever.
 
 ## Blizzard Developer API terms (read 2026-12-15)
