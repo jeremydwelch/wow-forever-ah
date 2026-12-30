@@ -87,12 +87,12 @@ func TestOptions(t *testing.T) {
 		want []string
 	}{
 		// The cord earns 950 - 900 for two pearls, the bag 200 - 30 for three bolts.
-		{"best first, with the best use of what's made", bolt, nil,
+		{"best first", bolt, nil,
 			[]string{"bag > vendor 56.67", "cord > auction 50.00", "vendor 40.00", "auction 38.00"}},
 		{"a reagent the visitor has is free", bolt, []int32{pearl},
 			[]string{"cord > auction 950.00", "bag > vendor 56.67", "vendor 40.00", "auction 38.00"}},
-		{"a chain, and never sold comes last", cloth, nil,
-			[]string{"bolt > bag > vendor 28.33", "bolt > vendor 20.00", "auction 19.00", "vendor 13.00", "rag > asking 4750.00"}},
+		{"everything made from the bolt too, and never sold comes last", cloth, nil,
+			[]string{"bolt > bag > vendor 28.33", "bolt > cord > auction 25.00", "bolt > vendor 20.00", "auction 19.00", "vendor 13.00", "rag > asking 4750.00"}},
 		{"a circle ends, and other recipes can't be made or sold", water, nil,
 			[]string{"air > auction 190.00", "auction 95.00"}},
 		{"nothing to do", 99, nil, nil},
@@ -122,8 +122,8 @@ func TestOptionsListWhatToBuy(t *testing.T) {
 }
 
 func TestReagentUses(t *testing.T) {
-	// Pearls go in the cord. 99 isn't for sale, which stops water's cord.
-	for item, want := range map[int32][]ReagentUse{bolt: {{pearl, 1}}, water: {{99, 1}}, cloth: nil} {
+	// Pearls go in the cord, which cloth leads to as well. 99 isn't for sale, which stops water's cord.
+	for item, want := range map[int32][]ReagentUse{bolt: {{pearl, 1}}, water: {{99, 1}}, cloth: {{pearl, 1}}} {
 		m := testMarket()
 		if got := m.ReagentUses(item, m.Options(item)); !slices.Equal(got, want) {
 			t.Errorf("item %d: got %v, want %v", item, got, want)
@@ -134,5 +134,33 @@ func TestReagentUses(t *testing.T) {
 	once := Option{Crafts: []Craft{{Others: []Bought{{Ingredient: Ingredient{air, 1}}, {Ingredient: Ingredient{thread, 1}}}}}}
 	if got, want := testMarket().ReagentUses(98, []Option{twice, once}), []ReagentUse{{air, 2}, {rag, 1}}; !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestTopKeepsTheSales(t *testing.T) {
+	var got []string
+	for _, o := range Top(testMarket().Options(bolt), 1) {
+		got = append(got, describeOption(o))
+	}
+	if want := []string{"bag > vendor 56.67", "vendor 40.00", "auction 38.00"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestOptionsKeepTheBestRoute(t *testing.T) {
+	m := testMarket()
+	// A second way to the bag, straight from cloth: 200 for 5, better than 28.33 through the bolt.
+	m.Uses[cloth] = append(m.Uses[cloth], Recipe{ID: 10, Product: bag, Makes: 1, Reagents: []Ingredient{{cloth, 5}}})
+	var bags []string
+	for _, o := range m.Options(cloth) {
+		if s := describeOption(o); strings.Contains(s, "bag") {
+			bags = append(bags, s)
+		}
+	}
+	if want := []string{"bag > vendor 40.00"}; !slices.Equal(bags, want) {
+		t.Errorf("got %q, want %q", bags, want)
+	}
+	if got := m.Blocked(cloth); got != nil {
+		t.Errorf("blocked: %v", got)
 	}
 }

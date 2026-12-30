@@ -137,6 +137,7 @@ export interface Source {
 // What to do with an item: sell it, or craft it into something else.
 export interface Options {
   options: Option[] // most earned first, but those with only an asking price last
+  more: number // options left out because there are too many
   unpriced: number // more recipes that use the item, but can't be made or sold now
   reagents: UsefulReagent[] // what the recipes need besides the item and vendors don't sell, most used first
 }

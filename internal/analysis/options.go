@@ -60,26 +60,48 @@ type Bought struct {
 	Have bool
 }
 
-// Options returns what one unit of an item earns by each use, best first. Each
-// recipe that uses it has an option that sells what it makes, and another that
-// crafts further if that earns more. A recipe is left out if a reagent isn't for
-// sale or its product can't be sold.
+// Options returns what one unit of an item earns by each use, best first: selling
+// it, and selling each thing that can be made from it in any number of steps, by
+// the best way to make it. A recipe is left out if a reagent isn't for sale.
 func (m Market) Options(item int32) []Option {
-	return m.options(item, nil)
-}
-
-// options leaves out recipes that make something in before, the items already
-// used, because some recipes go in circles.
-func (m Market) options(item int32, before []int32) []Option {
+	made := m.made(item, nil)
+	slices.SortStableFunc(made, compareOptions)
 	out := m.sales(item)
-	used := append(slices.Clip(before), item)
-	for _, recipe := range m.Uses[item] {
-		if slices.Contains(used, recipe.Product) {
-			continue
+	seen := map[int32]bool{}
+	for _, o := range made {
+		product := o.Crafts[len(o.Crafts)-1].Recipe.Product
+		if !seen[product] {
+			seen[product] = true
+			out = append(out, o)
 		}
-		out = append(out, m.craft(item, recipe, used)...)
 	}
 	slices.SortStableFunc(out, compareOptions)
+	return out
+}
+
+// Top returns the first n of some sorted options, and always those that sell the
+// item as it is.
+func Top(options []Option, n int) []Option {
+	var out []Option
+	for i, o := range options {
+		if i < n || len(o.Crafts) == 0 {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// made returns every way to make something from an item and sell it. It leaves out
+// recipes that make something in before, the items already used, because some
+// recipes go in circles.
+func (m Market) made(item int32, before []int32) []Option {
+	var out []Option
+	used := append(slices.Clip(before), item)
+	for _, recipe := range m.Uses[item] {
+		if !slices.Contains(used, recipe.Product) {
+			out = append(out, m.craft(item, recipe, used)...)
+		}
+	}
 	return out
 }
 
@@ -109,29 +131,21 @@ func (m Market) sales(item int32) []Option {
 	return out
 }
 
-// craft returns the options that start with a recipe: the best use of its product,
-// and the best sale of it if that's another one. None if it can't be crafted or sold.
+// craft returns the options that start with a recipe: the best sale of its product,
+// and everything made from that. None if a reagent isn't for sale.
 func (m Market) craft(item int32, recipe Recipe, used []int32) []Option {
 	others, cost, ok := m.buyOthers(item, recipe)
 	if !ok {
 		return nil
 	}
-	next := bestAndSale(m.options(recipe.Product, used))
+	next := m.sales(recipe.Product)
+	slices.SortStableFunc(next, compareOptions)
+	next = append(next[:min(1, len(next))], m.made(recipe.Product, used)...)
 	for i, o := range next {
 		next[i].Each = (o.Each*float64(recipe.Makes) - float64(cost)) / float64(recipe.UnitsOf(item))
 		next[i].Crafts = append([]Craft{{Recipe: recipe, Others: others}}, o.Crafts...)
 	}
 	return next
-}
-
-// bestAndSale returns the first of some sorted options, and the first that crafts
-// nothing if that's another one.
-func bestAndSale(options []Option) []Option {
-	sale := slices.IndexFunc(options, func(o Option) bool { return len(o.Crafts) == 0 })
-	if sale <= 0 {
-		return options[:min(1, len(options))]
-	}
-	return []Option{options[0], options[sale]}
 }
 
 // buyOthers buys one craft's reagents, besides the item. False means one of them
@@ -187,7 +201,7 @@ func (m Market) ReagentUses(item int32, options []Option) []ReagentUse {
 	for _, o := range options {
 		count(o.reagents())
 	}
-	for _, recipe := range Unused(m.Uses[item], options) {
+	for _, recipe := range m.Blocked(item) {
 		count(m.missing(item, recipe))
 	}
 	slices.SortStableFunc(out, func(a, b ReagentUse) int { return cmp.Compare(b.Uses, a.Uses) })
@@ -217,17 +231,12 @@ func (m Market) missing(item int32, recipe Recipe) []int32 {
 	return out
 }
 
-// Unused returns the recipes that no option starts with.
-func Unused(recipes []Recipe, options []Option) []Recipe {
-	started := map[int32]bool{}
-	for _, o := range options {
-		if len(o.Crafts) > 0 {
-			started[o.Crafts[0].Recipe.ID] = true
-		}
-	}
+// Blocked returns the recipes that use an item but lead to no option, except any
+// that only make the item again.
+func (m Market) Blocked(item int32) []Recipe {
 	var out []Recipe
-	for _, r := range recipes {
-		if !started[r.ID] {
+	for _, r := range m.Uses[item] {
+		if r.Product != item && len(m.craft(item, r, []int32{item})) == 0 {
 			out = append(out, r)
 		}
 	}

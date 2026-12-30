@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { CraftStep, ItemBase, Option } from '../api/types'
-import { bestOption, firstOptions, optionKey, parseIds, stepSums, ticksToShow, toggle } from './options'
+import { batchOf, bestOption, firstOptions, optionKey, parseIds, stepSums, ticksToShow, toggle } from './options'
 
 const item = (id: number, name = `Item ${id}`): ItemBase => ({ id, name, quality: 'COMMON', iconUrl: null })
 const step = (recipeId: number, uses: number, makes: number, cost = 0): CraftStep => ({
@@ -22,9 +22,9 @@ test('a tick can be taken back', () => {
 })
 
 test('selling the item itself is always shown', () => {
-  const crafts = [1, 2, 3, 4, 5, 6].map((id) => option(100 - id, [step(id, 1, 1)]))
+  const crafts = Array.from({ length: 11 }, (_, i) => i + 1).map((id) => option(100 - id, [step(id, 1, 1)]))
   const options = [...crafts, option(9), option(8, [], { vendor: true })]
-  expect(firstOptions(options).map(optionKey)).toEqual(['1', '2', '3', '4', '5', 'auction', 'vendor'])
+  expect(firstOptions(options).map(optionKey)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'auction', 'vendor'])
 })
 
 test.each([
@@ -37,9 +37,9 @@ test.each([
 })
 
 test('an option that uses a ticked reagent is always shown', () => {
-  const crafts = [1, 2, 3, 4, 5, 6, 7].map((id) => option(100 - id, [step(id, 1, 1, 10)]))
-  crafts[6]!.crafts[0]!.others[0]!.have = true
-  expect(firstOptions(crafts).map(optionKey)).toEqual(['1', '2', '3', '4', '5', '7'])
+  const crafts = Array.from({ length: 12 }, (_, i) => i + 1).map((id) => option(100 - id, [step(id, 1, 1, 10)]))
+  crafts[11]!.crafts[0]!.others[0]!.have = true
+  expect(firstOptions(crafts).map(optionKey)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '12'])
 })
 
 test('ticked reagents stay, and those in no option only show in a search', () => {
@@ -58,4 +58,15 @@ test('a chain is worth what its last step earns', () => {
   expect(sums[1]).toMatchObject({ earned: 200, left: 170 })
   expect(sums[0]!.earned).toBeCloseTo(56.67)
   expect(sums[0]!.each).toBeCloseTo(28.33)
+})
+
+test('how many a batch takes, with nothing left over', () => {
+  const bag = option(0, [step(1, 2, 1), step(2, 3, 1, 30)], { afterCut: 200 })
+  expect(batchOf(item(7), bag)).toMatchObject({ uses: 6, makes: 1 })
+  expect(batchOf(item(7), bag)!.earned).toBeCloseTo(170)
+  // One item makes 2 and the next step takes 3, so 3 items make 6, for 2 crafts of 5.
+  const uneven = option(0, [step(1, 1, 2), step(2, 3, 5)], { afterCut: 10 })
+  expect(batchOf(item(7), uneven)).toMatchObject({ uses: 3, makes: 10 })
+  expect(batchOf(item(7), uneven)!.earned).toBeCloseTo(100)
+  expect(batchOf(item(7), option(9))).toBeNull()
 })
