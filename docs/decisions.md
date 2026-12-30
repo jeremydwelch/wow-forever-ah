@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-30 | "What should I do with this item?" leaves out auction prices with no sales behind them | One silly listing would win. A confidence rating for everything sold at auction comes later |
 | 2026-12-30 | Crafting profit is built before flips and the other new features | The owner wants to know what to craft and sell. Flips still wait for the deposit formula |
 | 2026-12-30 | Each day's worth is kept in its own table, not on `item_days` | A reprocess rewrites `item_days`, which would replace what the site showed with hindsight. Cost: about 90 bytes more per item and day |
 | 2026-12-30 | Record the facts for sell odds, depth and timing before building what uses them | Raw data is gone after 29 days, and the daily rows we keep can't give them. Cost: at most about 200 bytes more on a 280-byte `item_days` row, 13 GB a year ([measured](design/data-model.md#derived-layer-rebuildable)) |
