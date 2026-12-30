@@ -1,0 +1,55 @@
+name: Claude review
+
+# Reviews a PR once, when it is first opened as ready or leaves draft. Later
+# pushes don't start it. To ask for another review, remove the claude-reviewed
+# label, convert the PR to draft, then mark it ready again.
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# A second run waits, then sees the label the first one added.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    # Dependabot and fork PRs can't read the token.
+    if: >-
+      !github.event.pull_request.draft
+      && github.event.pull_request.user.login != 'dependabot[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - id: before
+        name: Check for an earlier review
+        run: |
+          labels=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name')
+          if grep -qx claude-reviewed <<<"$labels"; then
+            echo "Already reviewed."
+            echo "reviewed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.before.outputs.reviewed != 'true'
+      - uses: anthropics/claude-code-action@v1
+        if: steps.before.outputs.reviewed != 'true'
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The job's own token can't push code, unlike the Claude app's.
+          github_token: ${{ github.token }}
+          prompt: |
+            Review pull request #${{ github.event.pull_request.number }}.
+            Read .github/review-instructions.md first and follow it.
+          claude_args: >-
+            --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
+      - name: Mark as reviewed
+        if: steps.before.outputs.reviewed != 'true'
+        run: gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f 'labels[]=claude-reviewed' --silent
