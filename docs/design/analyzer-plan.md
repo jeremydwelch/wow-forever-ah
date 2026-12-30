@@ -122,7 +122,7 @@ It must serve only our own site: the API terms don't allow a public data API.
    2026-12-30, [steps](../../OWNER_TASKS.md#pc)).
 4. Market value, from sales.
 5. A first page: search an item, see its worth, current price and history.
-6. Flips, once the deposit formula is known. Then crafting.
+6. Crafting. Flips, once the deposit formula is known.
 
 Prices come first because they need no guessing. Waiting costs little: raw data from
 2026-12-23 is kept until about 2027-01-21, and the analyzer can work through it later.

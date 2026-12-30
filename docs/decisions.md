@@ -5,6 +5,8 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-30 | Crafting profit is built before flips and the other new features | The owner wants to know what to craft and sell. Flips still wait for the deposit formula |
+| 2026-12-30 | Record the facts for sell odds, depth and timing before building what uses them | Raw data is gone after 29 days, and the daily rows we keep can't give them. Cost: larger `item_days` rows, not measured yet ([list](briefs.md#facts-to-record)) |
 | 2026-12-29 | Vendor deals trust the item's vendor price for gear with bonus stats too | In real listings such gear stops just under that price, like plain items: half of the deals are within 1% of it |
 | 2026-12-29 | The site lives at `auctions.juiceboxapps.com`, through a Cloud Run domain mapping until launch | One domain serves later projects too, and has no Blizzard trademark. The mapping is free but a preview feature. Firebase Hosting replaces it at launch, at the same address |
 | 2026-12-29 | The analyzer builds a day for several houses in one read of the whole partitions, with indexes turned off | Vacuum scatters each house's rows, so an index read most of the partition anyway, in small reads, once per house. Production added no hourly history that way. Cost: 3 GB of memory instead of 1 |
