@@ -160,7 +160,7 @@ FROM catalog.items WHERE id = @item_id;
 
 -- name: RecipesFrom :many
 -- A row for each reagent of each recipe that uses an item, or something made from
--- it in any number of steps. makes is as in SiteCrafts.
+-- it in any number of steps, leaving out some professions. makes is as in SiteCrafts.
 WITH RECURSIVE made (item_id) AS (
     SELECT @item_id::integer
     UNION -- not UNION ALL: some recipes go in circles
@@ -168,7 +168,8 @@ WITH RECURSIVE made (item_id) AS (
     FROM made m
     JOIN catalog.recipe_reagents g ON g.item_id = m.item_id
     JOIN catalog.recipes r ON r.id = g.recipe_id
-    WHERE r.crafted_item_id IS NOT NULL
+    JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
+    WHERE r.crafted_item_id IS NOT NULL AND (t.profession_id = ANY(@without::integer[])) IS NOT TRUE -- none if NULL
 )
 SELECT r.id, p.name AS profession, r.crafted_item_id::integer AS product_id,
        ((r.crafted_min + r.crafted_max) / 2)::bigint AS makes, (r.crafted_min <> r.crafted_max)::boolean AS makes_varies,
@@ -177,7 +178,7 @@ FROM catalog.recipes r
 JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
 JOIN catalog.professions p ON p.id = t.profession_id
 JOIN catalog.recipe_reagents g ON g.recipe_id = r.id
-WHERE r.crafted_item_id IS NOT NULL
+WHERE r.crafted_item_id IS NOT NULL AND (t.profession_id = ANY(@without::integer[])) IS NOT TRUE
   AND r.id IN (SELECT u.recipe_id FROM catalog.recipe_reagents u JOIN made m ON m.item_id = u.item_id)
 ORDER BY r.id, g.item_id;
 

@@ -34,8 +34,8 @@ func (fake) Sources(context.Context, int32, int32) (*store.Sources, error) {
 	return &store.Sources{}, nil
 }
 
-func (fake) Options(_ context.Context, _, _ int32, have []int32) (*store.Options, error) {
-	return &store.Options{Unpriced: len(have)}, nil
+func (fake) Options(_ context.Context, _, _ int32, have, without []int32) (*store.Options, error) {
+	return &store.Options{Unpriced: len(have) + 10*len(without)}, nil
 }
 
 func (fake) VendorDeals(context.Context, int32) (*store.VendorDeals, error) {
@@ -74,6 +74,8 @@ func TestAPI(t *testing.T) {
 		{"/api/houses/114/items/x/sources", http.StatusBadRequest, "item must be"},
 		{"/api/houses/114/items/1/options", http.StatusOK, `"unpriced":0`},
 		{"/api/houses/114/items/1/options?have=2320,2589", http.StatusOK, `"unpriced":2`},
+		{"/api/houses/114/items/1/options?have=2320&without=202", http.StatusOK, `"unpriced":11`},
+		{"/api/houses/114/items/1/options?without=x", http.StatusBadRequest, "without must be"},
 		{"/api/houses/114/items/1/options?have=2320,", http.StatusBadRequest, "have must be"},
 		{"/api/houses/114/items/1/options?have=1" + strings.Repeat(",1", 500), http.StatusBadRequest, "at most 500"},
 		{"/api/houses/114/vendor-deals", http.StatusOK, `"deals"`},

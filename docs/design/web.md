@@ -23,7 +23,12 @@ The header has two rows of buttons, faction and ruleset, which together pick the
   Random bonus stats aren't in the data, so the tooltip says when they are missing.
 - **"What should I do with this item?"** on the item page recommends the option that earns
   the most for each one, and lists the rest (`src/components/WhatToDo.tsx`). The ticked
-  reagents are in the address (`?have=`), so Back keeps them.
+  reagents are in the address (`?have=`), so Back keeps them. Professions you turn off are
+  kept in localStorage, for every item.
+  - Each recipe can be sold at once ("smelt it, sell the bar") or crafted further if that
+    earns more.
+  - Reagents are listed by how many options need them. Those in no option only show in a
+    search: they rarely change anything.
   - An option with no sales in 14 days is grey, last, and never recommended.
   - Units sold are shown but don't change the order until there's a
     [confidence rating](../briefs.md#catching-up).

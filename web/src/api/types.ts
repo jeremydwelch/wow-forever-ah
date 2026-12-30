@@ -138,7 +138,12 @@ export interface Source {
 export interface Options {
   options: Option[] // most earned first, but those with only an asking price last
   unpriced: number // more recipes that use the item, but can't be made or sold now
-  reagents: ItemBase[] // what the recipes need besides the item and vendors don't sell, by name
+  reagents: UsefulReagent[] // what the recipes need besides the item and vendors don't sell, most used first
+}
+
+// A reagent the visitor may already have.
+export interface UsefulReagent extends ItemBase {
+  uses: number // how many options need it, if the visitor has none; one with 0 can still open up another
 }
 
 // One thing to do with an item, which itself counts as free.

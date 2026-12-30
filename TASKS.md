@@ -39,7 +39,7 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 - scraper: store every ruleset's name and status ([brief](docs/briefs.md#ruleset-names))
 - store: remove the `snapshot_ingested` notification, which nothing listens to
 - go: share the duplicated `sleep` and integer-narrowing helpers
-- site: remember my professions in the browser, and show only their recipes ([brief](docs/briefs.md#crafting-profit)); until then, picking one profession is enough
+- site: use the professions chosen on the item page on the crafting page too ([brief](docs/briefs.md#crafting-profit)); until then, picking one profession is enough
 
 ### Game data the API doesn't have
 

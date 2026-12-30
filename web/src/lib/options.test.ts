@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { CraftStep, ItemBase, Option } from '../api/types'
-import { bestOption, firstOptions, optionKey, parseHave, stepSums, ticksToShow, toggle } from './options'
+import { bestOption, firstOptions, optionKey, parseIds, stepSums, ticksToShow, toggle } from './options'
 
 const item = (id: number, name = `Item ${id}`): ItemBase => ({ id, name, quality: 'COMMON', iconUrl: null })
 const step = (recipeId: number, uses: number, makes: number, cost = 0): CraftStep => ({
@@ -11,9 +11,9 @@ const option = (each: number, crafts: CraftStep[] = [], more: Partial<Option> = 
   each, crafts, vendor: false, salePrice: each, afterCut: each, asking: false, sold: 1, ...more,
 })
 
-test('only item IDs are read from the address', () => {
-  expect(parseHave('30,2,x,,-1,2.5,2')).toEqual([2, 30])
-  expect(parseHave(null)).toEqual([])
+test('only IDs are read', () => {
+  expect(parseIds('30,2,x,,-1,2.5,2')).toEqual([2, 30])
+  expect(parseIds(null)).toEqual([])
 })
 
 test('a tick can be taken back', () => {
@@ -36,10 +36,18 @@ test.each([
   expect(bestOption(options)?.each).toBe(each)
 })
 
-test('ticked reagents stay, whatever the filter', () => {
-  const reagents = [item(1, 'Bauxite'), item(2, 'Light Leather'), item(3, 'Pearl')]
-  expect(ticksToShow(reagents, [3], 'LEA').map((r) => r.id)).toEqual([2, 3])
-  const many = Array.from({ length: 20 }, (_, i) => item(i + 1))
+test('an option that uses a ticked reagent is always shown', () => {
+  const crafts = [1, 2, 3, 4, 5, 6, 7].map((id) => option(100 - id, [step(id, 1, 1, 10)]))
+  crafts[6]!.crafts[0]!.others[0]!.have = true
+  expect(firstOptions(crafts).map(optionKey)).toEqual(['1', '2', '3', '4', '5', '7'])
+})
+
+test('ticked reagents stay, and those in no option only show in a search', () => {
+  const reagent = (id: number, name: string, uses: number) => ({ ...item(id, name), uses })
+  const reagents = [reagent(1, 'Bauxite', 2), reagent(2, 'Light Leather', 1), reagent(3, 'Pearl', 1), reagent(4, 'Heavy Leather', 0)]
+  expect(ticksToShow(reagents, [], '').map((r) => r.id)).toEqual([1, 2, 3])
+  expect(ticksToShow(reagents, [3], 'LEA').map((r) => r.id)).toEqual([2, 3, 4])
+  const many = Array.from({ length: 20 }, (_, i) => reagent(i + 1, `Item ${i}`, 1))
   expect(ticksToShow(many, [20], '').map((r) => r.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 20])
 })
 

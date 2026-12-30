@@ -1,25 +1,31 @@
-import type { CraftStep, ItemBase, Option } from '../api/types'
+import type { CraftStep, ItemBase, Option, UsefulReagent } from '../api/types'
 
 const FIRST_OPTIONS = 5
 const FIRST_TICKS = 8
 
-// The item IDs in the page's address, such as "2320,2589". Anything else in it is left out.
-export function parseHave(text: string | null): number[] {
+// Saved IDs, such as "2320,2589". Anything else in the text is left out.
+export function parseIds(text: string | null): number[] {
   const ids = (text ?? '').split(',').map(Number)
   return [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))].sort((a, b) => a - b)
 }
 
-export function toggle(have: number[], id: number): number[] {
-  return have.includes(id) ? have.filter((other) => other !== id) : [...have, id].sort((a, b) => a - b)
+export function toggle(ids: number[], id: number): number[] {
+  return ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id].sort((a, b) => a - b)
 }
 
 export function optionKey(option: Option): string {
   return option.crafts.map((step) => step.recipeId).join('-') || (option.vendor ? 'vendor' : 'auction')
 }
 
-// The best options, and always the ways to sell the item as it is.
+export function usesTicked(option: Option): boolean {
+  return option.crafts.some((step) => step.others.some((other) => other.have))
+}
+
+// The best options, the best that use a ticked reagent (so a tick shows what it
+// changed), and always the ways to sell the item as it is.
 export function firstOptions(options: Option[]): Option[] {
-  return options.filter((option, i) => i < FIRST_OPTIONS || option.crafts.length === 0)
+  const ticked = options.filter(usesTicked).slice(0, FIRST_OPTIONS)
+  return options.filter((option, i) => i < FIRST_OPTIONS || ticked.includes(option) || option.crafts.length === 0)
 }
 
 // The one to recommend. An asking price alone is no reason to, and neither is a loss.
@@ -28,10 +34,12 @@ export function bestOption(options: Option[]): Option | null {
   return best && !best.asking && best.each > 0 ? best : null
 }
 
-// The reagents to offer: all that are ticked, and the first few others whose name has the text.
-export function ticksToShow(reagents: ItemBase[], have: number[], text: string): ItemBase[] {
+// The reagents to offer: all that are ticked, and the first few others. Without a
+// text to find, those that no option needs are left out.
+export function ticksToShow(reagents: UsefulReagent[], have: number[], text: string): UsefulReagent[] {
   const wanted = text.trim().toLowerCase()
-  const others = reagents.filter((r) => !have.includes(r.id) && r.name.toLowerCase().includes(wanted)).slice(0, FIRST_TICKS)
+  const matches = (r: UsefulReagent) => (wanted ? r.name.toLowerCase().includes(wanted) : r.uses > 0)
+  const others = reagents.filter((r) => !have.includes(r.id) && matches(r)).slice(0, FIRST_TICKS)
   return reagents.filter((r) => have.includes(r.id) || others.includes(r))
 }
 

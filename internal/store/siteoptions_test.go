@@ -48,18 +48,19 @@ func TestOptions(t *testing.T) {
 			`{"recipeId":3,"profession":"Tailoring","product":{"id":502,"name":"Bag","quality":"COMMON","iconUrl":null},` +
 			`"uses":1,"makes":3,"varies":true,"others":[{"id":503,"name":"Pearl","quality":"COMMON","iconUrl":null,` +
 			`"units":1,"vendorUnits":0,"cost":0,"have":true}],"cooldown":null,"skill":null}]}`
-		reagents = `"reagents":[{"id":501,"name":"Bolt","quality":"COMMON","iconUrl":null},{"id":503,"name":"Pearl","quality":"COMMON","iconUrl":null}]}`
+		reagents = `"reagents":[{"id":503,"name":"Pearl","quality":"COMMON","iconUrl":null,"uses":1},{"id":501,"name":"Bolt","quality":"COMMON","iconUrl":null,"uses":0}]}`
 	)
 	for _, tt := range []struct {
-		name string
-		have []int32
-		want string
+		name          string
+		have, without []int32
+		want          string
 	}{
-		{"a chain, and a reagent that isn't for sale", nil, `{"options":[` + vendor + `,` + bag + `,` + auction + `],"unpriced":1,` + reagents},
-		{"the visitor has the reagent", []int32{503}, `{"options":[` + vendor + `,` + pearlBag + `,` + bag + `,` + auction + `],"unpriced":0,` + reagents},
+		{"a chain, and a reagent that isn't for sale", nil, nil, `{"options":[` + vendor + `,` + bag + `,` + auction + `],"unpriced":1,` + reagents},
+		{"without the profession", nil, []int32{1}, `{"options":[` + vendor + `,` + auction + `],"unpriced":0,"reagents":[]}`},
+		{"the visitor has the reagent", []int32{503}, nil, `{"options":[` + vendor + `,` + pearlBag + `,` + bag + `,` + auction + `],"unpriced":0,` + reagents},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := site.Options(t.Context(), 114, 500, tt.have)
+			got, err := site.Options(t.Context(), 114, 500, tt.have, tt.without)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -67,7 +68,7 @@ func TestOptions(t *testing.T) {
 		})
 	}
 	for _, id := range [][2]int32{{999, 500}, {114, 999}} {
-		if _, err := site.Options(t.Context(), id[0], id[1], nil); !errors.Is(err, store.ErrNotFound) {
+		if _, err := site.Options(t.Context(), id[0], id[1], nil, nil); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("house %d item %d: got %v, want ErrNotFound", id[0], id[1], err)
 		}
 	}
