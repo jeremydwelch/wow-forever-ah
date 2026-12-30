@@ -30,10 +30,14 @@ export function getSources(houseId: string, itemId: number, signal: AbortSignal)
   return get(`/api/houses/${houseId}/items/${itemId}/sources`, signal)
 }
 
-// have lists the reagents to count as free.
-export function getOptions(houseId: string, itemId: number, have: number[], signal: AbortSignal): Promise<Options | null> {
-  const query = have.length > 0 ? `?have=${have.join(',')}` : ''
-  return get(`/api/houses/${houseId}/items/${itemId}/options${query}`, signal)
+interface OptionsChoice {
+  have: number[] // reagents to count as free
+  without: number[] // professions to leave out
+}
+
+export function getOptions(houseId: string, itemId: number, choice: OptionsChoice, signal: AbortSignal): Promise<Options | null> {
+  const { have, without } = choice
+  return get(`/api/houses/${houseId}/items/${itemId}/options?have=${have.join(',')}&without=${without.join(',')}`, signal)
 }
 
 export function getVendorDeals(houseId: string, signal: AbortSignal): Promise<VendorDeals | null> {

@@ -92,7 +92,7 @@ func TestOptions(t *testing.T) {
 		{"a reagent the visitor has is free", bolt, []int32{pearl},
 			[]string{"cord > auction 950.00", "bag > vendor 56.67", "vendor 40.00", "auction 38.00"}},
 		{"a chain, and never sold comes last", cloth, nil,
-			[]string{"bolt > bag > vendor 28.33", "auction 19.00", "vendor 13.00", "rag > asking 4750.00"}},
+			[]string{"bolt > bag > vendor 28.33", "bolt > vendor 20.00", "auction 19.00", "vendor 13.00", "rag > asking 4750.00"}},
 		{"a circle ends, and other recipes can't be made or sold", water, nil,
 			[]string{"air > auction 190.00", "auction 95.00"}},
 		{"nothing to do", 99, nil, nil},
@@ -118,5 +118,21 @@ func TestOptionsListWhatToBuy(t *testing.T) {
 	want := []Bought{{Ingredient: Ingredient{pearl, 2}, Purchase: Purchase{AuctionUnits: 2, AuctionCost: 900}}}
 	if !slices.Equal(cords, want) {
 		t.Errorf("pearls: got %+v, want %+v", cords, want)
+	}
+}
+
+func TestReagentUses(t *testing.T) {
+	// Pearls go in the cord. 99 isn't for sale, which stops water's cord.
+	for item, want := range map[int32][]ReagentUse{bolt: {{pearl, 1}}, water: {{99, 1}}, cloth: nil} {
+		m := testMarket()
+		if got := m.ReagentUses(item, m.Options(item)); !slices.Equal(got, want) {
+			t.Errorf("item %d: got %v, want %v", item, got, want)
+		}
+	}
+	// Twice in one option counts once, and the most used come first.
+	twice := Option{Crafts: []Craft{{Others: []Bought{{Ingredient: Ingredient{rag, 1}}}}, {Others: []Bought{{Ingredient: Ingredient{rag, 1}}, {Ingredient: Ingredient{air, 1}}}}}}
+	once := Option{Crafts: []Craft{{Others: []Bought{{Ingredient: Ingredient{air, 1}}, {Ingredient: Ingredient{thread, 1}}}}}}
+	if got, want := testMarket().ReagentUses(98, []Option{twice, once}), []ReagentUse{{air, 2}, {rag, 1}}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

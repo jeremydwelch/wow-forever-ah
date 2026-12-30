@@ -323,13 +323,14 @@ func (q *Queries) Professions(ctx context.Context) ([]ProfessionsRow, error) {
 
 const recipesFrom = `-- name: RecipesFrom :many
 WITH RECURSIVE made (item_id) AS (
-    SELECT $1::integer
+    SELECT $2::integer
     UNION -- not UNION ALL: some recipes go in circles
     SELECT r.crafted_item_id
     FROM made m
     JOIN catalog.recipe_reagents g ON g.item_id = m.item_id
     JOIN catalog.recipes r ON r.id = g.recipe_id
-    WHERE r.crafted_item_id IS NOT NULL
+    JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
+    WHERE r.crafted_item_id IS NOT NULL AND (t.profession_id = ANY($1::integer[])) IS NOT TRUE -- none if NULL
 )
 SELECT r.id, p.name AS profession, r.crafted_item_id::integer AS product_id,
        ((r.crafted_min + r.crafted_max) / 2)::bigint AS makes, (r.crafted_min <> r.crafted_max)::boolean AS makes_varies,
@@ -338,10 +339,15 @@ FROM catalog.recipes r
 JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
 JOIN catalog.professions p ON p.id = t.profession_id
 JOIN catalog.recipe_reagents g ON g.recipe_id = r.id
-WHERE r.crafted_item_id IS NOT NULL
+WHERE r.crafted_item_id IS NOT NULL AND (t.profession_id = ANY($1::integer[])) IS NOT TRUE
   AND r.id IN (SELECT u.recipe_id FROM catalog.recipe_reagents u JOIN made m ON m.item_id = u.item_id)
 ORDER BY r.id, g.item_id
 `
+
+type RecipesFromParams struct {
+	Without []int32
+	ItemID  int32
+}
 
 type RecipesFromRow struct {
 	ID          int32
@@ -354,9 +360,9 @@ type RecipesFromRow struct {
 }
 
 // A row for each reagent of each recipe that uses an item, or something made from
-// it in any number of steps. makes is as in SiteCrafts.
-func (q *Queries) RecipesFrom(ctx context.Context, itemID int32) ([]RecipesFromRow, error) {
-	rows, err := q.db.Query(ctx, recipesFrom, itemID)
+// it in any number of steps, leaving out some professions. makes is as in SiteCrafts.
+func (q *Queries) RecipesFrom(ctx context.Context, arg RecipesFromParams) ([]RecipesFromRow, error) {
+	rows, err := q.db.Query(ctx, recipesFrom, arg.Without, arg.ItemID)
 	if err != nil {
 		return nil, err
 	}

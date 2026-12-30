@@ -367,8 +367,11 @@ select {
 .uses {
   margin-bottom: 40px;
 }
+.uses .choice {
+  margin: 8px 0;
+}
 .uses fieldset {
-  margin: 20px 0;
+  margin: 12px 0 20px;
   padding: 12px 16px;
   border: 1px solid var(--rule);
   border-radius: 6px;

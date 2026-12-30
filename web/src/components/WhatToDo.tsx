@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
-import { getOptions } from '../api/client'
-import type { CraftStep, ItemBase, Option, OtherReagent } from '../api/types'
+import { getOptions, getProfessions } from '../api/client'
+import type { CraftStep, ItemBase, Option, OtherReagent, UsefulReagent } from '../api/types'
 import { formatCount, formatEvery, formatShare } from '../lib/format'
-import { bestOption, firstOptions, optionKey, parseHave, stepSums, ticksToShow, toggle, type StepSum } from '../lib/options'
+import { bestOption, firstOptions, optionKey, parseIds, stepSums, ticksToShow, toggle, usesTicked, type StepSum } from '../lib/options'
+import { describeProfessions, savedWithout, saveWithout } from '../lib/professions'
 import { describeSales } from '../lib/sales'
 import { describeSkill } from '../lib/skill'
 import { whereToBuy } from '../lib/sources'
@@ -17,10 +18,11 @@ export function WhatToDo({ item }: { item: ItemBase }) {
   const { houseId = '' } = useParams()
   const [params, setParams] = useSearchParams()
   const { state } = useLocation() // kept, for the way back to the list
-  const have = parseHave(params.get('have')) // in the address, so Back keeps the ticks
+  const have = parseIds(params.get('have')) // in the address, so Back keeps the ticks
+  const [without, setWithout] = useState(savedWithout) // the same for every item
   const { data, error } = useQuery({
-    queryKey: ['options', houseId, item.id, have],
-    queryFn: ({ signal }) => getOptions(houseId, item.id, have, signal),
+    queryKey: ['options', houseId, item.id, have, without],
+    queryFn: ({ signal }) => getOptions(houseId, item.id, { have, without }, signal),
     placeholderData: keepPreviousData, // no flash when a tick changes the order
   })
 
@@ -29,6 +31,12 @@ export function WhatToDo({ item }: { item: ItemBase }) {
     next.set('have', toggle(have, id).join(','))
     if (!next.get('have')) next.delete('have')
     setParams(next, { replace: true, state, preventScrollReset: true })
+  }
+
+  function switchProfession(id: number) {
+    const next = toggle(without, id)
+    setWithout(next)
+    saveWithout(next)
   }
 
   if (error) return <p role="alert">What to do with this item didn't load. Try again in a minute.</p>
@@ -41,6 +49,7 @@ export function WhatToDo({ item }: { item: ItemBase }) {
       ) : (
         <>
           <Best item={item} option={bestOption(data.options)} />
+          <Professions without={without} toggle={switchProfession} />
           {data.reagents.length > 0 && <Ticks reagents={data.reagents} have={have} tick={tick} />}
           <OptionList item={item} options={data.options} />
           {data.unpriced > 0 && (
@@ -84,10 +93,41 @@ function describeSale(option: Option): string {
   return option.vendor ? 'Vendors buy any number' : describeSales(option)
 }
 
+interface ProfessionsProps {
+  without: number[]
+  toggle: (id: number) => void
+}
+
+function Professions({ without, toggle }: ProfessionsProps) {
+  const { data } = useQuery({
+    queryKey: ['professions'],
+    queryFn: ({ signal }) => getProfessions(signal),
+  })
+  if (!data) return null // the options still work without it
+  return (
+    <details className="choice">
+      <summary>Recipes from {describeProfessions(data, without)}</summary>
+      <Checkboxes>
+        {data.map((p) => (
+          <label key={p.id}>
+            <input type="checkbox" checked={!without.includes(p.id)} onChange={() => toggle(p.id)} />
+            {p.name}
+          </label>
+        ))}
+      </Checkboxes>
+      <p className="note">Turn off what you can't do. This browser remembers it for every item.</p>
+    </details>
+  )
+}
+
+function Checkboxes({ children }: { children: ReactNode }) {
+  return <div className="ticks">{children}</div>
+}
+
 const FEW_TICKS = 8 // no need to search these
 
 interface TicksProps {
-  reagents: ItemBase[]
+  reagents: UsefulReagent[]
   have: number[]
   tick: (id: number) => void
 }
@@ -98,7 +138,7 @@ function Ticks({ reagents, have, tick }: TicksProps) {
   return (
     <fieldset>
       <legend>Tick what you already have, and it counts as free</legend>
-      {reagents.length > FEW_TICKS && (
+      {(reagents.length > FEW_TICKS || reagents.some((r) => r.uses === 0)) && (
         <input
           type="search"
           aria-label="Find a reagent"
@@ -107,17 +147,23 @@ function Ticks({ reagents, have, tick }: TicksProps) {
           onChange={(e) => setText(e.target.value)}
         />
       )}
-      <div className="ticks">
+      <Checkboxes>
         {shown.map((reagent) => (
           <label key={reagent.id}>
             <input type="checkbox" checked={have.includes(reagent.id)} onChange={() => tick(reagent.id)} />
             <ItemName item={reagent} />
+            <span className="note">{describeUses(reagent.uses)}</span>
           </label>
         ))}
-        {shown.length === 0 && <span className="note">No reagent has that name.</span>}
-      </div>
+        {shown.length === 0 && <span className="note">{text.trim() ? 'No reagent has that name.' : 'No option needs any of them.'}</span>}
+      </Checkboxes>
     </fieldset>
   )
+}
+
+function describeUses(uses: number): string {
+  if (uses === 0) return 'in no option'
+  return `in ${formatCount(uses)} ${uses === 1 ? 'option' : 'options'}`
 }
 
 function OptionList({ item, options }: { item: ItemBase; options: Option[] }) {
@@ -173,6 +219,7 @@ function describeOption(option: Option): string {
     if (vendor) parts.push('Sell it to a vendor')
   }
   if (!vendor || crafts.length === 0) parts.push(describeSale(option))
+  if (usesTicked(option)) parts.push('Uses what you have')
   return parts.join('. ')
 }
 

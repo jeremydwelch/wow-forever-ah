@@ -17,7 +17,7 @@ import (
 const (
 	minSearch = 2 // characters; web/src/pages/SearchPage.tsx has the same limit
 	maxSearch = 100
-	maxHave   = 500 // the item with the most reagents to tick has 257
+	maxIDs    = 500 // the item with the most reagents to tick has 257
 )
 
 // Data is where the answers come from: *store.Site, or a fake in tests.
@@ -26,7 +26,7 @@ type Data interface {
 	Search(ctx context.Context, houseID int32, text string) ([]store.ItemSummary, error)
 	Item(ctx context.Context, houseID, itemID int32) (*store.ItemDetail, error)
 	Sources(ctx context.Context, houseID, itemID int32) (*store.Sources, error)
-	Options(ctx context.Context, houseID, itemID int32, have []int32) (*store.Options, error)
+	Options(ctx context.Context, houseID, itemID int32, have, without []int32) (*store.Options, error)
 	VendorDeals(ctx context.Context, houseID int32) (*store.VendorDeals, error)
 	Tooltip(ctx context.Context, itemID int32) (*store.Tooltip, error)
 	Professions(ctx context.Context) ([]store.Profession, error)
@@ -68,11 +68,15 @@ func New(data Data, log *slog.Logger) http.Handler {
 		if err != nil {
 			return nil, err
 		}
-		have, err := haveItems(r)
+		have, err := idList(r, "have")
 		if err != nil {
 			return nil, err
 		}
-		return data.Options(r.Context(), house, item, have)
+		without, err := idList(r, "without")
+		if err != nil {
+			return nil, err
+		}
+		return data.Options(r.Context(), house, item, have, without)
 	})
 	handle("GET /api/houses/{house}/vendor-deals", func(r *http.Request) (any, error) {
 		house, err := pathID(r, "house")
@@ -123,21 +127,21 @@ func houseAndID(r *http.Request, name string) (house, id int32, err error) {
 	return house, id, err
 }
 
-// haveItems reads the reagents the visitor has, such as ?have=2320,2589.
-func haveItems(r *http.Request) ([]int32, error) {
-	text := r.URL.Query().Get("have")
+// idList reads IDs from the address, such as ?have=2320,2589.
+func idList(r *http.Request, name string) ([]int32, error) {
+	text := r.URL.Query().Get(name)
 	if text == "" {
 		return nil, nil
 	}
 	parts := strings.Split(text, ",")
-	if len(parts) > maxHave {
-		return nil, errBadRequest("have must be at most " + strconv.Itoa(maxHave) + " item IDs")
+	if len(parts) > maxIDs {
+		return nil, errBadRequest(name + " must be at most " + strconv.Itoa(maxIDs) + " IDs")
 	}
 	out := make([]int32, len(parts))
 	for i, p := range parts {
 		id, err := strconv.ParseInt(p, 10, 32)
 		if err != nil || id < 1 {
-			return nil, errBadRequest("have must be item IDs with commas between them")
+			return nil, errBadRequest(name + " must be IDs with commas between them")
 		}
 		out[i] = int32(id)
 	}
