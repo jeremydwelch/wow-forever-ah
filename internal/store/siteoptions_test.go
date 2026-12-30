@@ -55,9 +55,9 @@ func TestOptions(t *testing.T) {
 		have, without []int32
 		want          string
 	}{
-		{"a chain, and a reagent that isn't for sale", nil, nil, `{"options":[` + vendor + `,` + bag + `,` + auction + `],"unpriced":1,` + reagents},
-		{"without the profession", nil, []int32{1}, `{"options":[` + vendor + `,` + auction + `],"unpriced":0,"reagents":[]}`},
-		{"the visitor has the reagent", []int32{503}, nil, `{"options":[` + vendor + `,` + pearlBag + `,` + bag + `,` + auction + `],"unpriced":0,` + reagents},
+		{"a chain, and a reagent that isn't for sale", nil, nil, `{"options":[` + vendor + `,` + bag + `,` + auction + `],"more":0,"unpriced":1,` + reagents},
+		{"without the profession", nil, []int32{1}, `{"options":[` + vendor + `,` + auction + `],"more":0,"unpriced":0,"reagents":[]}`},
+		{"the visitor has the reagent, which makes a better way to the bag", []int32{503}, nil, `{"options":[` + vendor + `,` + pearlBag + `,` + auction + `],"more":0,"unpriced":0,` + reagents},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := site.Options(t.Context(), 114, 500, tt.have, tt.without)

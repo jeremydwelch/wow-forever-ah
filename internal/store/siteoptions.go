@@ -13,9 +13,13 @@ import (
 	"github.com/jeremydwelch/wow-forever-ah/internal/store/db"
 )
 
+// maxOptions is how many options the site gets: leather leads to over 600 things.
+const maxOptions = 100
+
 // Options is what to do with an item: sell it, or craft it into something else.
 type Options struct {
 	Options  []Option        `json:"options"`  // most earned first, but those with only an asking price last
+	More     int             `json:"more"`     // options left out because there are too many
 	Unpriced int             `json:"unpriced"` // more recipes that use the item, but can't be made or sold now
 	Reagents []UsefulReagent `json:"reagents"` // what the recipes need besides the item and vendors don't sell, most used first
 }
@@ -96,16 +100,21 @@ func (s *Site) Options(ctx context.Context, houseID, itemID int32, have, without
 	market := analysis.Market{
 		Trades: data.trades(markets), Uses: data.uses(), Have: map[int32]bool{}, CutPercent: analysis.CutPercent(faction),
 	}
-	found := market.Options(itemID)
+	all := market.Options(itemID)
+	found := analysis.Top(all, maxOptions)
 	// Ranked as if the visitor had none, so that ticking one doesn't move the others.
 	uses := market.ReagentUses(itemID, found)
 	if len(have) > 0 {
 		for _, id := range have {
 			market.Have[id] = true
 		}
-		found = market.Options(itemID)
+		all = market.Options(itemID)
+		found = analysis.Top(all, maxOptions)
 	}
-	return &Options{Options: data.options(itemID, found), Unpriced: unpriced(itemID, market.Uses[itemID], found), Reagents: data.reagents(itemID, uses)}, nil
+	return &Options{
+		Options: data.options(itemID, found), More: len(all) - len(found),
+		Unpriced: len(market.Blocked(itemID)), Reagents: data.reagents(itemID, uses),
+	}, nil
 }
 
 // optionData reads the recipes an item leads to, and their items.
@@ -254,16 +263,4 @@ func (d optionData) others(bought []analysis.Bought) []OtherReagent {
 		}
 	}
 	return out
-}
-
-// unpriced counts the recipes that no option starts with, except any that only
-// make the item again.
-func unpriced(itemID int32, recipes []analysis.Recipe, options []analysis.Option) int {
-	n := 0
-	for _, r := range analysis.Unused(recipes, options) {
-		if r.Product != itemID {
-			n++
-		}
-	}
-	return n
 }

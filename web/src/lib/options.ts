@@ -1,6 +1,6 @@
 import type { CraftStep, ItemBase, Option, UsefulReagent } from '../api/types'
 
-const FIRST_OPTIONS = 5
+const FIRST_OPTIONS = 10
 const FIRST_TICKS = 8
 
 // Saved IDs, such as "2320,2589". Anything else in the text is left out.
@@ -64,4 +64,31 @@ export function stepSums(item: ItemBase, { crafts, afterCut }: Option): StepSum[
     sums.unshift({ step, from: crafts[i - 1]?.product ?? item, earned, left, each: worth })
   }
   return sums
+}
+
+// The fewest whole crafts that use up everything the steps make.
+export interface Batch {
+  uses: number // units of the item
+  makes: number // units of what's sold
+  varies: boolean // makes is an average
+  earned: number // in copper
+}
+
+// Null if there's nothing to craft.
+export function batchOf(item: ItemBase, option: Option): Batch | null {
+  const [first, ...rest] = option.crafts
+  if (!first) return null
+  let uses = first.uses
+  let makes = first.makes
+  for (const step of rest) {
+    const times = step.uses / commonDivisor(makes, step.uses) // so that the next step has no part crafts
+    uses *= times
+    makes = ((makes * times) / step.uses) * step.makes
+  }
+  const each = stepSums(item, option)[0]!.each // not rounded, unlike option.each
+  return { uses, makes, varies: option.crafts.some((step) => step.varies), earned: each * uses }
+}
+
+function commonDivisor(a: number, b: number): number {
+  return b === 0 ? a : commonDivisor(b, a % b)
 }

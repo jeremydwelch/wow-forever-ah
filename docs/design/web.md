@@ -25,13 +25,15 @@ The header has two rows of buttons, faction and ruleset, which together pick the
   the most for each one, and lists the rest (`src/components/WhatToDo.tsx`). The ticked
   reagents are in the address (`?have=`), so Back keeps them. Professions you turn off are
   kept in localStorage, for every item.
-  - Each recipe can be sold at once ("smelt it, sell the bar") or crafted further if that
-    earns more.
+  - Everything that can be made from the item is listed once, through any number of steps, by
+    the way that earns the most.
   - Reagents are listed by how many options need them. Those in no option only show in a
     search: they rarely change anything.
   - An option with no sales in 14 days is grey, last, and never recommended.
   - Units sold are shown but don't change the order until there's a
     [confidence rating](../briefs.md#catching-up).
+  - It assumes you have enough of the item. Each option says how many it takes and what
+    that earns, for the fewest crafts that leave nothing over.
   - Each step's reagents are priced for one craft. A ticked reagent counts as free even if
     selling it would earn more.
 - **Plain CSS** in one file, light and dark.

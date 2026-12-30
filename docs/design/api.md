@@ -25,8 +25,8 @@ Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
   `internal/catalog/cooldowns.json`. The skill to learn a recipe comes
   from `internal/catalog/recipe_skills.json`, where some are estimates.
 - **Options** are worked out on each request by `analysis.Market.Options`, from the house's
-  current prices and what its items were worth. Each recipe can be sold at once or
-  crafted further. The `reagents` in the answer are the ones a visitor might have already,
+  current prices and what its items were worth. There's one for each thing that
+  can be made from the item, however many steps it takes, up to 100. The `reagents` in the answer are the ones a visitor might have already,
   most used first.
 - **History** leaves out hours and days without data. 0 units means none were listed.
 - **Password:** until launch, everything but `POST /api/login` answers 401 without the

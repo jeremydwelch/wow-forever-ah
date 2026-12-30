@@ -4,7 +4,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { getOptions, getProfessions } from '../api/client'
 import type { CraftStep, ItemBase, Option, OtherReagent, UsefulReagent } from '../api/types'
 import { formatCount, formatEvery, formatShare } from '../lib/format'
-import { bestOption, firstOptions, optionKey, parseIds, stepSums, ticksToShow, toggle, usesTicked, type StepSum } from '../lib/options'
+import { batchOf, bestOption, firstOptions, optionKey, parseIds, stepSums, ticksToShow, toggle, usesTicked, type StepSum } from '../lib/options'
 import { describeProfessions, savedWithout, saveWithout } from '../lib/professions'
 import { describeSales } from '../lib/sales'
 import { describeSkill } from '../lib/skill'
@@ -52,6 +52,9 @@ export function WhatToDo({ item }: { item: ItemBase }) {
           <Professions without={without} toggle={switchProfession} />
           {data.reagents.length > 0 && <Ticks reagents={data.reagents} have={have} tick={tick} />}
           <OptionList item={item} options={data.options} />
+          {data.more > 0 && (
+            <p className="note">{formatCount(data.more)} more aren't listed: they earn less, or haven't sold lately.</p>
+          )}
           {data.unpriced > 0 && (
             <p className="note">
               {formatCount(data.unpriced)} {data.unpriced === 1 ? 'recipe is' : 'recipes are'} left out, because a reagent isn't for
@@ -73,7 +76,8 @@ function Best({ item, option }: { item: ItemBase; option: Option | null }) {
         {option.crafts.length > 0 && (option.vendor ? ', and sell it to a vendor' : ', and sell it at auction')}
       </p>
       <p>
-        Earns <strong>{formatShare(option.each)}</strong> for each {item.name}. {describeSale(option)}.
+        Earns <strong>{formatShare(option.each)}</strong> for each {item.name}. {describeAmount(item, option)}
+        {describeSale(option)}.
       </p>
     </>
   )
@@ -87,6 +91,13 @@ function Title({ option }: { option: Option }) {
       Make <ItemName item={last.product} />
     </>
   )
+}
+
+// How many of the item an option takes, such as "Takes 6 Linen Cloth to make 1. ".
+function describeAmount(item: ItemBase, option: Option): string {
+  const batch = batchOf(item, option)
+  if (!batch) return ''
+  return `Takes ${formatCount(batch.uses)} ${item.name} to make ${batch.varies ? 'about ' : ''}${formatCount(batch.makes)}. `
 }
 
 function describeSale(option: Option): string {
@@ -172,7 +183,7 @@ function OptionList({ item, options }: { item: ItemBase; options: Option[] }) {
   return (
     <>
       <p className="note">
-        Every option, most earned for each {item.name} first. The item itself counts as free. The auction house's cut is taken off, but
+        Every option, most earned for each {item.name} first. The item itself counts as free, and you're assumed to have enough. The auction house's cut is taken off, but
         not the deposit, which you get back if it sells.
       </p>
       <ul className="crafts">
@@ -191,6 +202,7 @@ function OptionList({ item, options }: { item: ItemBase; options: Option[] }) {
 
 function OptionRow({ item, option }: { item: ItemBase; option: Option }) {
   const [open, setOpen] = useState(false)
+  const batch = batchOf(item, option)
   return (
     <li className={option.asking ? 'unsure' : undefined}>
       <details onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -200,9 +212,16 @@ function OptionRow({ item, option }: { item: ItemBase; option: Option }) {
             <span>
               <Title option={option} />
             </span>
-            <span className="note">{describeOption(option)}</span>
+            <span className="note">{describeAmount(item, option) + describeOption(option)}</span>
           </span>
-          <span className="price">{formatShare(option.each)}</span>
+          <span className="price">
+            {formatShare(option.each)}
+            {batch && batch.uses > 1 && (
+              <span className="note">
+                {formatShare(batch.earned)} for {formatCount(batch.uses)}
+              </span>
+            )}
+          </span>
         </summary>
         {open && <Breakdown item={item} option={option} />}
       </details>
