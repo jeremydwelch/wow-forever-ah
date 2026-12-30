@@ -15,10 +15,6 @@ Do first. One [brief](docs/briefs.md#crafting-profit) covers all of these; the l
 - site: remember my professions in the browser, and show only their recipes
 - site: the item page lists the recipes that make and use the item
 
-### Item tooltips
-
-- api + site: show an item's tooltip from `catalog.items.preview`, on hover or focus in lists and in full on the item page; say when random bonus stats are missing
-
 ### Depth pricing
 
 [Brief](docs/briefs.md#depth-pricing).
@@ -30,7 +26,8 @@ Do first. One [brief](docs/briefs.md#crafting-profit) covers all of these; the l
 
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
-- analyzer: once the recorded facts are released, reprocess all raw data by about 2027-01-20, so older days get sales and those facts; after that, a day is lost for each day late
+- analyzer: start no new backlog work after 12 minutes instead of 15, because runs that also update many worths hit the 25-minute limit
+- analyzer: then reprocess 2026-12-02 to 12-28 in production by about 2027-01-20, because at least 26 days rebuilt before the release that records them lack depth, undercuts and endings; after that, a day is lost for each day late
 - analysis: flip deals (needs the deposit formula)
 - analyzer: sales in hours, once a screen shows them
 
@@ -48,12 +45,10 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 
 Features and ideas. When one is ready, break it into tasks above.
 
-- Google Cloud setup (by hand): project, billing budget + alerts, region
-- Google Cloud hosting ([design](docs/design/hosting.md)): Cloud SQL, jobs + Scheduler, api, Firebase, deploy workflow
 - Phase 1 wrap-up: check its acceptance criteria in PLAN.md, list what's missing
-- API + web v1 (Phase 3), after the MVP: deals, status page, admin area
+- Rest of the site (Phase 3): flip deals, status page, admin area
 - Name item variants ("of the Bear"): the API gives only bonus numbers
-- Go public (Phase 5): domain on Cloudflare, attribution, privacy policy ([brief](docs/briefs.md#privacy-policy))
+- Go public (Phase 5): Firebase Hosting in front, a tested backup restore, uptime check, rate limiting, privacy policy ([brief](docs/briefs.md#privacy-policy)), then drop the password
 - Nightly Blizzard API smoke test in Actions, with its own API client
 - Alert when houses stop updating: runs still succeed, so nothing is sent today
 - Backtest flip signals (Phase 6)

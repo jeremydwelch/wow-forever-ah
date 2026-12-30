@@ -118,8 +118,7 @@ It must serve only our own site: the API terms don't allow a public data API.
 
 1. Agree on this plan.
 2. Facts: hourly and daily prices, quantities and the price ladder.
-3. Sales guesses, once listing lifetimes are measured (possible from about
-   2026-12-30, [steps](../../OWNER_TASKS.md#pc)).
+3. Sales guesses, from [measured listing lifetimes](../discovery.md#how-long-listings-last-2026-12-29).
 4. Market value, from sales.
 5. A first page: search an item, see its worth, current price and history.
 6. Crafting. Flips, once the deposit formula is known.
