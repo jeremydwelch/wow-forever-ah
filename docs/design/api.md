@@ -11,6 +11,7 @@ Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
 | `GET /api/houses/{id}/items?search=` | Search results with small graphs |
 | `GET /api/houses/{id}/items/{itemId}` | Everything on the item page |
 | `GET /api/houses/{id}/items/{itemId}/sources` | How to get an item besides auction: a vendor's price, and recipes with the cost of each reagent |
+| `GET /api/houses/{id}/items/{itemId}/options?have=` | What to do with the item, most earned first: vendor, auction or craft. `have` lists reagents that cost nothing |
 | `GET /api/houses/{id}/vendor-deals` | Items listed for at least 5 copper less than a vendor pays |
 | `GET /api/professions` | Professions that make items |
 | `GET /api/houses/{id}/professions/{professionId}/crafts` | What a profession's recipes earn, and where to buy each reagent |
@@ -23,6 +24,9 @@ Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
   one craft, with the same code, from current prices. Cooldowns come from
   `internal/catalog/cooldowns.json`. The skill to learn a recipe comes
   from `internal/catalog/recipe_skills.json`, where some are estimates.
+- **Options** are worked out on each request by `analysis.Market.Options`, from the house's
+  current prices and what its items were worth. The `reagents` in the answer are the ones a
+  visitor might have already.
 - **History** leaves out hours and days without data. 0 units means none were listed.
 - **Password:** until launch, everything but `POST /api/login` answers 401 without the
   session cookie, which login sets for 90 days. The cookie is derived from the password

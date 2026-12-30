@@ -125,8 +125,8 @@ down 2026-12-30: check against the code before you start.
 - **"I have this":** a list of ticks at the top of the section, one for each reagent vendors
   don't sell. A ticked reagent costs 0 in every option, and the order and recommendation
   update.
-- **Where the sums go (built, `analysis.Market.Options`):** in Go, with the ticked items
-  sent in the request. One option for each recipe that uses the item, with the best use of
+- **Where the sums go (built, `analysis.Market.Options` and the
+  [`options` endpoint](design/api.md)):** in Go, with the ticked items sent in the request. One option for each recipe that uses the item, with the best use of
   what it makes. Each step's reagents are priced for one craft. Then the site and the crafting page share one set of rules.
 - **Size** (local catalog, 2026-12-30): half of the 582 reagents lead to 5 recipes or fewer,
   but some products are 8 steps away. Linen Cloth is used in 14 recipes and leads to 101, with 49

@@ -17,6 +17,7 @@ import (
 const (
 	minSearch = 2 // characters; web/src/pages/SearchPage.tsx has the same limit
 	maxSearch = 100
+	maxHave   = 500 // the item with the most reagents to tick has 257
 )
 
 // Data is where the answers come from: *store.Site, or a fake in tests.
@@ -25,6 +26,7 @@ type Data interface {
 	Search(ctx context.Context, houseID int32, text string) ([]store.ItemSummary, error)
 	Item(ctx context.Context, houseID, itemID int32) (*store.ItemDetail, error)
 	Sources(ctx context.Context, houseID, itemID int32) (*store.Sources, error)
+	Options(ctx context.Context, houseID, itemID int32, have []int32) (*store.Options, error)
 	VendorDeals(ctx context.Context, houseID int32) (*store.VendorDeals, error)
 	Tooltip(ctx context.Context, itemID int32) (*store.Tooltip, error)
 	Professions(ctx context.Context) ([]store.Profession, error)
@@ -59,19 +61,18 @@ func New(data Data, log *slog.Logger) http.Handler {
 		}
 		return data.Search(r.Context(), house, text)
 	})
-	handle("GET /api/houses/{house}/items/{item}", func(r *http.Request) (any, error) {
+	handle("GET /api/houses/{house}/items/{item}", inHouse("item", data.Item))
+	handle("GET /api/houses/{house}/items/{item}/sources", inHouse("item", data.Sources))
+	handle("GET /api/houses/{house}/items/{item}/options", func(r *http.Request) (any, error) {
 		house, item, err := houseAndID(r, "item")
 		if err != nil {
 			return nil, err
 		}
-		return data.Item(r.Context(), house, item)
-	})
-	handle("GET /api/houses/{house}/items/{item}/sources", func(r *http.Request) (any, error) {
-		house, item, err := houseAndID(r, "item")
+		have, err := haveItems(r)
 		if err != nil {
 			return nil, err
 		}
-		return data.Sources(r.Context(), house, item)
+		return data.Options(r.Context(), house, item, have)
 	})
 	handle("GET /api/houses/{house}/vendor-deals", func(r *http.Request) (any, error) {
 		house, err := pathID(r, "house")
@@ -90,13 +91,7 @@ func New(data Data, log *slog.Logger) http.Handler {
 	handle("GET /api/professions", func(r *http.Request) (any, error) {
 		return data.Professions(r.Context())
 	})
-	handle("GET /api/houses/{house}/professions/{profession}/crafts", func(r *http.Request) (any, error) {
-		house, profession, err := houseAndID(r, "profession")
-		if err != nil {
-			return nil, err
-		}
-		return data.Crafts(r.Context(), house, profession)
-	})
+	handle("GET /api/houses/{house}/professions/{profession}/crafts", inHouse("profession", data.Crafts))
 	return mux
 }
 
@@ -108,6 +103,17 @@ func pathID(r *http.Request, name string) (int32, error) {
 	return int32(id), nil
 }
 
+// inHouse answers with what get finds for the house and one more ID in the address.
+func inHouse[T any](name string, get func(ctx context.Context, house, id int32) (T, error)) func(r *http.Request) (any, error) {
+	return func(r *http.Request) (any, error) {
+		house, id, err := houseAndID(r, name)
+		if err != nil {
+			return nil, err
+		}
+		return get(r.Context(), house, id)
+	}
+}
+
 // houseAndID reads the house and one more ID from the address.
 func houseAndID(r *http.Request, name string) (house, id int32, err error) {
 	if house, err = pathID(r, "house"); err != nil {
@@ -115,6 +121,27 @@ func houseAndID(r *http.Request, name string) (house, id int32, err error) {
 	}
 	id, err = pathID(r, name)
 	return house, id, err
+}
+
+// haveItems reads the reagents the visitor has, such as ?have=2320,2589.
+func haveItems(r *http.Request) ([]int32, error) {
+	text := r.URL.Query().Get("have")
+	if text == "" {
+		return nil, nil
+	}
+	parts := strings.Split(text, ",")
+	if len(parts) > maxHave {
+		return nil, errBadRequest("have must be at most " + strconv.Itoa(maxHave) + " item IDs")
+	}
+	out := make([]int32, len(parts))
+	for i, p := range parts {
+		id, err := strconv.ParseInt(p, 10, 32)
+		if err != nil || id < 1 {
+			return nil, errBadRequest("have must be item IDs with commas between them")
+		}
+		out[i] = int32(id)
+	}
+	return out, nil
 }
 
 func searchText(r *http.Request) (string, error) {
