@@ -106,7 +106,17 @@ Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/leg
 
 ## Other
 - From the owner (2026-12-25): auctions last 2, 8 or 24 hours. The cut is 5%, or 15% at the neutral house (Blackwater), where the deposit is 5 times higher.
-- Deposit formula, still open: a deposit of **1s** seen when posting (2026-12-15; item and duration not recorded yet).
+- Deposit, approximate, from the owner (2026-12-30) and not yet checked in game: a share of
+  what a vendor pays for the whole stack, at least 1c. In code: `analysis.Deposit`. The seller gets it
+  back if the item sells, and loses it if not.
+
+  | House | 2 hours | 8 hours | 24 hours |
+  |---|---|---|---|
+  | Alliance, Horde | 5% | 20% | 60% |
+  | Blackwater | 25% | 100% | 300% |
+
+  Not known: how the game rounds, and whether the 1c minimum will change.
+- One to check it against: a deposit of **1s** seen when posting (2026-12-15; item and duration not recorded yet).
 
 ## Possible drop-rate sources (not evaluated, 2026-12-24)
 Blizzard's API has no drop rates or spawn locations. Community data that might fill the gap, to be checked in [this task](briefs.md#game-data-the-api-doesnt-have):

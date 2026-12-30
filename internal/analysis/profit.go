@@ -40,10 +40,12 @@ type Terms struct {
 	SharePercent int64 // how much of the market's sales one crafter gets
 }
 
+// neutral is the faction whose auction houses take a bigger cut and deposit.
+const neutral = "Blackwater"
+
 // CutPercent returns what the auction house keeps of a sale at a faction's houses.
-// Blackwater, the neutral one, keeps more.
 func CutPercent(faction string) int64 {
-	if faction == "Blackwater" {
+	if faction == neutral {
 		return 15
 	}
 	return 5

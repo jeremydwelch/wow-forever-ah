@@ -54,8 +54,7 @@ down 2026-12-30: check against the code before you start.
 
 ## Crafting profit
 
-- **Why:** the owner wants to know what to craft and sell. It comes before flips, which
-  wait for the deposit formula.
+- **Why:** the owner wants to know what to craft and sell. It comes before flips.
 - **Have:** recipes with reagents and crafted quantity (`catalog`), the vendor list, each
   item's 50 cheapest price steps (`derived.item_now`), worth and units sold in 14 days
   (`derived.market_values`).
@@ -64,7 +63,7 @@ down 2026-12-30: check against the code before you start.
   each further craft can cost a little more. Too few for sale means no cost, not a guess.
 - **Sale price (built, `analysis.ProfitOf`):** the lower of worth and the lowest listing
   now. Without worth, the lowest listing, labelled as an asking price. Then take off the
-  cut: 5%, or 15% at Blackwater. The deposit is left out until its formula is known, and
+  cut: 5%, or 15% at Blackwater. The deposit is left out, because a sale gives it back, and
   the page says so.
 - **Rank** by profit a day (built, same function): the profit on the crafts the market
   buys in a day, at that cost, leaving out crafts that would lose money. One crafter's
@@ -135,7 +134,8 @@ down 2026-12-30: check against the code before you start.
 - **Loops:** transmutes go in circles (Essence of Water → Air → Fire → Earth → Water), and one
   recipe turns a Goblin Mortar into a Goblin Mortar. An item can't appear twice in a chain.
 - **Later:** a confidence rating on everything sold at auction ([catching up](#catching-up)).
-- **Known limits:** the deposit is left out until its formula is known. A ticked reagent
+- **Known limits:** the deposit, lost if nothing sells, is left out until
+  there are [sell odds](#sell-odds). A ticked reagent
   counts as free even if selling it would earn more. The most profit may be on something that
   rarely sells, so show units sold a day. That doesn't change the order until there's a
   confidence rating. Recipes [missing a reagent](decisions.md) look too
@@ -158,7 +158,7 @@ Written 2026-12-30.
 
 | Missing | Used for | Where it might be |
 |---|---|---|
-| Deposit formula | flips, crafting profit | addon; [by hand](../OWNER_TASKS.md#in-game) for a first look |
+| Exact deposit formula ([approximate one](discovery.md#other)) | flips | addon; [by hand](../OWNER_TASKS.md#in-game) for a first look |
 | Skill to learn trainer recipes | the [skill filter](discovery.md#recipe-skill-and-cooldowns), which estimates it | addon, community |
 | What vendors sell | reagent costs ([hand-kept list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | addon, community |
 | Drop rates and where things drop | not planned yet | [community](discovery.md#possible-drop-rate-sources-not-evaluated-2026-12-24) |
@@ -222,7 +222,7 @@ Written 2026-12-30.
 - **Commodities:** hours to sell ≈ units below my price ÷ (units sold an hour − units
   newly listed below me an hour). Below zero, undercutters arrive faster than buyers.
 - **Then:** expected profit = chance to sell × price after the cut − cost at depth −
-  deposit × times listed. It ranks flips and replaces the 25% share in crafting.
+  deposit (`analysis.Deposit`) × times it doesn't sell. It ranks flips and replaces the 25% share in crafting.
 - **Risks:** a cancel-and-repost looks like a sale near the lowest price. Sales within
   one hour are never seen. 2-hour auctions are seen once or twice.
 - **Done when:** fitted on three weeks, it predicts the fourth, and the site shows
