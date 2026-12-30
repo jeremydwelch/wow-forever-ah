@@ -129,17 +129,22 @@ func (f Facts) Cost(n int64) (int64, bool) {
 	if n <= 0 {
 		return 0, false
 	}
-	var spent int64
-	left := n
-	for _, s := range f.Ladder {
-		take := min(left, s.Units)
-		spent += take * s.Price
-		left -= take
-		if left == 0 {
-			return divUp(spent, n), true
-		}
+	units, spent := takeCheapest(f.Ladder, n)
+	if units < n {
+		return 0, false
 	}
-	return 0, false
+	return divUp(spent, n), true
+}
+
+// takeCheapest takes up to n units from the cheapest steps, and returns how many
+// it got and what they cost in all.
+func takeCheapest(ladder []Step, n int64) (units, spent int64) {
+	for _, s := range ladder {
+		take := min(n-units, s.Units)
+		units += take
+		spent += take * s.Price
+	}
+	return units, spent
 }
 
 // divUp divides rounding up, so a price per unit is never shown as less than
