@@ -59,8 +59,9 @@ down 2026-12-30: check against the code before you start.
 - **Have:** recipes with reagents and crafted quantity (`catalog`), the vendor list, each
   item's 50 cheapest price steps (`derived.item_now`), worth and units sold in 14 days
   (`derived.market_values`).
-- **Cost:** for each reagent, the cheaper of its vendor price (vendor list only) and
-  buying the units needed up the price steps. So each further craft costs a little more.
+- **Cost (built, `analysis.BuyReagents`):** for each reagent, the units listed below its
+  vendor price (vendor list only), up the price steps, then the rest from the vendor. So
+  each further craft can cost a little more. Too few for sale means no cost, not a guess.
 - **Sale price:** the lower of worth and the lowest listing now. Without worth, the lowest
   listing, labelled as an asking price. Then take off the cut: 5%, or 15% at Blackwater.
   The deposit is left out until its formula is known, and the page says so.
