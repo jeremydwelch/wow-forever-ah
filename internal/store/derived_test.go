@@ -60,7 +60,7 @@ func TestDerivedPrivileges(t *testing.T) {
 		{store.RoleAnalyzer, `SELECT derived.ensure_partitions('2027-02-01', 2)`, ok},
 		{store.RoleAnalyzer, `SELECT derived.apply_retention()`, ok},
 
-		{store.RoleAPI, `SELECT count(*) FROM derived.item_now, derived.item_hours, derived.item_days, derived.house_hours, derived.house_days, derived.market_values, derived.worth_days`, ok},
+		{store.RoleAPI, `SELECT count(*) FROM derived.item_now, derived.item_hours, derived.item_days, derived.house_hours, derived.house_days, derived.market_values, derived.worth_days, derived.craft_profits`, ok},
 		{store.RoleAPI, `DELETE FROM derived.item_now`, denied},
 		{store.RoleAPI, `SELECT derived.apply_retention()`, denied},
 		{store.RoleScraper, `SELECT derived.ensure_partitions('2027-02-01', 1)`, denied},

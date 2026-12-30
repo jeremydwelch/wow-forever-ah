@@ -9,6 +9,45 @@ import (
 	"context"
 )
 
+// iteratorForInsertCraftProfits implements pgx.CopyFromSource.
+type iteratorForInsertCraftProfits struct {
+	rows                 []InsertCraftProfitsParams
+	skippedFirstNextCall bool
+}
+
+func (r *iteratorForInsertCraftProfits) Next() bool {
+	if len(r.rows) == 0 {
+		return false
+	}
+	if !r.skippedFirstNextCall {
+		r.skippedFirstNextCall = true
+		return true
+	}
+	r.rows = r.rows[1:]
+	return len(r.rows) > 0
+}
+
+func (r iteratorForInsertCraftProfits) Values() ([]interface{}, error) {
+	return []interface{}{
+		r.rows[0].ObservedAt,
+		r.rows[0].SalePrice,
+		r.rows[0].PerCraft,
+		r.rows[0].PerDay,
+		r.rows[0].RecipeID,
+		r.rows[0].Crafts,
+		r.rows[0].HouseKey,
+		r.rows[0].Asking,
+	}, nil
+}
+
+func (r iteratorForInsertCraftProfits) Err() error {
+	return nil
+}
+
+func (q *Queries) InsertCraftProfits(ctx context.Context, arg []InsertCraftProfitsParams) (int64, error) {
+	return q.db.CopyFrom(ctx, []string{"derived", "craft_profits"}, []string{"observed_at", "sale_price", "per_craft", "per_day", "recipe_id", "crafts", "house_key", "asking"}, &iteratorForInsertCraftProfits{rows: arg})
+}
+
 // iteratorForInsertItemDays implements pgx.CopyFromSource.
 type iteratorForInsertItemDays struct {
 	rows                 []InsertItemDaysParams

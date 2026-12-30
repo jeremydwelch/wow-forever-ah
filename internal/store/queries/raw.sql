@@ -1,5 +1,5 @@
 -- Queries against the raw schema. The analyzer (role ah_analyzer) runs HouseKeys,
--- HouseKey, LatestSnapshots, NewestSnapshotID, OpenListings, SnapshotListings,
+-- HouseFactions, HouseKey, LatestSnapshots, NewestSnapshotID, OpenListings, SnapshotListings,
 -- UsableSnapshots and ListingVersions; the scraper (role ah_scraper) runs
 -- OpenListings and the rest.
 
@@ -23,6 +23,9 @@ WHERE house_key = $1 AND kind = $2 AND valid_to_snapshot IS NULL;
 
 -- name: HouseKeys :many
 SELECT house_key FROM raw.houses WHERE region = $1 ORDER BY house_key;
+
+-- name: HouseFactions :many
+SELECT house_key, COALESCE(faction, '')::text AS faction FROM raw.houses WHERE region = $1;
 
 -- name: HouseKey :one
 SELECT house_key FROM raw.houses WHERE region = $1 AND house_id = $2;

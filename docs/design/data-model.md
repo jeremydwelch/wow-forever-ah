@@ -141,7 +141,13 @@ are commodities hasn't been counted.
   quantity was newly listed in the same hour, at the same price or lower.
 - **Partitions:** the analyzer calls `derived.ensure_partitions` and
   `derived.apply_retention`, which run as the owner, as for raw.
-- `derived.flip_deals` and `derived.craft_profits` come with those features.
+- **`craft_profits`** (house_key, recipe_id, observed_at, sale_price, asking, per_craft,
+  crafts, per_day) is what each recipe earns now, about 2,300 recipes a house at most.
+  - No row means the cost or the product's price isn't known, or the recipe makes no item.
+  - Only listings without bonus stats count. Crafted gear that always has random ones
+    (8 items on 2026-12-29) has no single price, so it gets no row.
+  - `asking` means nothing sold: `sale_price` is only the lowest listing.
+- `derived.flip_deals` comes with that feature.
 
 Catalog and app:
 - `catalog.items` (id, name, quality, class, subclass, icon_url, vendor_sell_price, purchase_price, purchase_quantity, is_commodity, preview, source_namespace, static_build, fetched_at), `catalog.professions`, `catalog.skill_tiers`, `catalog.recipes` (id, name, profession, skill tier, crafted_item_id, crafted_quantity), `catalog.recipe_reagents` (recipe_id, item_id, quantity); all tagged with the `static_build` they came from

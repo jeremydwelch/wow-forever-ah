@@ -109,6 +109,20 @@ func (r *Raw) HouseKeys(ctx context.Context) ([]int16, error) {
 	return r.q.HouseKeys(ctx, r.region)
 }
 
+// HouseFactions returns the faction of every house in the region, by house_key:
+// Alliance, Horde, Blackwater, or "" if it isn't known.
+func (r *Raw) HouseFactions(ctx context.Context) (map[int16]string, error) {
+	rows, err := r.q.HouseFactions(ctx, r.region)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int16]string, len(rows))
+	for _, h := range rows {
+		out[h.HouseKey] = h.Faction
+	}
+	return out, nil
+}
+
 // HouseKey returns the house_key of Blizzard's house ID, such as 114.
 func (r *Raw) HouseKey(ctx context.Context, houseID int64) (int16, error) {
 	id, err := toInt32(houseID, "house id")
