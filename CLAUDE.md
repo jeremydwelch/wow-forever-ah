@@ -96,6 +96,8 @@ their PC. When you're blocked on one, add a line there, under where it can be do
   minute. It uses `If-Modified-Since` (304 when unchanged).
 - About half of AH gear IDs 404 in `static-forever-us`; fall back to
   `static-classic1x-us`.
+- What a vendor pays is `catalog.items.vendor_pays`. The API's `sell_price` is wrong for
+  some items, and deposits use it.
 - Vendor reagents are a hand-kept list: `internal/catalog/vendor_items.json`.
   Unit vendor price = `purchase_price / purchase_quantity`.
 - Auctions last 2, 8 or 24 hours. The AH cut is 5%, or 15% at the neutral house
