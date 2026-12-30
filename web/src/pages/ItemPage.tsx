@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { getItem } from '../api/client'
 import type { ItemDetail, LadderStep, Variant } from '../api/types'
+import { ButtonGroup } from '../components/ButtonGroup'
 import { HistoryChart } from '../components/HistoryChart'
 import { ItemIcon, ItemName } from '../components/ItemIcon'
 import { WeekdayChart } from '../components/WeekdayChart'
@@ -143,27 +144,21 @@ function NowPrices({ item, variant }: { item: ItemDetail; variant: Variant }) {
 }
 
 const RANGES = [
-  { days: 1, label: '24 hours' },
-  { days: 7, label: '7 days' },
-  { days: 30, label: '30 days' },
+  { value: 1, label: '24 hours' },
+  { value: 7, label: '7 days' },
+  { value: 30, label: '30 days' },
 ]
 
 function History({ step, variant }: { step: 'hour' | 'day'; variant: Variant }) {
   const [days, setDays] = useState(7)
   const points = useMemo(() => toPoints(variant.history, step, days), [variant, step, days])
-  const ranges = step === 'hour' ? RANGES : RANGES.filter((r) => r.days > 1) // one point is no graph
+  const ranges = step === 'hour' ? RANGES : RANGES.filter((r) => r.value > 1) // one point is no graph
 
   return (
     <section>
       <div className="heading">
         <h2>Lowest price and units for sale</h2>
-        <div className="ranges" role="group" aria-label="Time range">
-          {ranges.map((r) => (
-            <button key={r.days} type="button" aria-pressed={r.days === days} onClick={() => setDays(r.days)}>
-              {r.label}
-            </button>
-          ))}
-        </div>
+        <ButtonGroup label="Time range" options={ranges} value={days} onPick={setDays} />
       </div>
       {points.length === 0 ? <p className="note">No history yet.</p> : <HistoryChart points={points} step={step} />}
       {points.length > 0 && <HistoryTable points={points} step={step} />}

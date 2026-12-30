@@ -81,8 +81,8 @@ their PC. When you're blocked on one, add a line there, under where it can be do
 ## Domain facts (don't re-derive)
 
 - WoW Forever has **no realms**, only rulesets; auction houses are
-  region-wide. The API doesn't map houses to rulesets. The owner plays
-  Normal Horde, house 114 (111/114/117 are Normal).
+  region-wide. The API doesn't map houses to rulesets: the owner's table is in
+  `web/src/lib/house.ts`. The owner plays Normal Horde, house 114.
 - Every house's data updates **hourly, all together**, at a minute that drifts
   (:32, later :15). The scraper runs on the hour, on purpose: don't chase the
   minute. It uses `If-Modified-Since` (304 when unchanged).
@@ -105,6 +105,7 @@ their PC. When you're blocked on one, add a line there, under where it can be do
 
 ## Secrets
 
+- The website's password is only in Secret Manager. Never write it in the repo.
 - Credentials live only in the git-ignored `.env` (mode 0600, see
   `.env.example`). Never commit, print or paste them.
 - **Cloud sessions have no Blizzard credentials and no production database.**

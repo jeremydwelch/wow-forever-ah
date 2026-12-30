@@ -7,6 +7,9 @@ The MVP has two screens:
 | `/houses/{houseId}?search=` | Matching items with lowest price, units and a small price graph |
 | `/houses/{houseId}/items/{itemId}` | Current prices, units at each price, price and units over time (hourly for commodities, daily for gear), and the average price by weekday |
 
+The header has two rows of buttons, faction and ruleset, which together pick the house
+(`src/lib/house.ts`). Hardcore's houses have been empty so far, so nothing is found there.
+
 `/` opens the last house used, kept in localStorage. The first time it's 114.
 
 - **React Router** picks the screen from the address. **TanStack Query** fetches data and
@@ -16,5 +19,5 @@ The MVP has two screens:
 - All requests are in `src/api/client.ts`, and the shapes they return in `src/api/types.ts`.
 - **Later:** deals, crafting (by profession, with cost breakdown), status (freshness per
   house), admin (token login, commands, settings, house labels).
-- **Production:** `npm run build` makes static files for Firebase Hosting, which also
-  forwards `/api/*` to the Cloud Run API.
+- **Password page:** shown instead of any screen while the API answers 401.
+- **Production:** the image holds the built files, and `cmd/api` serves them beside the API.

@@ -55,20 +55,25 @@ WHERE house_key = @house_key AND kind = @kind
 
 -- name: UsableSnapshots :many
 -- A house's ok snapshots observed at or after since, oldest first.
-SELECT id, kind, fetched_at, COALESCE(last_modified, fetched_at)::timestamptz AS observed_at
+SELECT id, kind, fetched_at, COALESCE(last_modified, fetched_at)::timestamptz AS observed_at, row_count
 FROM raw.snapshots
 WHERE house_key = @house_key AND status = 'ok' AND COALESCE(last_modified, fetched_at) >= @since::timestamptz
 ORDER BY fetched_at, id;
 
 -- name: ListingVersions :many
--- Every listing version that was open in some snapshot from first to last. The
--- times skip other days' partitions, as in SnapshotListings.
-SELECT listing_id, item_id, bonus_lists, quantity, unit_price, buyout, valid_from_snapshot, valid_to_snapshot
-FROM raw.listing_versions
-WHERE house_key = @house_key AND kind = @kind
-  AND observed_from >= @since::timestamptz AND observed_from <= @until::timestamptz
-  AND valid_from_snapshot <= @last_id::bigint
-  AND (valid_to_snapshot IS NULL OR valid_to_snapshot > @first_id::bigint);
+-- For each house and kind asked for, every listing version that was open in some
+-- snapshot from its first to its last. The arrays go together, one entry each.
+-- The times skip other days' partitions.
+SELECT v.house_key, v.kind, v.listing_id, v.item_id, v.bonus_lists, v.quantity, v.unit_price, v.buyout,
+       v.valid_from_snapshot, v.valid_to_snapshot
+FROM raw.listing_versions v
+JOIN (
+    SELECT unnest(@house_keys::smallint[]) AS house_key, unnest(@kinds::text[])::"char" AS kind,
+           unnest(@first_ids::bigint[]) AS first_id, unnest(@last_ids::bigint[]) AS last_id
+) w ON w.house_key = v.house_key AND w.kind = v.kind
+WHERE v.observed_from >= @since::timestamptz AND v.observed_from <= @until::timestamptz
+  AND v.valid_from_snapshot <= w.last_id
+  AND (v.valid_to_snapshot IS NULL OR v.valid_to_snapshot > w.first_id);
 
 -- name: RecentRowCounts :many
 -- Row counts of the latest snapshots, newest first, for the suspect check.

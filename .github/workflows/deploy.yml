@@ -1,7 +1,7 @@
 name: Deploy
 
 # Builds the image, runs the migrations with it and points the other Cloud Run
-# jobs at it, after approval. Started by release.yml once Terraform is done, or
+# jobs and the site at it, after approval. Started by release.yml once Terraform is done, or
 # by hand. Does nothing until GCP_DEPLOY_SA is set (docs/google-cloud-setup.md).
 
 on:
@@ -56,3 +56,5 @@ jobs:
           for job in $JOBS; do
             gcloud run jobs update "$job" --region "$REGION" --image "$DIGEST"
           done
+      - name: Update the site
+        run: gcloud run services update site --region "$REGION" --image "$DIGEST"

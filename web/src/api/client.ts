@@ -1,10 +1,14 @@
 // Every request the site makes.
 import type { House, ItemDetail, ItemSummary } from './types'
 
+// The visitor hasn't given the site's password, or it has changed.
+export class PasswordNeeded extends Error {}
+
 // The answer as JSON, or null if the API says there's no such thing.
 async function get<T>(path: string, signal: AbortSignal): Promise<T | null> {
   const response = await fetch(path, { signal })
   if (response.status === 404) return null
+  if (response.status === 401) throw new PasswordNeeded()
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`)
   return response.json()
 }
@@ -20,4 +24,13 @@ export async function searchItems(houseId: string, text: string, signal: AbortSi
 
 export function getItem(houseId: string, itemId: string, signal: AbortSignal): Promise<ItemDetail | null> {
   return get(`/api/houses/${houseId}/items/${itemId}`, signal)
+}
+
+// Whether the password was right. If so, the browser now has a cookie that
+// gets it past the password.
+export async function logIn(password: string): Promise<boolean> {
+  const response = await fetch('/api/login', { method: 'POST', body: JSON.stringify({ password }) })
+  if (response.status === 401) return false
+  if (!response.ok) throw new Error(`/api/login: HTTP ${response.status}`)
+  return true
 }

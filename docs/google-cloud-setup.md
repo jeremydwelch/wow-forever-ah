@@ -165,11 +165,19 @@ for name in BLIZZARD_CLIENT_ID BLIZZARD_CLIENT_SECRET; do
 done
 ```
 
+Set the website's password the same way. It starts as a random one, so until you
+do this nobody can get in. The repository is public: don't write the password in it.
+
+```sh
+read -rs SITE_PASSWORD    # type it, then Enter; it isn't shown
+printf %s "$SITE_PASSWORD" | gcloud secrets versions add site-password --data-file=- --project="$PROJECT_ID"
+```
+
 ## 8. Deploy
 
 The database has only a private address, so your PC can't reach it. The deploy
 workflow builds the image, runs `cmd/migrate` as a Cloud Run job, then gives the
-scraper, catalog and analyzer jobs the same image:
+scraper, catalog and analyzer jobs and the website the same image:
 
 ```sh
 gh workflow run deploy.yml --repo "$REPO" --ref main
@@ -202,8 +210,43 @@ so this doesn't wait for it:
 gcloud run jobs execute catalog --region "$REGION" --project "$PROJECT_ID"
 ```
 
+The website's address:
+
+```sh
+gcloud run services describe site --region "$REGION" --project "$PROJECT_ID" --format 'value(status.url)'
+```
+
+## 9. Connect the domain
+
+The site's address is `auctions.juiceboxapps.com`. Do this before approving the
+Terraform run that adds it: Google only maps a domain for an account that owns it.
+
+1. In [Search Console](https://search.google.com/search-console), add
+   `juiceboxapps.com` as a **Domain** property. Add the TXT record it shows in
+   Cloudflare (name `@`), then choose **Verify**. Keep the record: Google checks again.
+2. In that property, open **Settings → Users and permissions → Add user**. Add the
+   account below as an **Owner**, because Terraform creates the mapping as it:
+
+   ```sh
+   echo "terraform-apply@$PROJECT_ID.iam.gserviceaccount.com"
+   ```
+3. In Cloudflare, add a **CNAME** record: name `auctions`, target
+   `ghs.googlehosted.com`, **DNS only** (grey cloud). Cloudflare's proxy can stop
+   Google from issuing the certificate.
+
+After the apply, the certificate usually takes under an hour, but can take a day.
+Until then the new address shows a certificate error; the `run.app` one still works.
+Check it with:
+
+```sh
+gcloud beta run domain-mappings describe --domain auctions.juiceboxapps.com \
+  --region "$REGION" --project "$PROJECT_ID"
+```
+
 ## From now on
 
+- **Change the website's password:** add a version as in step 7, then run the deploy
+  workflow, because a running site keeps the old one. Everyone has to sign in again.
 - **Dashboard:** <https://console.cloud.google.com/monitoring/dashboards>, named
   "WoW Forever AH". Alerts are emailed when a job fails, when no scrape has
   succeeded for 2.5 hours, and when the database disk nears its limit.
@@ -243,4 +286,5 @@ gcloud run jobs execute catalog --region "$REGION" --project "$PROJECT_ID"
 | `Saved plan is stale` | Something else was applied since the plan: re-run the whole workflow |
 | `Error acquiring the state lock` | A run was cancelled mid-apply. Make sure none is running, then in `deploy/terraform/prod` run the step 3 `init` and `terraform force-unlock ID` with the ID shown |
 | A run on `main` stays pending | An earlier run is still waiting for approval: approve or reject it |
+| `Caller is not authorized to administer the domain` | `terraform-apply` isn't an owner of the domain in Search Console (step 9) |
 | Owner login fails after an interrupted apply | The stored and actual passwords may differ: rotate them (above) |

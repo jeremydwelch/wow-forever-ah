@@ -8,8 +8,8 @@ One region, `us-west1`.
 
 | Need | Service |
 |---|---|
-| Web (static files) | **Firebase Hosting**: CDN, free TLS on the custom domain, `/api/*` rewrite to Cloud Run |
-| API | **Cloud Run** service, scales to zero |
+| Website and API | One **Cloud Run** service, `site`, scales to zero, at most 2 instances. Behind a shared password until launch. At `auctions.juiceboxapps.com` through a Cloud Run domain mapping (a preview feature) |
+| At launch | **Firebase Hosting** in front: CDN, free TLS on the custom domain, `/api/*` rewrite to Cloud Run |
 | Scraper, analyzer, catalog, migrate | **Cloud Run Jobs** |
 | Schedules | **Cloud Scheduler**: scraper on the hour, analyzer at 20 past, catalog weekly |
 | Database | **Cloud SQL for PostgreSQL 17**, smallest shared-core, single zone, automated backups (7 days). Private address only, reached from Cloud Run through Direct VPC egress |
@@ -21,8 +21,8 @@ One region, `us-west1`.
 | Logs, alerts | **Cloud Logging / Monitoring**: failed job, stale data |
 | Cost | **Billing budget** with alerts, set up first |
 
-- **No load balancer.** Firebase Hosting serves the site and forwards `/api/*` to Cloud Run. Add the global load balancer (~$18/month) only for Cloud Armor, multi-region, or IAP in front of `/admin`.
-- **Cloudflare:** registrar and DNS only. Records are **DNS only (grey cloud)**: Firebase issues and renews its own certificates, and the Cloudflare proxy can break that. Domain ~$10/year.
+- **No load balancer.** At launch, Firebase Hosting serves the site and forwards `/api/*` to Cloud Run. Add the global load balancer (~$18/month) only for Cloud Armor, multi-region, or IAP in front of `/admin`.
+- **Cloudflare:** registrar and DNS only. Records are **DNS only (grey cloud)**: Google issues and renews the certificates, and the Cloudflare proxy can break that. Domain ~$10/year.
 - **No NAT gateway:** Cloud Run sends only private addresses through the VPC (`private-ranges-only`), so jobs still reach the Blizzard API directly.
 - **No bastion:** migrations run as a Cloud Run job. Add one (IAP tunnel, no public address) only if access from a laptop turns out to be needed.
 - **Rough cost:** Cloud SQL ~$20/month (instance + ~60 GB storage); everything else ~$0–5 within free tiers. Storage is the variable.
@@ -30,7 +30,7 @@ One region, `us-west1`.
 
 ## Local (Docker Compose)
 
-- `compose.yaml` services: `db` (`postgres:17`, named volume, healthcheck), `migrate` (one-shot goose, `depends_on: db healthy`), `scraper`, `catalog` (run-once job in the `jobs` profile: `make catalog`), `analyzer`, `api`, `web` (static build served locally).
+- `compose.yaml` services: `db` (`postgres:17`, named volume, healthcheck), `migrate` (one-shot goose, `depends_on: db healthy`), `scraper`, `catalog` (run-once job in the `jobs` profile: `make catalog`), `analyzer`, `api` (the built site and its API).
 - Secrets and `DATABASE_URL` in `.env` (git-ignored), with a committed `.env.example`.
 - Local: `docker compose up` gives the site at `http://localhost:8080`. Hot reload for web dev with `npm run dev` outside compose.
 
@@ -43,6 +43,6 @@ One region, `us-west1`.
   - **Web:** `npm ci`, typecheck, lint, Vitest, `vite build`.
   - To add: a migration up/down check, and an "OpenAPI → generated TS client is up to date" check (regenerate and fail on `git diff`).
 - **Tests never call Blizzard.** They use the scrubbed recorded payloads in `internal/blizzard/testdata/` and the synthetic market generator. Optional later: a nightly scheduled "API smoke test" workflow that uses repo secrets to confirm the endpoints still answer (secrets aren't exposed to fork PRs).
-- **`release.yml`:** on push to `main`, applies Terraform (`terraform.yml`), then deploys (`deploy.yml`), each after approval in the GitHub `production` environment and only if something changed. `deploy.yml` builds the Go image, pushes it to Artifact Registry tagged with the commit SHA, runs the `migrate` job, then updates the other Cloud Run jobs to the new image. By Phase 5 it also updates the API service, deploys the web build with `firebase deploy`, then checks `/api/v1/status`.
+- **`release.yml`:** on push to `main`, applies Terraform (`terraform.yml`), then deploys (`deploy.yml`), each after approval in the GitHub `production` environment and only if something changed. `deploy.yml` builds the Go image, pushes it to Artifact Registry tagged with the commit SHA, runs the `migrate` job, then updates the other Cloud Run jobs and the `site` service to the new image. At launch it also deploys the web build with `firebase deploy`.
 - **Dependabot:** GitHub Actions, Go modules and Terraform now; add `npm` (`/web`) and `docker`. **CodeQL** (free on public repos) for Go and TypeScript once there's code.
 - **Branch protection on `main`** once CI has real jobs: require PRs and passing CI; no force pushes.

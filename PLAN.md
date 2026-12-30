@@ -103,7 +103,7 @@ wow-forever-ah/
 - **Scraper bugs corrupt raw.** Raw is only as good as ingest. Mitigated by the round-trip reconstruction test, the 7-day payload files (replay ingest after a fix), and keeping the scraper's logic minimal (no interpretation).
 - **Long reprocess runs** over months of raw data could load a shared-core Cloud SQL instance. Run them with low priority, in chunks by house and month.
 - **Hosted-provider drift:** an extension or setting that only exists in the docker DB sneaks in. Mitigated by the no-extensions rule and the Phase 1 check against Cloud SQL.
-- **House↔ruleset mapping isn't in the API:** admin-confirmed `app.house_rulesets`, plus a "which ruleset is this?" note for visitors until all four are confirmed.
+- **House↔ruleset mapping isn't in the API:** the owner's table is in `web/src/lib/house.ts`. A new ruleset needs adding by hand.
 - **Single-zone Cloud SQL:** no HA. Accepted at this budget; backups are the safety net.
 - **Credential safety:** `.env` git-ignored, secrets never logged, admin token rotated if leaked.
 
@@ -111,10 +111,10 @@ wow-forever-ah/
 
 The numbers are referred to elsewhere: don't renumber.
 
-1. Which group is which ruleset? **B = Normal (confirmed).** A, C and D need players on PvP, Roleplay and Roleplay PvP. Needed for UI labels, not for scraping.
+1. ~~Which group is which ruleset?~~ **Answered by the owner** (2026-12-29): the table is in `web/src/lib/house.ts`.
 2. Deposit formula on Forever? (verify in game) Known from the owner: the cut is 5%, or 15% at Blackwater, where the deposit is 5 times higher.
 3. ~~Does `static-forever-us` serve items, media, professions and recipes?~~ **Yes** (Phase 0). Vendor-sold reagents: **decided**, a configurable list that starts from Classic's (see [discovery](docs/discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)). The Forever-only dyes, Sandpaper and Sulfuric Acid were checked in game: not vendor-sold.
 4. ~~What do Blizzard's API terms say?~~ **[Read](docs/discovery.md#blizzard-developer-api-terms-read-2026-12-15).** Still open: does the §2(r) 30-day limit cover anonymous auction data, and **aggregates** made from it (daily median/volume per item)? We keep daily stats without a limit meanwhile ([decision](docs/decisions.md)). Ask Blizzard (API forum or legal contact) before Phase 5.
-5. Project / site name and domain? (before Phase 5; **no Blizzard trademarks** such as WoW, Warcraft or Blizzard in the title or URL, §2(l))
+5. Site name? The address is **decided**: `auctions.juiceboxapps.com`. (before Phase 5; **no Blizzard trademarks** such as WoW, Warcraft or Blizzard in the title or URL, §2(l))
 6. Should any ads or donation link exist? Terms forbid paid tiers, donation interstitials before features, video ads before features and API data in ads. A plain, non-gating donation link isn't addressed; ads are risky. Default: none.
 7. Which license for the repo (e.g. MIT, Apache-2.0, AGPL-3.0 to keep hosted forks open, or none = all rights reserved)?

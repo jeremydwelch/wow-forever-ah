@@ -159,12 +159,12 @@ func TestSnapshotListingsSkipsOldDays(t *testing.T) {
 	recent := auction.Listing{ID: 2, ItemID: 2589, Quantity: 1, Buyout: p64(1), TimeLeft: 4}
 
 	ingestSnapshot(t, raw, key, base, []auction.Listing{old})
-	in := ingestSnapshot(t, raw, key, base.Add(72*time.Hour), []auction.Listing{old, recent})
-	past := ingestSnapshot(t, raw, key, base.Add(73*time.Hour), []auction.Listing{old, recent})
-	newest := ingestSnapshot(t, raw, key, base.Add(74*time.Hour), []auction.Listing{old, recent})
+	in := ingestSnapshot(t, raw, key, base.Add(30*time.Hour), []auction.Listing{old, recent})
+	past := ingestSnapshot(t, raw, key, base.Add(31*time.Hour), []auction.Listing{old, recent})
+	newest := ingestSnapshot(t, raw, key, base.Add(32*time.Hour), []auction.Listing{old, recent})
 
-	assertSnapshot(t, "72 h", rebuild(t, owner, key, in), []auction.Listing{old, recent})
-	assertSnapshot(t, "73 h", rebuild(t, owner, key, past), []auction.Listing{recent})
+	assertSnapshot(t, "30 h", rebuild(t, owner, key, in), []auction.Listing{old, recent})
+	assertSnapshot(t, "31 h", rebuild(t, owner, key, past), []auction.Listing{recent})
 	assertSnapshot(t, "newest", rebuild(t, owner, key, newest), []auction.Listing{old, recent}) // reads what's open, whatever its age
 }
 
