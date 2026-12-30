@@ -129,7 +129,6 @@ Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/leg
   |---|---|---|---|---|
   | 1 Linen Cloth | 13c | 1c | 2c | 7c |
   | 19 Wool Cloth | 6s 27c | 31c | 1s 25c | 3s 76c |
-
   | 1 Blinding Powder | 1s 25c | | | 75c |
 
   Vendors refuse Blinding Powder, so the deposit doesn't use
