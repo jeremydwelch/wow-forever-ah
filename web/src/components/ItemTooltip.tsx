@@ -69,7 +69,7 @@ export function ItemLink({ item, children, ...link }: LinkProps & { item: ItemBa
       >
         {children}
       </Link>
-      {open && <Floating id={id} item={item} anchor={anchor} close={close} />}
+      {open && <Floating id={id} item={item} anchor={anchor} />}
     </>
   )
 }
@@ -80,26 +80,25 @@ interface FloatingProps {
   id: string
   item: ItemBase
   anchor: RefObject<HTMLAnchorElement | null>
-  close: () => void
 }
 
-function Floating({ id, item, anchor, close }: FloatingProps) {
+function Floating({ id, item, anchor }: FloatingProps) {
   const tooltip = useTooltip(item.id)
   const box = useRef<HTMLDivElement>(null)
 
-  // Placed after it's drawn, because that's when its height is known.
+  // Placed after it's drawn, because that's when its height is known, and again
+  // on scroll: tabbing to a link below the window scrolls to it.
   useLayoutEffect(() => {
-    if (!box.current || !anchor.current) return
-    const row = anchor.current.getBoundingClientRect()
-    box.current.style.left = `${row.left + ICON_SPACE}px`
-    box.current.style.top = `${placeTop(row, box.current.offsetHeight, window.innerHeight)}px`
+    function place() {
+      if (!box.current || !anchor.current) return
+      const row = anchor.current.getBoundingClientRect()
+      box.current.style.left = `${row.left + ICON_SPACE}px`
+      box.current.style.top = `${placeTop(row, box.current.offsetHeight, window.innerHeight)}px`
+    }
+    place()
+    window.addEventListener('scroll', place, { passive: true })
+    return () => window.removeEventListener('scroll', place)
   }, [anchor, tooltip])
-
-  // It's fixed to the window, so scrolling would leave it behind.
-  useEffect(() => {
-    window.addEventListener('scroll', close, { passive: true })
-    return () => window.removeEventListener('scroll', close)
-  })
 
   return (
     <div ref={box} id={id} role="tooltip" className="floating">
