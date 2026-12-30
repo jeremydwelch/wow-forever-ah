@@ -38,6 +38,14 @@ This covers replies, docs, PRs, comments and code.
   rebase with `git rebase --onto origin/main <old-base>` after the base merges.
   When the owner asks for a change, open its PR without asking again. Merge only
   with the owner's permission.
+- **Open every PR as a draft** (`gh pr create --draft`). Mark it ready
+  (`gh pr ready`) once the work is finished, its description is current and CI passes.
+- **Then expect one review.** Marking a PR ready starts the `Claude review` workflow,
+  which comments within 30 minutes. Wait for it, then answer every inline comment in
+  its thread: fix it and name the commit, or say why not. Check each finding first,
+  as the reviewer can be wrong. Later pushes aren't reviewed again, and don't ask for
+  another review unless the owner wants one. What it looks for is in
+  `.github/review-instructions.md`.
 - **One job per service.** E.g. the catalog is split from the scraper. The scraper,
   catalog and analyzer are run-once jobs (`make scrape`, `make catalog`,
   `make analyze`), not services: no metrics, no healthz, they log a summary. All start
