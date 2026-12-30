@@ -19,15 +19,3 @@ is in [TASKS.md](TASKS.md).
 ## In game
 
 - Note the deposit for one item at each duration (2, 8 and 24 hours), with its vendor price and quantity. Needed for flip deals.
-
-## PC
-
-- Measure how long listings last. Copies a week of house 114's payload files, about 400 MB, and deletes them after. Paste the output to Claude. Needed before the sales rules are coded.
-
-  ```sh
-  mkdir -p data/lifetimes
-  gcloud storage cp -r "gs://$PROJECT_ID-payloads/us/114" data/lifetimes/
-  go run ./cmd/probe lifetimes -dir data/lifetimes/114/regular
-  go run ./cmd/probe lifetimes -dir data/lifetimes/114/commodities
-  rm -r data/lifetimes
-  ```

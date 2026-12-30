@@ -4,17 +4,18 @@ Context for tasks in [TASKS.md](../TASKS.md) that need more than one line. The P
 that finishes a task deletes its brief. Written 2026-12-24: check against the code
 before you start.
 
-## Measure listing lifetimes
+## Below vendor price
 
-- **Why:** the [sales rules](sales-inference.md) read an auction's duration (2, 8 or
-  24 hours) from the first `time_left` seen. The bands aren't verified: LONG may end at
-  8 or 12 h.
-- **First,** the owner runs `probe lifetimes` ([steps](../OWNER_TASKS.md#pc)) and
-  pastes its output. Expiry shows as a jump in `gone %` at an age; a band's limit
-  as the age where listings move to the next band. New
-  MEDIUM listings should be gone by 2 hours, LONG by 8 and VERY_LONG by 24.
-- **Done when:** `docs/sales-inference.md` states the measured values, and its rules
-  and examples, and the constants in `internal/analysis/sales.go`, match them.
+- **Why:** an item listed for less than a vendor pays is a sure profit: buy it, sell it
+  to any vendor. No market guess is needed.
+- **What:** for the chosen house, list items whose buyout per unit is at least 5 copper
+  (a setting) under the vendor's price. Show units, profit per unit and in total, and
+  how old the prices are; most total profit first.
+- **From:** `catalog.items.sell_price` against the steps of `item_now`'s ladder, which
+  count every unit cheap enough. It doesn't need sales. No AH cut: nothing is resold there.
+- **Check first:** that `sell_price` is right for gear with bonus lists, that 0 means
+  "can't be sold", and that it's per unit, not per stack.
+- **Limit:** data is up to an hour or two old, so the best ones may be gone.
 
 ## Directory rules
 

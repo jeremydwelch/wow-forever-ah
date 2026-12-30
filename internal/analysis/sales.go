@@ -11,7 +11,7 @@ import (
 // The rules here are explained in docs/sales-inference.md.
 
 // durations is how long an auction was posted for, by the time left when it was
-// first seen, if that was soon after it was posted. Not measured yet.
+// first seen, if that was soon after it was posted.
 var durations = map[int16]time.Duration{
 	1: 2 * time.Hour,  // SHORT
 	2: 2 * time.Hour,  // MEDIUM

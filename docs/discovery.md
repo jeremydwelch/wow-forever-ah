@@ -102,4 +102,20 @@ Blizzard's API has no drop rates or spawn locations. Community data that might f
 
 ## How long listings last (2026-12-29)
 
-From 60 hours of house 114's payload files, 2.8 million listings: the longest was seen for 24.76 hours, and none longer, so 24 hours is the maximum. The extra is the time between scrapes, up to 2 hours here. The `time_left` bands weren't measured ([brief](briefs.md#measure-listing-lifetimes)).
+From house 114's payload files.
+
+**The longest:** over 60 hours and 2.8 million listings, none was seen for longer than 24.76 hours. The extra is the time between scrapes, up to 2 hours here.
+
+**By first `time_left`,** from `probe lifetimes`, 48 hours of regular and 96 of commodities. Ages are hours since first seen, and a listing is up to an hour older than that:
+
+| First seen as | Lasts | Of those left, gone in the hour it expires | In an hour well before | Moves to the next band at |
+|---|---|---|---|---|
+| MEDIUM | 2 h | 96% regular, 85% commodities | | 1 h (SHORT) |
+| LONG | 8 h | 90%, 84% | 3 to 5% | 6 h (MEDIUM), 7 h (SHORT) |
+| VERY_LONG | 24 h | 84%, 79% | 2 to 3% | 12 h (LONG), 22 h (MEDIUM), 23 h (SHORT) |
+
+- Nearly all the rest are gone an hour later.
+- No new listing was first seen as SHORT.
+- 8-hour auctions are the most common: 56% of new regular listings, 57% of commodities.
+
+**With the publish times** (`last_modified`) instead of the fetch times, 95 to 99% go in the hour they can first expire, and the hour before shows no rise.

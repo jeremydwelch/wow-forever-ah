@@ -16,25 +16,19 @@ against a made-up market where the truth is known (`internal/markettest`).
 - Nobody's name is in the data, so a sale and a cancellation look the same.
 - Auctions are posted for 2, 8 or 24 hours (owner, 2026-12-25).
 
-**Not verified for Forever:**
+**Measured** on house 114, 2026-12-26 to 29 ([numbers](discovery.md#how-long-listings-last-2026-12-29)):
 
-- Time left: SHORT under 30 min, MEDIUM 30 min to 2 h, LONG 2 h to 8 or 12 h,
-  VERY_LONG above that. The rules work with either limit.
-- Commodity buyers always get the cheapest units first.
+- The durations are right. Of the listings still up when they could first expire, 95 to
+  99% are gone an hour later.
+- Time left: SHORT under 30 min, MEDIUM 30 min to 2 h, LONG 2 h to 12 h, VERY_LONG
+  above that.
+- The rules don't mistake expiries for sales: guessed sales don't rise in the hours just
+  before a listing can expire.
 
-The durations fit the mix of listings we saw (`docs/discovery.md`). With steady
-posting, no 2-hour auctions and LONG ending at 8 h, 30% of listings being 24-hour
-auctions gives:
+**Not verified:** commodity buyers always get the cheapest units first.
 
-| | VERY_LONG | LONG | MEDIUM | SHORT |
-|---|---|---|---|---|
-| Seen | 20% | 60% | 17% | 5% |
-| Predicted | 20% | 60% | 15% | 5% |
-
-That supports the durations but doesn't prove them.
-The rules are in code (`internal/analysis/sales.go`), with the durations as constants
-in one place, but the analyzer doesn't use them yet:
-[measure](briefs.md#measure-listing-lifetimes) first.
+The rules are in code (`internal/analysis/sales.go`), but the analyzer doesn't use them
+yet.
 
 ## Step 1: when does it expire?
 

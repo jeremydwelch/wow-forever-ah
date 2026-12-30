@@ -8,17 +8,14 @@ What only the owner can do is in [OWNER_TASKS.md](OWNER_TASKS.md).
 
 One PR each. The PR that finishes a task deletes its line, and its brief.
 
-### Before the analyzer
-
-- probe: measure listing lifetimes and `time_left` bands from payload files ([brief](docs/briefs.md#measure-listing-lifetimes))
-
 ### Analyzer v1
 
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
-- analyzer: sales in hours and days, after the lifetimes are measured, then reprocess all raw data; from about 2027-01-21 the oldest days are lost
+- analyzer: sales in hours and days, then reprocess all raw data; from about 2027-01-21 the oldest days are lost
 - analyzer: `market_values`, the median sale price over 14 days
 - analysis: flip deals (needs the deposit formula)
+- api + web: items listed below what a vendor pays ([brief](docs/briefs.md#below-vendor-price))
 
 ### After Analyzer v1
 
