@@ -10,11 +10,10 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 ### Crafting
 
-Do first. One [brief](docs/briefs.md#crafting-profit) covers all of these; the last PR deletes it.
+Do first. [Brief](docs/briefs.md#crafting-profit), which the last task in this file also uses.
 
 - fix: every profession on the crafting page says "We can't work out a profit for any of these recipes here right now" ([what we know](docs/briefs.md#crafting-page-is-empty))
 - catalog: replace the estimated recipe skills with what trainers ask ([what we know](docs/discovery.md#recipe-skill-and-cooldowns))
-- site: remember my professions in the browser, and show only their recipes
 - site: the item page lists the recipes that make and use the item
 
 ### Depth pricing
@@ -49,6 +48,7 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 - scraper: store every ruleset's name and status ([brief](docs/briefs.md#ruleset-names))
 - store: remove the `snapshot_ingested` notification, which nothing listens to
 - go: share the duplicated `sleep` and integer-narrowing helpers
+- site: remember my professions in the browser, and show only their recipes ([brief](docs/briefs.md#crafting-profit)); until then, picking one profession is enough
 
 ## Plans
 
