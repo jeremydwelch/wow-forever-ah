@@ -18,8 +18,9 @@ import (
 const historyDays = 28
 
 // passListings limits how many listings the houses of one pass have together,
-// because two days of all their changes are in memory at once: the day itself and
-// the one before, for ages. A bigger house gets a pass to itself.
+// because all their changes are in memory at once: two days of them for hours, and
+// three to build a day. A bigger house gets a pass to itself, and its kinds are read
+// apart.
 const passListings = 300_000
 
 // work is what one house still needs for one local day: the day itself, some of
@@ -169,7 +170,8 @@ func (w work) kinds() []auction.Kind {
 	return []auction.Kind{auction.KindCommodity}
 }
 
-// listings returns how many listings the house had that day at most.
+// listings returns how many listings the house had that day at most. Building a
+// day counts half as much again, for the extra day that's read.
 func (w work) listings(zone *time.Location) int {
 	total := 0
 	for _, kind := range w.kinds() {
@@ -179,6 +181,9 @@ func (w work) listings(zone *time.Location) int {
 			most = max(most, int(s.Listings))
 		}
 		total += most
+	}
+	if w.buildDay {
+		total += total / 2
 	}
 	return total
 }
@@ -203,25 +208,17 @@ func (w work) steps(kind auction.Kind, zone *time.Location) []store.PendingHour 
 	return steps
 }
 
-// runPass reads what all the work needs at once, then saves it house by house.
+// runPass reads what the work needs, then saves it house by house.
 func (r *run) runPass(ctx context.Context, pass []work) error {
-	var windows []store.Window
-	for _, w := range pass {
-		for _, kind := range w.kinds() {
-			if steps := w.steps(kind, r.zone); len(steps) > 0 {
-				windows = append(windows, store.Window{First: steps[0].Previous, Last: steps[len(steps)-1].Snapshot, Ages: w.buildDay})
-			}
-		}
-	}
 	day := pass[0].day.Format(time.DateOnly)
-	versions, err := r.raw.ListingVersions(ctx, windows)
+	read, err := r.reader(ctx, pass)
 	if err != nil {
 		r.sum.Failed += len(pass)
 		return fmt.Errorf("day %s: reading listings: %w", day, err)
 	}
 	var errs []error
 	for _, w := range pass {
-		if err := r.save(ctx, w, versions); err != nil {
+		if err := r.save(ctx, w, read); err != nil {
 			r.sum.Failed++
 			errs = append(errs, fmt.Errorf("day %s: house key %d: %w", day, w.house, err))
 		}
@@ -229,21 +226,59 @@ func (r *run) runPass(ctx context.Context, pass []work) error {
 	return errors.Join(errs...)
 }
 
-// save builds and stores one house's hours and day. It removes what it has used
-// from versions, to free the memory.
-func (r *run) save(ctx context.Context, w work, versions map[store.Series][]analysis.ListingVersion) error {
+// readFunc returns one house's listings of one kind. It keeps no reference to
+// them, so the memory is free once the caller is done.
+type readFunc func(w work, kind auction.Kind) ([]analysis.ListingVersion, error)
+
+// reader reads what the pass needs at once, except for a house over the limit:
+// that one's kinds are read one at a time, as together they don't fit in memory.
+func (r *run) reader(ctx context.Context, pass []work) (readFunc, error) {
+	if len(pass) == 1 && pass[0].listings(r.zone) > passListings {
+		return func(w work, kind auction.Kind) ([]analysis.ListingVersion, error) {
+			versions, err := r.raw.ListingVersions(ctx, w.windows(r.zone, kind))
+			return versions[store.Series{HouseKey: w.house, Kind: kind}], err
+		}, nil
+	}
+	var windows []store.Window
+	for _, w := range pass {
+		windows = append(windows, w.windows(r.zone, w.kinds()...)...)
+	}
+	all, err := r.raw.ListingVersions(ctx, windows)
+	return func(w work, kind auction.Kind) ([]analysis.ListingVersion, error) {
+		series := store.Series{HouseKey: w.house, Kind: kind}
+		versions := all[series]
+		delete(all, series)
+		return versions, nil
+	}, err
+}
+
+// windows returns what to read for some kinds.
+func (w work) windows(zone *time.Location, kinds ...auction.Kind) []store.Window {
+	var out []store.Window
+	for _, kind := range kinds {
+		if steps := w.steps(kind, zone); len(steps) > 0 {
+			out = append(out, store.Window{First: steps[0].Previous, Last: steps[len(steps)-1].Snapshot, Ages: w.buildDay})
+		}
+	}
+	return out
+}
+
+// save builds and stores one house's hours and day.
+func (r *run) save(ctx context.Context, w work, read readFunc) error {
 	// Both kinds go in one map, in case Blizzard moves an item from one to the
 	// other during the day.
 	day := dayParts{samples: map[analysis.Key][]analysis.Sample{}, exits: map[analysis.Key][]analysis.Exit{}}
 	counts := map[auction.Kind]int{}
 	for _, kind := range w.kinds() {
-		series := store.Series{HouseKey: w.house, Kind: kind}
 		steps := w.steps(kind, r.zone)
 		counts[kind] = len(steps)
-		if err := r.replay(ctx, w, steps, versions[series], day); err != nil {
+		versions, err := read(w, kind)
+		if err != nil {
+			return fmt.Errorf("reading listings: %w", err)
+		}
+		if err := r.replay(ctx, w, steps, versions, day); err != nil {
 			return err
 		}
-		delete(versions, series)
 	}
 	if !w.buildDay {
 		return nil
@@ -270,11 +305,15 @@ type dayParts struct {
 	exits   map[analysis.Key][]analysis.Exit
 }
 
-func (d dayParts) add(kind auction.Kind, facts map[analysis.Key]analysis.HourFacts, exits []analysis.Exit) {
+// add adds one snapshot, taken in the given block of the day.
+func (d dayParts) add(kind auction.Kind, block int, facts map[analysis.Key]analysis.HourFacts, exits []analysis.Exit) {
 	for k, h := range facts {
-		d.samples[k] = append(d.samples[k], h.Sample(kind))
+		s := h.Sample(kind)
+		s.Block = block
+		d.samples[k] = append(d.samples[k], s)
 	}
 	for _, e := range exits {
+		e.Block = block
 		k := analysis.KeyOf(e.Listing)
 		d.exits[k] = append(d.exits[k], e)
 	}
@@ -301,7 +340,7 @@ func (r *run) replay(ctx context.Context, w work, steps []store.PendingHour, ver
 	var births analysis.Births
 	if w.buildDay && len(steps) > 0 {
 		first := steps[0].Previous
-		births = analysis.BirthsOf(versions, w.snapshotTimes(first.Kind))
+		births = analysis.BirthsForDay(versions, w.snapshotTimes(first.Kind), first.ObservedAt, steps[len(steps)-1].Snapshot.ObservedAt)
 		versions = slices.DeleteFunc(versions, func(v analysis.ListingVersion) bool { return v.To != 0 && v.To <= first.ID })
 	}
 	// A step's snapshot is usually the next one's previous, so keep it.
@@ -322,7 +361,8 @@ func (r *run) replay(ctx context.Context, w work, steps []store.PendingHour, ver
 		}
 		if w.buildDay {
 			kind := step.Snapshot.Kind
-			day.add(kind, facts, analysis.Exits(kind, analysis.Moment{At: step.Previous.ObservedAt, Listings: previous},
+			block := analysis.BlockOf(step.Snapshot.ObservedAt, r.zone)
+			day.add(kind, block, facts, analysis.Exits(kind, analysis.Moment{At: step.Previous.ObservedAt, Listings: previous},
 				analysis.Moment{At: step.Snapshot.ObservedAt, Listings: current}, births))
 		}
 		lastID, last = step.Snapshot.ID, current

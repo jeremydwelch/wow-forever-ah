@@ -73,6 +73,46 @@ func TestDay(t *testing.T) {
 	}
 }
 
+func TestDayLowSpread(t *testing.T) {
+	for _, tt := range []struct{ lows, want []int64 }{ // want p25, low, p75
+		{[]int64{7}, []int64{7, 7, 7}},
+		{[]int64{20, 10}, []int64{10, 10, 20}},
+		{[]int64{50, 10, 40, 20, 30}, []int64{20, 30, 40}},
+	} {
+		var hours []Sample
+		for _, low := range tt.lows {
+			hours = append(hours, hour(low, 1, 1))
+		}
+		d, _ := Day(hours, nil)
+		if got := []int64{*d.LowP25, *d.Low, *d.LowP75}; !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("lows %v: got %v, want %v", tt.lows, got, tt.want)
+		}
+	}
+}
+
+func TestDayUndercut(t *testing.T) {
+	some, more := hour(10, 9, 1), hour(10, 9, 1)
+	some.UnitsUndercut, more.UnitsUndercut = 3, 4
+	if d, _ := Day([]Sample{some, hour(10, 9, 1), more}, nil); d.UnitsUndercut != 7 || d.HoursUndercut != 2 {
+		t.Errorf("got %d units in %d hours, want 7 in 2", d.UnitsUndercut, d.HoursUndercut)
+	}
+}
+
+func TestDayDepth(t *testing.T) {
+	one, two, three := hour(10, 5, 1), hour(10, 5, 2), hour(10, 5, 3)
+	one.Depth = Depth{Within2: 5, Within100: 5, Largest: 5, Steps: 1}
+	two.Depth = Depth{Within2: 1, Within100: 9, Largest: 8, Steps: 2}
+	three.Depth = Depth{Within2: 3, Within100: 7, Largest: 4, Steps: 3}
+
+	d, _ := Day([]Sample{one, two, three, {}}, nil)
+	if want := (Depth{Within2: 3, Within100: 7, Largest: 5, Steps: 2}); d.Depth != want || !d.SeveralPrices {
+		t.Errorf("got %+v %v, want the medians %+v of several prices", d.Depth, d.SeveralPrices, want)
+	}
+	if d, _ := Day([]Sample{one, one}, nil); d.SeveralPrices {
+		t.Error("one price every hour: want SeveralPrices false")
+	}
+}
+
 func TestSampleCost(t *testing.T) {
 	h := HourFacts{Facts: Facts{Listings: 1, Units: 10, Ladder: []Step{{70, 10}}}}
 	if s := h.Sample(auction.KindCommodity); s.Cost10 == nil || *s.Cost10 != 70 || s.Cost100 != nil {

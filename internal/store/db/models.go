@@ -140,6 +140,28 @@ type DerivedItemDay struct {
 	VariantKey      string
 	SoldPrices      []int64
 	SoldAtPrice     []int64
+	LowP25          *int64
+	LowP75          *int64
+	Units2pct       *int64
+	Units5pct       *int64
+	Units25pct      *int64
+	Units50pct      *int64
+	Units100pct     *int64
+	UnitsLargest    *int64
+	PriceSteps      *int32
+	UnitsUndercut   *int64
+	HoursUndercut   *int16
+	Low00           *int64
+	Low06           *int64
+	Low12           *int64
+	Low18           *int64
+	Sold00          *int64
+	Sold06          *int64
+	Sold12          *int64
+	Sold18          *int64
+	RelistedUnits   *int64
+	EndingCodes     []int16
+	EndingUnits     []int64
 }
 
 type DerivedItemHour struct {
@@ -187,6 +209,15 @@ type DerivedMarketValue struct {
 	ItemID     int32
 	HouseKey   int16
 	DaysListed int16
+	VariantKey string
+}
+
+type DerivedWorthDay struct {
+	SaleMedian int64
+	UnitsSold  int64
+	Day        pgtype.Date
+	ItemID     int32
+	HouseKey   int16
 	VariantKey string
 }
 

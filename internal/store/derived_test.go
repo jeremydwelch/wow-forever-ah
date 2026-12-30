@@ -55,11 +55,12 @@ func TestDerivedPrivileges(t *testing.T) {
 		{store.RoleAnalyzer, `TRUNCATE derived.item_days`, denied},
 		{store.RoleAnalyzer, `TRUNCATE derived.item_days_202701`, denied},
 		{store.RoleAnalyzer, `TRUNCATE derived.house_days`, denied},
+		{store.RoleAnalyzer, `TRUNCATE derived.worth_days`, denied},
 		{store.RoleAnalyzer, `DROP TABLE derived.item_days`, denied},
 		{store.RoleAnalyzer, `SELECT derived.ensure_partitions('2027-02-01', 2)`, ok},
 		{store.RoleAnalyzer, `SELECT derived.apply_retention()`, ok},
 
-		{store.RoleAPI, `SELECT count(*) FROM derived.item_now, derived.item_hours, derived.item_days, derived.house_hours, derived.house_days, derived.market_values`, ok},
+		{store.RoleAPI, `SELECT count(*) FROM derived.item_now, derived.item_hours, derived.item_days, derived.house_hours, derived.house_days, derived.market_values, derived.worth_days`, ok},
 		{store.RoleAPI, `DELETE FROM derived.item_now`, denied},
 		{store.RoleAPI, `SELECT derived.apply_retention()`, denied},
 		{store.RoleScraper, `SELECT derived.ensure_partitions('2027-02-01', 1)`, denied},
@@ -117,6 +118,7 @@ func TestDerivedRetention(t *testing.T) {
 		names(t, analyzer, insertDay, date(days))
 		mustExec(t, analyzer, `INSERT INTO derived.house_days VALUES (1, $1::date, 24, 24, 1, now())`, date(days))
 		mustExec(t, analyzer, `INSERT INTO derived.house_hours VALUES (1, $1, 1, 1)`, ago(days))
+		mustExec(t, analyzer, `INSERT INTO derived.worth_days VALUES (55, 5, $1::date, 1, 1, '')`, date(days))
 	}
 
 	// By default hours are kept 29 days and days have no limit.
@@ -141,7 +143,7 @@ func TestDerivedRetention(t *testing.T) {
 	if got, want := names(t, analyzer, `SELECT derived.apply_retention()`), "item_days_"+ago(100).Format("200601"); !slices.Contains(got, want) {
 		t.Errorf("dropped %v, want %s among them", got, want)
 	}
-	for _, table := range []string{"item_days", "house_days"} {
+	for _, table := range []string{"item_days", "house_days", "worth_days"} {
 		if n := count(t, pool, `SELECT count(*) FROM derived.`+table); n != 3 {
 			t.Errorf("%d %s left, want 3", n, table)
 		}

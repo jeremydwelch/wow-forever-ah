@@ -26,7 +26,7 @@ partitions are dropped, not deleted from.
 |---|---|---|---|---|
 | `raw` | scraper only | analyzer, admin tools | exactly what the API returned, normalized but uninterpreted | append-only (the only update is closing a listing version's validity range); **no inference, no stats** |
 | `catalog` | catalog job only | all | items, media, professions, recipes | re-fetchable from the API at any time |
-| `derived` | analyzer only | api | stats, estimated sales, market values, deals, crafts, analyzer progress | rebuildable from `raw` + `catalog` + `app.settings`, except `item_days` older than raw |
+| `derived` | analyzer only | api | stats, estimated sales, market values, deals, crafts, analyzer progress | rebuildable from `raw` + `catalog` + `app.settings`, except `worth_days`, and `item_days` older than raw |
 | `app` | api (admin), services | all | settings, commands, house labels | small operational state |
 
 DB roles: `ah_scraper` (write `raw` only), `ah_catalog` (write `catalog`, read item IDs from `raw.listing_versions`), `ah_analyzer` (read-only on `raw`/`catalog`, write `derived`), `ah_api` (read-only on `derived`/`catalog`, write `app`). A buggy analyzer physically can't damage raw data. With a hosted DB, create the same roles (all providers support plain `CREATE ROLE`/`GRANT`).
@@ -43,7 +43,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 
 ## Derived layer: rebuildable
 
-The tables exist (migrations 00008 and 00009), but the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
+The tables exist (migrations 00008 to 00013), but the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
 sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
 `item.modifiers` aren't part of it, because we don't know what they mean yet.
 
@@ -54,6 +54,7 @@ sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
 | `derived.item_days` | house, item, variant, local day | no limit, monthly partitions | at least 14 GB a year |
 | `derived.house_hours`, `derived.house_days` | house and hour or day | with the rows they describe | tiny |
 | `derived.market_values` | house, item, variant | rewritten when a day is added | small |
+| `derived.worth_days` | house, day, item, variant with a worth | no limit | 108 bytes a row; how many items have a worth isn't counted yet |
 
 Sizes are row sizes measured in Postgres 17 with made-up rows, indexes included, times
 the counts from one snapshot of every house (2026-12-24). A day sees more items than one
@@ -67,10 +68,15 @@ are commodities hasn't been counted.
 | `low`, `p10`, `p25`, `median` | yes | yes | median of the hours it was listed, plus `low_min` and `low_max`, the range of the hourly lows |
 | Price of many | `ladder_price[]`, `ladder_units[]`: the 50 cheapest price steps | `cost_10`, `cost_100`, `cost_1000`: average price per unit when buying that many, NULL if fewer are listed | same as hours, median; NULL for gear |
 | `units`, `listings`, `units_near_low` (within 10% of `low`) | yes | yes | median of the hours it was listed |
+| `low_p25`, `low_p75`: how much the hourly low moved | no | no | the hourly lows a quarter and three quarters of the way up |
+| `units_2pct`, `_5pct`, `_25pct`, `_50pct`, `_100pct` (within that much of the lowest price), `units_largest` (at the price with the most units), `price_steps` (different prices) | no | no | median of the hours it was listed |
 | `units_new` | no | yes | total |
+| `units_undercut`: newly listed below the previous hour's lowest price; `hours_undercut`: in how many hours | no | no | total |
+| `low_00`, `low_06`, `low_12`, `low_18` and `sold_00` to `sold_18`: the lowest price and units sold in each 6 hours of the local day, by starting hour | no | no | median of the block's hourly lows; total, NULL if none sold |
 | `sold_units`, `unsold_units`, `unknown_units` | no | yes, plus `sold_value` | total, plus `unsold_value` |
 | `sold_prices[]`, `sold_at_price[]`: units sold at each price | no | no | yes |
 | `sold_sure_units` (a commodity listing shrank), `sell_hours_median` | no | no | yes |
+| `ending_codes[]`, `ending_units[]`: units that left, by [how](#ending-codes); `relisted_units`: of `sold_units`, those that may be relists | no | no | total |
 | `hours_listed` | no | no | yes |
 
 - **Percentiles** count units, not listings, and are always a price someone asks. Prices per
@@ -80,6 +86,20 @@ are commodities hasn't been counted.
   of days. Daily medians couldn't be combined. Measured size per row with sales, against
   the three totals they replaced: about 40 bytes more for one price, 110 for five, 850
   for 50.
+- **Depth is NULL for items with one price** in every hour, 60% of them (2026-12-18): each
+  value would equal `units_near_low`. `price_steps` is still set; it's NULL only where depth
+  wasn't computed (`analysis_version` under 3).
+- **Size of each day's facts**, measured per `item_days` row in Postgres 17 with made-up
+  rows (2026-12-30). A row was 280 bytes before, index included. 100 bytes more is about
+  6.5 GB a year, at the 177,000 items listed at once on 2026-12-18.
+
+  | Fact | Bytes a row |
+  |---|---|
+  | Depth and spread of the lows | 74, or 24 for an item with one price |
+  | Undercuts | 15 |
+  | 6-hour blocks | 63, or 42 for an item that sold in one block |
+  | Endings | 63 for one code, 75 for three, 150 for ten; none if nothing left |
+  | Relists | 7 |
 - **Hours out of stock** is the house's hours of data that day minus `hours_listed`.
 - **`house_hours`** (house_key, observed_at, snapshot_id, analysis_version) and
   **`house_days`** (house_key, day, regular_hours, commodity_hours, analysis_version,
@@ -93,6 +113,10 @@ are commodities hasn't been counted.
     recent sales" and shows the lowest listing as an asking price.
   - `low_median` is what it's usually listed at. It isn't worth: once the cheap listings
     sell, only the overpriced ones are left.
+- **`worth_days`** keeps `sale_median` and `units_sold` as they were when they first included
+  each day, so a backtest sees what the site showed. A reprocess doesn't change it. It can't
+  be rebuilt, starts with the first day after its release, and has no row for a day whose
+  worth was never shown, such as one of several built in the same run.
 - **No table of single sales.** A house's day is computed from raw in one pass. Any
   outcome can be worked out again while its raw data exists.
 - **`item_days` can't be fully rebuilt.** Days older than raw retention exist only here
@@ -103,6 +127,18 @@ are commodities hasn't been counted.
   listing. A listing whose age is unknown is left out.
 - **Sales columns are NULL** where sales weren't computed (`analysis_version` 1), so "not computed" never
   looks like "none sold".
+- <a id="ending-codes"></a>**Ending codes** have four digits. 1322 is: sold, listed 5 to 10%
+  above the lowest price, gone after 2 to 4 hours, from an 8-hour auction. An unknown age
+  makes the last three digits 0.
+
+  | Digit | 0 | 1 | 2 | 3 | 4 | 5 |
+  |---|---|---|---|---|---|---|
+  | Outcome | | sold | not sold | unknown | | |
+  | Price above the lowest when first seen | unknown | none, or a new lowest | up to 5% | up to 10% | up to 25% | more |
+  | Age, in hours | unknown | 1 | 2–4 | 5–8 | 9 or more | |
+  | Duration, in hours | unknown | 2 | 8 | 24 | | |
+- **`relisted_units`** still count as sold. They're whole listings for which the same item and
+  quantity was newly listed in the same hour, at the same price or lower.
 - **Partitions:** the analyzer calls `derived.ensure_partitions` and
   `derived.apply_retention`, which run as the owner, as for raw.
 - `derived.flip_deals` and `derived.craft_profits` come with those features.
