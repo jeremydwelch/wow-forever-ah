@@ -44,7 +44,6 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 
 One [brief](docs/briefs.md#game-data-the-api-doesnt-have) covers all of these. EG Link first, then the addon for what it lacks.
 
-- site: name the trainer, vendor, quest or mob a recipe comes from, and its zone ([what we have](docs/discovery.md#where-recipes-come-from-2026-12-31))
 - site: what drops an item, and what nodes, containers and fishing give, from EG Link
 - addon: a small addon the owner runs now and then, with a job that reads its file
 - addon: what each disenchant gives

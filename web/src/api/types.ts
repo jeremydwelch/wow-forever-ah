@@ -119,10 +119,20 @@ export interface Skill {
 // One way to learn a recipe, as players recorded it. The last three are only set for a vendor.
 export interface RecipeSource {
   kind: 'profession' | 'trainer' | 'vendor' | 'quest' | 'drop'
-  faction?: 'Alliance' | 'Horde' // every vendor seen selling it is on this side
+  faction?: Side // every vendor seen selling it is on this side
   limited?: boolean // every vendor seen has it in limited stock
   cost?: string // what it costs if not just money
+  places?: Place[] // who or what to go to, by zone and then name
 }
+
+// A trainer, a vendor, a quest, or what drops a recipe: a mob, a boss, a chest or a container.
+export interface Place {
+  name: string
+  zone?: string // where it was seen most; a dungeon for what's inside one
+  faction?: Side // if known and not both
+}
+
+export type Side = 'Alliance' | 'Horde'
 
 // The cheapest way to buy a reagent for one craft.
 export interface CraftBuy extends ItemBase {

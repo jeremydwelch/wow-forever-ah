@@ -105,16 +105,21 @@ Checked 2026-12-30, on every recipe.
 - **Cooldowns:** 15 recipes, listed in `internal/catalog/cooldowns.json`. Arcanite and Legionite 47 hours, the essences 23, Mooncloth 95; Truesilver and Iron to Gold are one hour in Forever.
 
 ## Where recipes come from (2026-12-31)
-- **The file:** `internal/catalog/recipe_sources.json` lists the ways to learn each recipe, for 1,268 of the 2,310 that make an item. A recipe that's missing is not known, which isn't the same as found nowhere.
+- **The file:** `internal/catalog/recipe_sources.json` lists the ways to learn each recipe, for 1,289 of the 2,310 that make an item, and who or what to go to. A recipe that's missing is not known, which isn't the same as found nowhere.
 - **How it's made**, from [EG Link](#game-data-sources-2026-12-31) and the client's tables. For each recipe's spell and the items that teach it ([found as for the skill](#recipe-skill-and-cooldowns)):
   - `profession` (31): `SkillLineAbility.AcquireMethod` is 1, so it's known as soon as the profession is learned.
   - `trainer` (372): a profession trainer lists the spell.
   - `vendor` (591): a vendor sells a teaching item. `limited` (3) if every vendor has it in limited stock.
   - `quest` (115): a quest's reward or choice is a teaching item, or its reward spell teaches the recipe.
-  - `drop` (215): a teaching item was looted, from a corpse, a chest or a container.
+  - `drop` (236): a teaching item was looted from a corpse, a chest or a container, or a dungeon boss's went to a roll.
 - **Many recipes aren't sold for money.** For 350 of the 591, every vendor asks for something else, kept as `cost`: Merchant's Favor, a currency (264), Malleable Essence of Nature (72), Carved Centaur Totem (10), Deadwood Tribal Beads (3) or Darkmoon Prize Ticket (1).
 - **Faction** is set only when EG Link knows the side of every vendor seen selling the item and it's the same: Horde 154, Alliance 61. It means "seen there". The other side's vendor may just not be recorded: EG Link knows the side of 501 of its 665 vendors.
-- **Not in it:** who or where (the trainer's, vendor's or mob's name and zone), and drops that only Forever Drop Tables has.
+- **Places:** each trainer, vendor, quest and drop source lists who or what to go to, 754 in all, with a zone and a side where known.
+  - **Zone** is the map most of its recorded positions are on, named by the client's `UiMap`, or `Map` for a dungeon. Every trainer and vendor has one.
+  - **Mobs and bosses:** all 82 bosses have a dungeon. A mob's zone comes from where it was looted or fought; 518 of the 522 NPCs have one. A container, such as a lockbox, has none.
+  - **Quests:** the zone is where the NPC who gives the quest stands, or else who takes it, or else the quest's own zone. 93 of the 139 have one; most of the rest are Camping and profession quests.
+  - **Side** is the NPC's, or the quest giver's. EG Link knows it for 252 of the 522 NPCs and 42 of the 139 quests. The site leaves out the other side's places, so one with no side shows for both.
+- **Not in it:** drop rates, coordinates, and drops that only Forever Drop Tables has.
 
 ## Blizzard Developer API terms (read 2026-12-15)
 Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizzard-developer-api-terms-of-use), "Last updated October 1, 2019" (newest found). Section letters are inferred from the page's list order. This is a reading of the text, not legal advice and not an official Blizzard ruling.
