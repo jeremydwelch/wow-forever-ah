@@ -80,7 +80,7 @@ export interface Profession {
 
 export interface Crafts {
   updatedAt: string | null // null if there are no crafts
-  crafts: Craft[] // most profit a day first; recipes without a known cost or sale price are left out
+  crafts: Craft[] // most profit a day first, slow sellers counting for less; recipes without a known cost or sale price are left out
 }
 
 // A recipe and what it earns, without the deposit.
@@ -92,6 +92,7 @@ export interface Craft {
   salePrice: number // expected per unit, before the auction house's cut
   asking: boolean // nothing sold, so salePrice is only what sellers ask
   sold: number | null // units of the product, over 14 finished days; null = not worked out
+  slow: boolean // sells few a day, so it's ranked lower
   cost: number // of one craft's reagents
   profit: number // on one craft; negative is a loss
   profitable: number // how many crafts in a row each earn something, up to 1000
@@ -136,7 +137,7 @@ export interface Source {
 
 // What to do with an item: sell it, or craft it into something else.
 export interface Options {
-  options: Option[] // most earned first, but those with only an asking price last
+  options: Option[] // most earned first, slow sellers counting for less, and those with only an asking price last
   more: number // options left out because there are too many
   unpriced: number // more recipes that use the item, but can't be made or sold now
   reagents: UsefulReagent[] // what the recipes need besides the item and vendors don't sell, most used first
@@ -155,6 +156,7 @@ export interface Option {
   afterCut: number // salePrice less that cut; vendors take none
   asking: boolean // nothing sold, so salePrice is only what sellers ask
   sold: number | null // units of what's sold, over 14 finished days; null = not worked out, or a vendor
+  slow: boolean // sells few a day, so it's ranked lower
   crafts: CraftStep[] // in order; empty to sell the item itself
 }
 

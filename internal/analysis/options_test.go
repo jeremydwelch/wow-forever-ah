@@ -24,7 +24,8 @@ var optionNames = map[int32]string{bolt: "bolt", bag: "bag", cord: "cord", rag: 
 
 func testMarket(have ...int32) Market {
 	p := func(v int64) *int64 { return &v }
-	sold := func(price int64) Product { return Product{Worth: &price, UnitsSold: p(140)} }
+	// So many that the sales factor changes nothing.
+	sold := func(price int64) Product { return Product{Worth: &price, UnitsSold: p(14_000_000)} }
 	m := Market{
 		CutPercent: 5,
 		Have:       map[int32]bool{},
@@ -106,6 +107,37 @@ func TestOptions(t *testing.T) {
 				t.Errorf("got  %q\nwant %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestOptionsRankSlowSellersLower(t *testing.T) {
+	p := func(v int64) *int64 { return &v }
+	const ore, sword, bar, scrap, relic, flux int32 = 1, 2, 3, 4, 5, 6
+	sells := func(worth, perDay, vendor int64) Trade {
+		return Trade{Product: Product{Worth: &worth, UnitsSold: p(perDay * MarketDays)}, VendorPays: vendor}
+	}
+	m := Market{
+		Trades: map[int32]Trade{
+			ore:   sells(100, 10, 30),   // counts as 100/6 + 30*5/6 = 41.67
+			sword: sells(6000, 10, 0),   // counts as 1000
+			bar:   sells(2000, 5000, 0), // counts as 1980
+			scrap: sells(120, 1, 90),    // counts as 90.59, as a vendor pays 90 for what doesn't sell
+			relic: sells(5, 1, 0),       // loses 45
+			flux:  {VendorAsks: p(50)},
+		},
+		Uses: map[int32][]Recipe{},
+	}
+	for _, id := range []int32{sword, bar, scrap} {
+		m.Uses[ore] = append(m.Uses[ore], Recipe{ID: id, Product: id, Makes: 1, Reagents: []Ingredient{{ore, 1}}})
+	}
+	m.Uses[ore] = append(m.Uses[ore], Recipe{ID: relic, Product: relic, Makes: 1, Reagents: []Ingredient{{ore, 1}, {flux, 1}}})
+	var got []string
+	for _, o := range m.Options(ore) {
+		got = append(got, fmt.Sprintf("%.0f", o.Each))
+	}
+	// Each is the real profit: only the order changes.
+	if want := []string{"2000", "6000", "120", "100", "30", "-45"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
 

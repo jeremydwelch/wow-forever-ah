@@ -18,7 +18,7 @@ const maxOptions = 100
 
 // Options is what to do with an item: sell it, or craft it into something else.
 type Options struct {
-	Options  []Option        `json:"options"`  // most earned first, but those with only an asking price last
+	Options  []Option        `json:"options"`  // most earned first, slow sellers counting for less, and those with only an asking price last
 	More     int             `json:"more"`     // options left out because there are too many
 	Unpriced int             `json:"unpriced"` // more recipes that use the item, but can't be made or sold now
 	Reagents []UsefulReagent `json:"reagents"` // what the recipes need besides the item and vendors don't sell, most used first
@@ -38,6 +38,7 @@ type Option struct {
 	AfterCut  float64     `json:"afterCut"`  // salePrice less that cut; vendors take none
 	Asking    bool        `json:"asking"`    // nothing sold, so salePrice is only what sellers ask
 	Sold      *int64      `json:"sold"`      // units of what's sold, over 14 finished days; null if not worked out, or for a vendor
+	Slow      bool        `json:"slow"`      // sells few a day, so it's ranked lower
 	Crafts    []CraftStep `json:"crafts"`    // in order; empty to sell the item itself
 }
 
@@ -232,7 +233,7 @@ func (d optionData) options(itemID int32, found []analysis.Option) []Option {
 	out := make([]Option, len(found))
 	for i, o := range found {
 		out[i] = Option{
-			Each: math.Round(o.Each*100) / 100, Vendor: o.Vendor, SalePrice: o.SalePrice, AfterCut: o.AfterCut, Asking: o.Asking, Sold: o.UnitsSold,
+			Each: math.Round(o.Each*100) / 100, Vendor: o.Vendor, SalePrice: o.SalePrice, AfterCut: o.AfterCut, Asking: o.Asking, Sold: o.UnitsSold, Slow: o.SellsSlowly(),
 			Crafts: d.steps(itemID, o.Crafts),
 		}
 	}

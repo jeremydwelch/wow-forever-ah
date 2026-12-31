@@ -532,7 +532,8 @@ type SiteCraftsRow struct {
 	UnitsSold   *int64
 }
 
-// What a profession's recipes earn in a house, most profit a day first. makes is
+// What a profession's recipes earn in a house, most profit a day first, which
+// Site.Crafts then adjusts for slow sellers. makes is
 // the average for a recipe that makes a random number, as in CraftRecipes. A
 // product the catalog doesn't have yet is named after its recipe.
 func (q *Queries) SiteCrafts(ctx context.Context, arg SiteCraftsParams) ([]SiteCraftsRow, error) {

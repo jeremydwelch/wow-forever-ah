@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-31 | Rank crafts and options by profit × a factor that levels off with sales, half at 50 crafts' worth a day | Items that sell a few a day topped the lists but are hard to sell. Ranking by quantity alone would favor big sellers with almost no profit. The 50 is the owner's sense of "hard to sell", not measured: a stopgap until [sell odds](briefs.md#sell-odds) |
 | 2026-12-30 | Scrape about 5 minutes after the houses update, set by one number, `scrape_minute` | Starting on the hour, the scraper often gave up seconds before the :15 update, so prices reached the site an hour later than needed. When the minute drifts, someone has to change the number |
 | 2026-12-30 | Skills to learn recipes come from the game client's tables only, in a file, not from the API or EG Link | The client has every scroll, so it covers 1,680 recipes where the API's items covered 680, and agrees with all 737 of them. EG Link has trainers' skills too, but the owner doesn't want to use it for now |
 | 2026-12-30 | The crafting page estimates the skill for recipes no item teaches, marked "about" | Only trainers know the real one. A filter that is often 5 to 25 off is still useful, and real numbers can replace the list later |

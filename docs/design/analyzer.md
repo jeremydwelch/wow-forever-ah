@@ -27,6 +27,10 @@ Each house's now, hour or day is one transaction, so a stopped run resumes clean
 - **Craft profit:** reagent cost = the units listed below the vendor price, then the rest from the vendor. Vendor price applies only to items in the **vendor item list** (`internal/catalog/vendor_items.json`, compiled in; the analyzer will read a replacement from `VENDOR_ITEMS_FILE` without a rebuild, planned) and is `purchase_price / purchase_quantity` from the API (vials are priced per 5, arrows per 200). Output value = the lower of worth and the lowest listing, after the cut; selling the product to a vendor comes with [price bounds](../briefs.md#price-bounds). Profit a day is capped by the recipe's cooldown (`internal/catalog/cooldowns.json`, compiled in), for one character. Profit per craft, with confidence. Rank per profession per house.
 - Economics (cut %, deposit rules, Blackwater differences) live in `settings`.
 
+## Sales factor
+
+The crafting page and "What should I do with this item?" rank by profit × `s / (s + 50)`, where `s` is how many crafts' worth sell a day (`analysis.SalesFactor`): 0.17 at 10, 0.5 at 50, 0.99 at 5,000. For an item's options, what doesn't sell counts as sold to a vendor. The profit shown isn't changed. The 50 is a guess, and competing listings are ignored, until [sell odds](../briefs.md#sell-odds) replace it.
+
 ## Reprocessing
 - `analyzer -reprocess-from 2027-01-01 [-reprocess-to 2027-01-07] [-house 114]` (later also an admin command) marks those hours and days and exits. The next runs rebuild them from `raw`, after any new data, so a long rebuild doesn't hold up current prices.
 - A mark is `analysis_version` 0. Old rows stay until their replacement is saved, in one transaction per house and hour or day.
