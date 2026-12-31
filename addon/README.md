@@ -60,6 +60,10 @@ item how often it was there and how many in all. A corpse has its name; all have
 and map of the last loot. The keys are [EG Link's](../docs/discovery.md#game-data-sources-2026-12-31),
 such as `npc:3099` for a corpse and `npc:3099|spell:8613` for skinning it.
 
+Each loot also counts the spot where the character stood, as `map:x:y` with x and y in
+hundredths of the map: next to the corpse, node or fishing water. Containers have no
+spot, and the game gives none in a dungeon.
+
 Left out of loot: quest items, and anything in a dungeon, where the game hides the corpse.
 A corpse left half looted counts once, until you log out.
 

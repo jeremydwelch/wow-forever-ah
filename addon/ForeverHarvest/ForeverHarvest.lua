@@ -175,6 +175,17 @@ local function corpseName(guid)
 	return tip and tip.lines[1] and tip.lines[1].leftText
 end
 
+-- Where the character stands, as "map:x:y" with x and y in hundredths of the
+-- map, or nil where the game gives no position, such as in a dungeon.
+local function spot()
+	local map = C_Map.GetBestMapForUnit("player")
+	local position = map and C_Map.GetPlayerMapPosition(map, "player")
+	if position then
+		local x, y = position:GetXY()
+		return ("%d:%d:%d"):format(map, math.floor(x * 100), math.floor(y * 100))
+	end
+end
+
 local function count(key, guid, got)
 	local sources = saved("loot")
 	local source = sources[key] or { opened = 0, coins = 0, items = {} }
@@ -187,6 +198,12 @@ local function count(key, guid, got)
 		had.seen, had.units = had.seen + 1, had.units + n
 	end
 	source.name = key:find("^npc:") and corpseName(guid) or source.name
+	-- Looting happens next to the corpse or node. A container opens anywhere.
+	local here = not key:find("^item:") and spot()
+	if here then
+		source.spots = source.spots or {}
+		source.spots[here] = (source.spots[here] or 0) + 1
+	end
 	source.map, source.zone, source.build = C_Map.GetBestMapForUnit("player"), GetRealZoneText(), build
 end
 

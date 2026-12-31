@@ -41,6 +41,9 @@ ForeverHarvestDB = {
 ["units"] = 3,
 },
 },
+["spots"] = {
+["1411:52:43"] = 2,
+},
 ["zone"] = "Durotar",
 ["map"] = 1411,
 ["build"] = "1.60.1.71619",
