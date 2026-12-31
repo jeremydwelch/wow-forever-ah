@@ -5,10 +5,8 @@ import { getCrafts, getProfessions } from '../api/client'
 import type { Craft, Profession } from '../api/types'
 import { ItemIcon } from '../components/ItemIcon'
 import { ItemName } from '../components/ItemName'
-import { LearnFrom } from '../components/LearnFrom'
-import { capitalize, formatAge, formatCount, formatEvery, formatMoney } from '../lib/format'
+import { formatAge, formatCount, formatEvery, formatMoney } from '../lib/format'
 import { describeDemand } from '../lib/sales'
-import { describeLearnFrom } from '../lib/learn'
 import { canLearn, describeSkill, parseSkill, SKILLS } from '../lib/skill'
 import { whereToBuy } from '../lib/sources'
 
@@ -43,8 +41,7 @@ function Method() {
           turns yellow, for trainers nobody has recorded yet. It can be 25 off or more.
         </li>
         <li>
-          Where a recipe comes from is what players have recorded so far. Nothing is shown for one nobody has seen. Open a recipe for
-          who to go to: the other side's trainers and vendors are left out, and a zone is where they were seen most.
+          Select an item's name for its own page: where to learn the recipe, what drops the item, and its prices over time.
         </li>
         <li>For 30 recipes that use an enchanting essence, the game's data doesn't say how many, so their cost is too low.</li>
       </ul>
@@ -164,10 +161,11 @@ function Recipe({ houseId, query, craft }: RecipeProps) {
         <summary>
           <ItemIcon item={craft.product} />
           <span className="name">
-            <ItemName item={craft.product} />
+            <Link to={`/houses/${houseId}/items/${craft.product.id}`} state={{ from: 'crafting', query }}>
+              <ItemName item={craft.product} />
+            </Link>
             <span className="note">
               {craft.skill && `${describeSkill(craft.skill)}. `}
-              {craft.learnFrom.length > 0 && `${capitalize(describeLearnFrom(craft.learnFrom))}. `}
               {describeDemand(craft)}
             </span>
           </span>
@@ -228,13 +226,9 @@ function Breakdown({ houseId, query, craft }: RecipeProps) {
         </tbody>
       </table>
       <p className="note">{describeSupply(craft.profitable)}</p>
-      <LearnFrom sources={craft.learnFrom} />
       {craft.cooldown?.shared && (
         <p className="note">Most transmutes share a cooldown: after one, the others have to wait too. So don't add up their profits.</p>
       )}
-      <Link to={`/houses/${houseId}/items/${craft.product.id}`} state={back}>
-        Prices and history of <ItemName item={craft.product} />
-      </Link>
     </div>
   )
 }

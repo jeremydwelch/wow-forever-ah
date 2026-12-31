@@ -107,7 +107,6 @@ export interface Craft extends Demand {
   // How long to wait between crafts. When shared, the other shared recipes have to wait too.
   cooldown: { minutes: number; shared: boolean } | null
   skill: Skill | null // null = not known
-  learnFrom: RecipeSource[] // empty = not known
 }
 
 // What it takes to learn a recipe.
