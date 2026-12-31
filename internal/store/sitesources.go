@@ -96,3 +96,11 @@ func (s *Site) sources(ctx context.Context, house int16, rows []db.RecipesMaking
 	})
 	return out, nil
 }
+
+// orNone returns an empty list for nil, so the site gets [] and not null.
+func orNone[T any](list []T) []T {
+	if list == nil {
+		return []T{}
+	}
+	return list
+}
