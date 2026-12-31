@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-31 | The addon adds the owner's loot up under EG Link's keys, and marks a corpse's loot with a spell only for skinning, mining, herbalism and pick pocket | The same keys let one piece of code add both sources together. EG Link marks whatever spell came last, which files some corpses under an attack; a short list can't. Quest items and group loot are kept apart or left out for the same reason EG Link does: they don't show what a solo kill gives |
 | 2026-12-31 | The addon's saved file is committed to `addon/harvest/` and read with a Lua library (gopher-lua); no job, database or upload | The file is Lua, so running it is the plainest way to read it, and the same library lets a test run the addon against a stand-in for the game, which is the only check we have outside the game. Data made from the file is compiled in, like EG Link's, so it needs no job. The file has no character or account name |
 | 2026-12-31 | A container's worth is shown only if players opened 20 or more; under that the site lists what was in it | Three or four opens, as lockboxes have, would price one on a single lucky item. The same line as for drop rates |
 | 2026-12-31 | Where to learn a recipe and what drops an item are shown only on the item page; the crafting page links each name to it (owner) | The crafting page already has a lot |

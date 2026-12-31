@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Forever Harvest
-## Notes: Records what vendors sell and what profession trainers teach. No window.
+## Notes: Records what vendors sell, what profession trainers teach and what you loot. No window.
 ## SavedVariables: ForeverHarvestDB
 
 ForeverHarvest.lua

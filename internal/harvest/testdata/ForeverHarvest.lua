@@ -30,6 +30,28 @@ ForeverHarvestDB = {
 ["name"] = "A vendor numbered 1, with nothing to sell",
 },
 },
+["loot"] = {
+["npc:3099|spell:8613"] = {
+["opened"] = 2,
+["name"] = "Dire Mottled Boar",
+["coins"] = 0,
+["items"] = {
+[2318] = {
+["seen"] = 2,
+["units"] = 3,
+},
+},
+["zone"] = "Durotar",
+["map"] = 1411,
+["build"] = "1.60.1.71619",
+},
+["fishing:1411"] = {
+["opened"] = 1,
+["coins"] = 0,
+["items"] = {
+},
+},
+},
 ["trainers"] = {
 [3355] = {
 ["rows"] = {
