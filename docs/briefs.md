@@ -150,14 +150,12 @@ Written 2026-12-30.
   they have.
 - **Built:** saved for each item (`derived.market_values`) and craft (`derived.craft_profits`), and
   used on the crafting page and in "What should I do with this item?".
-- **Relists:** first measure on production how much of `sold_units` is `relisted_units`, for
-  gear and for commodities. Leaving them out
+- **Then:** run the [backtest](design/analyzer.md#backtest) about 2027-01-20, when it has 14 days to
+  learn from before every day it tests. Set the 25% share from it, and publish the hit rate.
+- **Relists:** the backtest also shows how many sales may be relists. If it's over about 10%, find
+  out how many are real: count how often a sale matches new listings from another hour, which
+  is chance. Lower sales a day by the rest. Leaving them all out
   [cost more real sales than it saved](sales-inference.md#known-limits) in a made-up market.
-- **Backtest, about 2027-01-20:** for each day of the fourth week, work out the number from the
-  days before it, and check how often that many units sold at that price or more: it should be 80%
-  and 60%. Then measure what share real sellers got, from listings posted at the lowest price.
-  Score commodities on listings that shrank, which don't depend on our other sale rules. Publish the
-  hit rate.
 - **Later:** the chance to sell at any price for 2, 8 or 24 hours, as a check on the item page.
 - **Risks:** sales within one hour are never seen. 2-hour auctions are seen once or twice.
 

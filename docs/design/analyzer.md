@@ -29,7 +29,7 @@ Each house's now, hour or day is one transaction, so a stopped run resumes clean
 
 ## Sales a day
 
-How many units one seller can expect to sell in a day at the price the site uses: worth, or the lowest listing if that's less. Step 1 is saved with worth (`analysis.Buyers`) and step 2 with each craft (`analysis.Demand`). Not verified yet ([backtest](../briefs.md#sell-odds)).
+How many units one seller can expect to sell in a day at the price the site uses: worth, or the lowest listing if that's less. Step 1 is saved with worth (`analysis.Buyers`) and step 2 with each craft (`analysis.Demand`). Not verified yet ([backtest](#backtest)).
 
 1. **Buyers on a dependable day.** Whoever paid your price or more would have bought yours first. So count the units sold at that price or more on each of the last 14 days, and take the number that enough days reached: 80% of them (12 of 14) for what stacks, called **high** confidence, and 60% (9 of 14) for the rest, called **medium**. Days when undercutters held the price below yours count as 0, so usual competition is included. Under 7 days of data gives no answer.
 2. **One seller's share:** 25% of those, rounded down, but at least 1 if there were any. Rivals undercut during the day. The 25% is a guess.
@@ -38,8 +38,26 @@ How many units one seller can expect to sell in a day at the price the site uses
 
 - **Example:** a sword that sold 3, 5, 4, 0, 6, 8, 5, 2, 7, 5, 6, 1, 9 and 5 units on 14 days sold 5 or more on 9 of them. A quarter of 5 is 1 a day.
 - **Duration:** everything is ranked by the day. What stacks is best posted for 8 hours, about a third of the day's units each time, because the deposit is a third and you can match a new price. The rest: 24 hours.
-- **Not verified:** that 80% and 60% come true, and the 25%. The backtest measures both.
+- **Not verified:** that 80% and 60% come true, and the 25%. The [backtest](#backtest) measures both.
 - **Known errors:** a listing cancelled and posted again looks like a sale ([why it isn't corrected](../sales-inference.md#known-limits)). After a lasting price rise, the number is too low for some days.
+
+### Backtest
+
+`analyzer -backtest -house 114` works out sales a day for each of the house's last 7 days from the days before it, checks it against what then sold, and logs the result ([how to run it](../google-cloud-setup.md#from-now-on)). It writes nothing. A day needs 7 days with sales before it and one finished day after it. Results are apart for `stackable` items and the `other`, each with how many were tested (`of`) and percentages:
+
+| Result | Question | What we want |
+|---|---|---|
+| `reached` | Did an item's buyers on a dependable day come? | 80% for stackable, 60% for the rest |
+| `sure_reached` | The same at any price, counting only units that sold for sure (a commodity listing shrank) | Also 80%. If only this one is off, our sale rules are the likely cause |
+| `slow_sold_any` | Did any sell of an item that "may not sell in a day"? | Under 80% and 60% |
+| `listings_as_shown` | Did listings no bigger than the number we show sell out in a day? | 80% and 60% |
+| `listings_to_25_percent` and so on | The same by size, in percent of the item's buyers (more than 10, up to 25) | The biggest size that reaches 80% and 60% is the share to use instead of 25% |
+| `listings_slow` | The same for items that "may not sell in a day" | Under 80% and 60% |
+| `units_maybe_relists` | How many of the units sold may be [relists](../sales-inference.md#known-limits)? | Under about 10% |
+
+- **Listings** are 24-hour ones at the lowest price when first seen, and not above worth. `pulled_percent` left early without selling out, mostly cancelled, so we can't know if they'd have sold: the truth is between `sold_percent` and that plus `pulled_percent`.
+- **Limits:** a listing stands for a seller, but some post several. Except for `sure_reached`, sales are our own guesses. In the made-up market they were right about 94% of gear listings and 97% of commodity ones.
+- **Cost:** 20 seconds a day tested and 1.2 GB, measured on 4 cores with 250,000 made-up listings at once. It starts no new day after 12 minutes.
 
 ## Reprocessing
 - `analyzer -reprocess-from 2027-01-01 [-reprocess-to 2027-01-07] [-house 114]` (later also an admin command) marks those hours and days and exits. The next runs rebuild them from `raw`, after any new data, so a long rebuild doesn't hold up current prices.

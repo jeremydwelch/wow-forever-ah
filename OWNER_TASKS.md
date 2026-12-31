@@ -11,6 +11,10 @@ is in [TASKS.md](TASKS.md).
 - Pick a license for the repo (PLAN.md, open question 7).
 - Pick a site name, without Blizzard trademarks (PLAN.md, open question 5). Needed before going public.
 
+## Google Cloud Shell or your PC
+
+- About 2027-01-20, run the [backtest](docs/google-cloud-setup.md#from-now-on) and give Claude the result.
+
 ## In game
 
 - Check three recipes of your professions on the crafting page against prices in game (house 114), one with a vendor reagent, and tell Claude what differs.
