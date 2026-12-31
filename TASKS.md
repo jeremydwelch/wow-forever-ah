@@ -12,7 +12,7 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 Do first. [Brief](docs/briefs.md#crafting-profit), which the last task in this file also uses.
 
-- catalog: replace the estimated recipe skills with what trainers ask ([what we know](docs/discovery.md#recipe-skill-and-cooldowns))
+- catalog + site: trainers' skills from EG Link in the skill filter, with the credit line ([what we know](docs/discovery.md#recipe-skill-and-cooldowns), [brief](docs/briefs.md#game-data-the-api-doesnt-have))
 
 ### Sales a day
 
@@ -48,13 +48,17 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 
 ### Game data the API doesn't have
 
-One [brief](docs/briefs.md#game-data-the-api-doesnt-have) covers all of these. The discovery comes first: it decides which addon tasks are still needed.
+One [brief](docs/briefs.md#game-data-the-api-doesnt-have) covers all of these. EG Link first, then the addon for what it lacks.
 
-- discovery: which data can we get from the game client or community sources such as forever-db, and may we use it
+- catalog: the vendor list from EG Link, with limited stock
+- catalog + site: where each recipe comes from (trainer, vendor, quest, drop), from EG Link
+- site: what drops an item, and what nodes, containers and fishing give, from EG Link
 - addon: a small addon the owner runs now and then, with a job that reads its file
-- addon: what each profession trainer teaches, with the skill and price
-- addon: what vendors sell, with price, stack size and limited stock
-- addon: the source the game gives for each recipe, if it's any use
+- addon: what each disenchant gives
+- addon: the deposit of each auction the owner posts
+- addon: what each profession trainer teaches, for the recipes EG Link lacks
+- addon: what vendors sell, to check EG Link
+- addon: the owner's loot over time: corpses, skinning, fishing, nodes and containers
 
 ## Plans
 

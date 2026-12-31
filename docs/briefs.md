@@ -90,41 +90,44 @@ Written 2026-12-30.
 - **Why:** some facts that rarely change aren't in Blizzard's API. We guess them, keep
   them by hand, or do without.
 
-| Missing | Used for | Where it might be |
+| Missing | Used for | Where it comes from |
 |---|---|---|
-| Skill to learn trainer recipes | the [skill filter](discovery.md#recipe-skill-and-cooldowns), which estimates it | addon, community |
-| What vendors sell | reagent costs ([hand-kept list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | addon, community |
-| Drop rates and where things drop | not planned yet | [community](discovery.md#possible-drop-rate-sources-not-evaluated-2026-12-24) |
-| What disenchanting gives | [price bounds](#price-bounds) | community |
-| Names of bonuses ("of the Bear") | item variants | game client |
+| Skill to learn trainer recipes | the [skill filter](discovery.md#recipe-skill-and-cooldowns), which estimates it | EG Link (343 of 630); the addon for the rest |
+| Where a recipe comes from: trainer, vendor, drop or quest | the crafting page | EG Link's trainers, vendors, quests and loot |
+| What vendors sell, with limited stock | reagent costs ([hand-kept list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | EG Link; the addon to check it |
+| What nodes, chests, containers and fishing give | the item page; what a clam or lockbox is worth | EG Link, which is thin on fishing |
+| What disenchanting gives | [price bounds](#price-bounds) | the addon: [54 groups](discovery.md#game-data-sources-2026-12-31) to fill |
+| Deposits | [flip deals](discovery.md#other) | the addon, whenever the owner posts |
+| Which mobs drop reagents, cloth, meat and gray items | the item page, farming | EG Link's solo corpses, and the owner's own loot over time; rates stay rough |
+| Names of bonuses ("of the Bear"); binding, stack size, item level | item variants; leaving out crafts that can't be sold | the game client's tables |
 
-**Discovery (first)**
+**EG Link**
 
-- **Do:** for each row, look in the game client's tables, then in community sources:
-  [forever-db](https://www.curseforge.com/projects/1807282),
-  [Forever Drop Tables](https://github.com/valcheffnet/DropTables) and, for trainers,
-  [EG Link](https://github.com/JIVESCORP/eg-link-output-wowf), which the owner doesn't want
-  to use for now. Record the license and what credit it needs, whether the values are
-  Forever's or Classic's, how much it covers, and how often it's right against something
-  we already know.
-- **Watch for:** Classic values. An old Classic server database had the right skill for only
-  46% of the trainer recipes we compared.
-- **Done when:** `docs/discovery.md` says which source to use for each row, and the addon
-  tasks it makes pointless are deleted.
+- **What it is:** [what players' addons recorded](discovery.md#game-data-sources-2026-12-31),
+  in a public repository, one folder per client build.
+- **Use:** files made from it at a named commit and compiled in, like
+  `internal/catalog/recipe_skills.json`. Take the newest build's value for a fact and add up
+  counts across builds. No job: it changes slowly.
+- **Credit, which its license requires:** every page that shows its data says "Data from
+  Efficient Games (https://efficient.games), licensed under CC BY 4.0", with links, and that
+  we changed it. Each file made from it names the commit.
 
-**Addon (after the discovery)**
+**Addon**
 
 - **What it is:** a small tool the owner installs, for data that rarely changes. It writes
   a file on `/reload` or logout, which the owner hands over: addons can't send anything.
   It only sees what the owner's character sees.
 - **Not in it:** auction prices, which the API has, and the owner's own trades, recipes or
   characters.
+- **Limits, accepted:** only the owner's faction. In dungeons the game hides which mob was
+  killed. A trainer may not list recipes above the character's profession rank.
 - **Functions**, all in the interface code of client 1.60.1.71619 but not yet tried in game:
   - trainers: `GetTrainerServiceInfo`, `GetTrainerServiceSkillReq`, `GetTrainerServiceCost`;
     set `SetTrainerServiceTypeFilter` to show unavailable recipes too
   - vendors: `C_MerchantFrame.GetItemInfo`, `GetMerchantItemLink`
   - recipe sources: `C_TradeSkillUI.GetRecipeSourceText`
-- **Check early:** whether a trainer shows recipes to a character without that profession.
+- **Check early:** whether a trainer shows recipes to a character without that profession,
+  or above its rank.
 - **Done when:** the vendor list and trainer skills come from what was recorded.
 
 ## Depth pricing
