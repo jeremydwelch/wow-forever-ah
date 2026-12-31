@@ -25,7 +25,7 @@ export function Layout() {
         <Outlet />
       </main>
       <footer className="page note">
-        Data from the Blizzard API. Not affiliated with or endorsed by Blizzard. Trainers' skills and what vendors sell are adapted from data by{' '}
+        Data from the Blizzard API. Not affiliated with or endorsed by Blizzard. Trainers, vendors and where recipes come from are adapted from data by{' '}
         <a href="https://efficient.games">Efficient Games</a>, licensed under{' '}
         <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
       </footer>

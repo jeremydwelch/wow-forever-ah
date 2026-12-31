@@ -40,9 +40,9 @@ func TestSources(t *testing.T) {
 		{"cheapest per unit first", 500, `{"vendorPrice":null,"recipes":[` +
 			`{"recipeId":2,"profession":"Tailoring","makes":3,"varies":true,"cost":50,"reagents":[` +
 			`{"id":2320,"name":"Coarse Thread","quality":"COMMON","iconUrl":null,"units":1,"vendorUnits":1,"cost":10},` +
-			cloth + `"units":2,"vendorUnits":0,"cost":40}],"cooldown":null,"skill":null},` +
+			cloth + `"units":2,"vendorUnits":0,"cost":40}],"cooldown":null,"skill":null,"learnFrom":[]},` +
 			`{"recipeId":1,"profession":"Tailoring","makes":1,"varies":false,"cost":20,"reagents":[` +
-			cloth + `"units":1,"vendorUnits":0,"cost":20}],"cooldown":null,"skill":null}],"unpriced":1}`},
+			cloth + `"units":1,"vendorUnits":0,"cost":20}],"cooldown":null,"skill":null,"learnFrom":[]}],"unpriced":1}`},
 		{"sold by vendors", 2320, `{"vendorPrice":10,"recipes":[],"unpriced":0}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

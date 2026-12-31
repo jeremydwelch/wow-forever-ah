@@ -25,7 +25,8 @@ Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
   sell in a day is [explained here](analyzer.md#sales-a-day). Cooldowns come from
   `internal/catalog/cooldowns.json`. The skill to learn a recipe comes
   from `internal/catalog/recipe_skills.json` (items) and `trainer_skills.json` (trainers, from EG Link);
-  the rest are estimates.
+  the rest are estimates. `learnFrom` lists the ways to learn it, from
+  `recipe_sources.json`, and is empty when nobody has recorded one.
 - **Options** are worked out on each request by `analysis.Market.Options`, from the house's
   current prices and what its items were worth. There's one for each thing that
   can be made from the item, however many steps it takes, up to 100. The `reagents` in the answer are the ones a visitor might have already,

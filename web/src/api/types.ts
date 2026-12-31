@@ -107,12 +107,21 @@ export interface Craft extends Demand {
   // How long to wait between crafts. When shared, the other shared recipes have to wait too.
   cooldown: { minutes: number; shared: boolean } | null
   skill: Skill | null // null = not known
+  learnFrom: RecipeSource[] // empty = not known
 }
 
 // What it takes to learn a recipe.
 export interface Skill {
   level: number
   estimated: boolean // can be 25 off, or more
+}
+
+// One way to learn a recipe, as players recorded it. The last three are only set for a vendor.
+export interface RecipeSource {
+  kind: 'profession' | 'trainer' | 'vendor' | 'quest' | 'drop'
+  faction?: 'Alliance' | 'Horde' // every vendor seen selling it is on this side
+  limited?: boolean // every vendor seen has it in limited stock
+  cost?: string // what it costs if not just money
 }
 
 // The cheapest way to buy a reagent for one craft.
@@ -139,6 +148,7 @@ export interface Source {
   reagents: CraftBuy[]
   cooldown: { minutes: number; shared: boolean } | null
   skill: Skill | null // null = not known
+  learnFrom: RecipeSource[] // empty = not known
 }
 
 // What to do with an item: sell it, or craft it into something else.

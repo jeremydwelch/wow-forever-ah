@@ -5,8 +5,9 @@ import { getCrafts, getProfessions } from '../api/client'
 import type { Craft, Profession } from '../api/types'
 import { ItemIcon } from '../components/ItemIcon'
 import { ItemName } from '../components/ItemName'
-import { formatAge, formatCount, formatEvery, formatMoney } from '../lib/format'
+import { capitalize, formatAge, formatCount, formatEvery, formatMoney } from '../lib/format'
 import { describeDemand } from '../lib/sales'
+import { describeLearnFrom } from '../lib/learn'
 import { canLearn, describeSkill, parseSkill, SKILLS } from '../lib/skill'
 import { whereToBuy } from '../lib/sources'
 
@@ -40,6 +41,7 @@ function Method() {
           The skill a recipe needs is what the item or trainer that teaches it asks. "About" marks a guess from when the recipe
           turns yellow, for trainers nobody has recorded yet. It can be 25 off or more.
         </li>
+        <li>Where a recipe comes from is what players have recorded so far. Nothing is shown for one nobody has seen.</li>
         <li>For 30 recipes that use an enchanting essence, the game's data doesn't say how many, so their cost is too low.</li>
       </ul>
     </details>
@@ -161,6 +163,7 @@ function Recipe({ houseId, query, craft }: RecipeProps) {
             <ItemName item={craft.product} />
             <span className="note">
               {craft.skill && `${describeSkill(craft.skill)}. `}
+              {craft.learnFrom.length > 0 && `${capitalize(describeLearnFrom(craft.learnFrom))}. `}
               {describeDemand(craft)}
             </span>
           </span>
