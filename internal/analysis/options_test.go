@@ -206,3 +206,24 @@ func TestOptionsKeepTheBestRoute(t *testing.T) {
 		t.Errorf("blocked: %v", got)
 	}
 }
+
+func TestSale(t *testing.T) {
+	m := testMarket()
+	for _, tt := range []struct {
+		item int32
+		want string
+	}{
+		{cloth, "auction 19.00"}, // 20 less the cut beats the vendor's 13
+		{bag, "vendor 200.00"},   // the vendor pays more after the cut
+		{rag, "asking 4750.00"},
+		{thread, ""}, // only bought, never sold
+	} {
+		got := ""
+		if sale, ok := m.Sale(tt.item); ok {
+			got = describeOption(sale)
+		}
+		if got != tt.want {
+			t.Errorf("item %d: got %q, want %q", tt.item, got, tt.want)
+		}
+	}
+}

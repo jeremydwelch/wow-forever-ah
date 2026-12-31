@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"math"
 	"slices"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/analysis"
@@ -22,6 +21,7 @@ type Options struct {
 	More     int             `json:"more"`     // options left out because there are too many
 	Unpriced int             `json:"unpriced"` // more recipes that use the item, but can't be made or sold now
 	Reagents []UsefulReagent `json:"reagents"` // what the recipes need besides the item and vendors don't sell, most used first
+	Inside   *Inside         `json:"inside"`   // what opening it gives; null if it doesn't open, or nobody recorded it
 }
 
 // UsefulReagent is one the visitor may already have.
@@ -103,6 +103,10 @@ func (s *Site) Options(ctx context.Context, houseID, itemID int32, have, without
 	market := analysis.Market{
 		Trades: data.trades(markets), Uses: data.uses(), Have: map[int32]bool{}, CutPercent: analysis.CutPercent(faction),
 	}
+	inside, err := s.inside(ctx, house, market.CutPercent, itemID)
+	if err != nil {
+		return nil, err
+	}
 	all := market.Options(itemID)
 	found := analysis.Top(all, maxOptions)
 	// Ranked as if the visitor had none, so that ticking one doesn't move the others.
@@ -116,7 +120,7 @@ func (s *Site) Options(ctx context.Context, houseID, itemID int32, have, without
 	}
 	return &Options{
 		Options: data.options(itemID, found), More: len(all) - len(found),
-		Unpriced: len(market.Blocked(itemID)), Reagents: data.reagents(itemID, uses),
+		Unpriced: len(market.Blocked(itemID)), Reagents: data.reagents(itemID, uses), Inside: inside,
 	}, nil
 }
 
@@ -235,7 +239,7 @@ func (d optionData) options(itemID int32, found []analysis.Option) []Option {
 	out := make([]Option, len(found))
 	for i, o := range found {
 		out[i] = Option{
-			Each: math.Round(o.Each*100) / 100, Vendor: o.Vendor, SalePrice: o.SalePrice, AfterCut: o.AfterCut, Asking: o.Asking,
+			Each: roundCents(o.Each), Vendor: o.Vendor, SalePrice: o.SalePrice, AfterCut: o.AfterCut, Asking: o.Asking,
 			Confidence: confidence(d.stackable(o.Sells(itemID))), Crafts: d.steps(itemID, o.Crafts),
 		}
 		if o.Demand != nil {

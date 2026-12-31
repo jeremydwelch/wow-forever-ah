@@ -172,6 +172,16 @@ func (m Market) sales(item int32) []Option {
 	return out
 }
 
+// Sale returns the way to sell an item as it is that earns the most. False if it
+// has no price and vendors don't buy it.
+func (m Market) Sale(item int32) (Option, bool) {
+	sales := m.sales(item)
+	if len(sales) == 0 {
+		return Option{}, false
+	}
+	return slices.MaxFunc(sales, func(a, b Option) int { return cmp.Compare(a.Each, b.Each) }), true
+}
+
 // craft returns the options that start with a recipe: the sales of its product, and
 // everything made from that. None if a reagent isn't for sale.
 func (m Market) craft(item int32, recipe Recipe, used []int32) []Option {
