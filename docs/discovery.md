@@ -104,6 +104,18 @@ Checked 2026-12-30, on every recipe.
 - **The rest, 287, are estimates:** where the recipe turns yellow (`TrivialSkillLineRankLow`) minus 20, the median gap. Against EG Link's 343 that is exact for 19%, within 5 for 47%, within 10 for 63% and up to 45 off. Most of the 287 are high: half turn yellow at 300 or more. Our addon is to record their trainers (`GetTrainerServiceSkillReq`). Two recipes have neither.
 - **Cooldowns:** 15 recipes, listed in `internal/catalog/cooldowns.json`. Arcanite and Legionite 47 hours, the essences 23, Mooncloth 95; Truesilver and Iron to Gold are one hour in Forever.
 
+## Where recipes come from (2026-12-31)
+- **The file:** `internal/catalog/recipe_sources.json` lists the ways to learn each recipe, for 1,268 of the 2,310 that make an item. A recipe that's missing is not known, which isn't the same as found nowhere.
+- **How it's made**, from [EG Link](#game-data-sources-2026-12-31) and the client's tables. For each recipe's spell and the items that teach it ([found as for the skill](#recipe-skill-and-cooldowns)):
+  - `profession` (31): `SkillLineAbility.AcquireMethod` is 1, so it's known as soon as the profession is learned.
+  - `trainer` (372): a profession trainer lists the spell.
+  - `vendor` (591): a vendor sells a teaching item. `limited` (3) if every vendor has it in limited stock.
+  - `quest` (115): a quest's reward or choice is a teaching item, or its reward spell teaches the recipe.
+  - `drop` (215): a teaching item was looted, from a corpse, a chest or a container.
+- **Many recipes aren't sold for money.** For 350 of the 591, every vendor asks for something else, kept as `cost`: Merchant's Favor, a currency (264), Malleable Essence of Nature (72), Carved Centaur Totem (10), Deadwood Tribal Beads (3) or Darkmoon Prize Ticket (1).
+- **Faction** is set only when EG Link knows the side of every vendor seen selling the item and it's the same: Horde 154, Alliance 61. It means "seen there". The other side's vendor may just not be recorded: EG Link knows the side of 501 of its 665 vendors.
+- **Not in it:** who or where (the trainer's, vendor's or mob's name and zone), and drops that only Forever Drop Tables has.
+
 ## Blizzard Developer API terms (read 2026-12-15)
 Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizzard-developer-api-terms-of-use), "Last updated October 1, 2019" (newest found). Section letters are inferred from the page's list order. This is a reading of the text, not legal advice and not an official Blizzard ruling.
 - **Public website: allowed.** §2 licenses use with registered Applications, including "websites and web services", distributing Data "to end users for their personal use via Your Application". §2(e): Applications must benefit the player community. **Register the site as an Application on develop.battle.net before going public.**

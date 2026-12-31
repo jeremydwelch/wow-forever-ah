@@ -3,7 +3,7 @@ import type { Source } from '../api/types'
 import { describeBest, waysToGet } from './sources'
 
 const recipe = (cost: number, makes = 1): Source => ({
-  recipeId: cost, profession: 'Tailoring', makes, varies: false, cost, reagents: [], cooldown: null, skill: null,
+  recipeId: cost, profession: 'Tailoring', makes, varies: false, cost, reagents: [], cooldown: null, skill: null, learnFrom: [],
 })
 const sources = (recipes: Source[], vendorPrice: number | null = null) => ({ recipes, vendorPrice, unpriced: 0 })
 

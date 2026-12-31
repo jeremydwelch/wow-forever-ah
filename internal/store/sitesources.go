@@ -18,14 +18,15 @@ type Sources struct {
 
 // Source is a recipe that makes the item, and what one craft costs.
 type Source struct {
-	RecipeID   int32             `json:"recipeId"`
-	Profession string            `json:"profession"`
-	Makes      int64             `json:"makes"`  // units one craft makes
-	Varies     bool              `json:"varies"` // makes is an average
-	Cost       int64             `json:"cost"`   // of one craft's reagents
-	Reagents   []CraftBuy        `json:"reagents"`
-	Cooldown   *catalog.Cooldown `json:"cooldown"` // null if there's none
-	Skill      *catalog.Skill    `json:"skill"`    // null if not known
+	RecipeID   int32                  `json:"recipeId"`
+	Profession string                 `json:"profession"`
+	Makes      int64                  `json:"makes"`  // units one craft makes
+	Varies     bool                   `json:"varies"` // makes is an average
+	Cost       int64                  `json:"cost"`   // of one craft's reagents
+	Reagents   []CraftBuy             `json:"reagents"`
+	Cooldown   *catalog.Cooldown      `json:"cooldown"`  // null if there's none
+	Skill      *catalog.Skill         `json:"skill"`     // null if not known
+	LearnFrom  []catalog.RecipeSource `json:"learnFrom"` // empty if not known
 }
 
 // Sources returns how to get an item in a house.
@@ -71,13 +72,17 @@ func (s *Site) sources(ctx context.Context, house int16, rows []db.RecipesMaking
 	if err != nil {
 		return nil, err
 	}
+	learnFrom, err := catalog.RecipeSources()
+	if err != nil {
+		return nil, err
+	}
 	out := []Source{}
 	for _, r := range rows {
 		if reagents, ok := buys[r.ID]; ok {
 			out = append(out, Source{
 				RecipeID: r.ID, Profession: r.Profession, Makes: r.Makes, Varies: r.MakesVaries,
 				Cost: totalCost(reagents), Reagents: reagents,
-				Cooldown: find(cooldowns, r.ID), Skill: find(skills, r.ID),
+				Cooldown: find(cooldowns, r.ID), Skill: find(skills, r.ID), LearnFrom: orNone(learnFrom[r.ID]),
 			})
 		}
 	}

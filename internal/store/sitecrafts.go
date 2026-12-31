@@ -26,23 +26,24 @@ type Crafts struct {
 
 // Craft is a recipe and what it earns, without the deposit.
 type Craft struct {
-	RecipeID   int32             `json:"recipeId"`
-	Product    ItemBase          `json:"product"`
-	Makes      int64             `json:"makes"`      // units one craft makes
-	Varies     bool              `json:"varies"`     // makes is an average
-	SalePrice  int64             `json:"salePrice"`  // expected per unit, before the auction house's cut
-	Asking     bool              `json:"asking"`     // nothing sold, so salePrice is only what sellers ask
-	Cost       int64             `json:"cost"`       // of one craft's reagents
-	Profit     int64             `json:"profit"`     // on one craft; negative is a loss
-	Profitable int32             `json:"profitable"` // how many crafts in a row each earn something, up to 1000
-	Sells      *int64            `json:"sells"`      // units one seller can expect to sell in a day; 0 if maybe none, null if there are too few days to say
-	Confidence string            `json:"confidence"` // in sells: "high" or "medium"
-	SoldDays   int16             `json:"soldDays"`   // days any sold for salePrice or more
-	SalesDays  int16             `json:"salesDays"`  // out of this many
-	PerDay     *int64            `json:"perDay"`     // profit on what sells in a day, or less with a cooldown; null like sells
-	Reagents   []CraftBuy        `json:"reagents"`
-	Cooldown   *catalog.Cooldown `json:"cooldown"` // null if there's none
-	Skill      *catalog.Skill    `json:"skill"`    // null if not known
+	RecipeID   int32                  `json:"recipeId"`
+	Product    ItemBase               `json:"product"`
+	Makes      int64                  `json:"makes"`      // units one craft makes
+	Varies     bool                   `json:"varies"`     // makes is an average
+	SalePrice  int64                  `json:"salePrice"`  // expected per unit, before the auction house's cut
+	Asking     bool                   `json:"asking"`     // nothing sold, so salePrice is only what sellers ask
+	Cost       int64                  `json:"cost"`       // of one craft's reagents
+	Profit     int64                  `json:"profit"`     // on one craft; negative is a loss
+	Profitable int32                  `json:"profitable"` // how many crafts in a row each earn something, up to 1000
+	Sells      *int64                 `json:"sells"`      // units one seller can expect to sell in a day; 0 if maybe none, null if there are too few days to say
+	Confidence string                 `json:"confidence"` // in sells: "high" or "medium"
+	SoldDays   int16                  `json:"soldDays"`   // days any sold for salePrice or more
+	SalesDays  int16                  `json:"salesDays"`  // out of this many
+	PerDay     *int64                 `json:"perDay"`     // profit on what sells in a day, or less with a cooldown; null like sells
+	Reagents   []CraftBuy             `json:"reagents"`
+	Cooldown   *catalog.Cooldown      `json:"cooldown"`  // null if there's none
+	Skill      *catalog.Skill         `json:"skill"`     // null if not known
+	LearnFrom  []catalog.RecipeSource `json:"learnFrom"` // empty if not known
 }
 
 // CraftBuy is the cheapest way to buy a reagent for one craft.
@@ -89,6 +90,10 @@ func (s *Site) Crafts(ctx context.Context, houseID, professionID int32) (*Crafts
 	if err != nil {
 		return nil, err
 	}
+	learnFrom, err := catalog.RecipeSources()
+	if err != nil {
+		return nil, err
+	}
 	out := &Crafts{Crafts: make([]Craft, 0, len(rows))}
 	for _, r := range rows {
 		// The analyzer saves prices just before profits, so for a moment a reagent
@@ -104,7 +109,7 @@ func (s *Site) Crafts(ctx context.Context, houseID, professionID int32) (*Crafts
 			Makes:    r.Makes, Varies: r.MakesVaries, SalePrice: r.SalePrice, Asking: r.Asking,
 			Sells: r.Sells, Confidence: confidence(r.Stackable), SoldDays: orZero(r.SoldDays), SalesDays: orZero(r.SalesDays),
 			Cost: totalCost(reagents), Profit: r.PerCraft, Profitable: r.Crafts, PerDay: r.PerDay, Reagents: reagents,
-			Cooldown: find(cooldowns, r.RecipeID), Skill: find(skills, r.RecipeID),
+			Cooldown: find(cooldowns, r.RecipeID), Skill: find(skills, r.RecipeID), LearnFrom: orNone(learnFrom[r.RecipeID]),
 		})
 	}
 	return out, nil
@@ -131,6 +136,14 @@ func find[T any](byRecipe map[int32]T, recipe int32) *T {
 		return &v
 	}
 	return nil
+}
+
+// orNone returns an empty list for nil, so the site gets [] and not null.
+func orNone[T any](list []T) []T {
+	if list == nil {
+		return []T{}
+	}
+	return list
 }
 
 func totalCost(buys []CraftBuy) int64 {

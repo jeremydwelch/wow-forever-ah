@@ -46,3 +46,7 @@ export function formatEvery(minutes: number): string {
   if (minutes === 60) return 'every hour'
   return minutes % 60 === 0 ? `every ${minutes / 60} hours` : `every ${minutes} minutes`
 }
+
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}

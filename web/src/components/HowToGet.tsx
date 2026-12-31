@@ -4,6 +4,7 @@ import { Link, useLocation, useParams } from 'react-router'
 import { getSources } from '../api/client'
 import type { ItemDetail, Source } from '../api/types'
 import { formatCount, formatEvery, formatMoney } from '../lib/format'
+import { describeLearnFrom } from '../lib/learn'
 import { describeSkill } from '../lib/skill'
 import { describeBest, waysToGet, whereToBuy, type Way } from '../lib/sources'
 import { ItemName } from './ItemName'
@@ -81,9 +82,10 @@ function Recipe({ recipe, each }: { recipe: Source; each: number }) {
   )
 }
 
-function describeRecipe({ profession, skill, cooldown, makes, varies }: Source): string {
+function describeRecipe({ profession, skill, learnFrom, cooldown, makes, varies }: Source): string {
   const parts = [profession]
   if (skill) parts.push(describeSkill(skill).toLowerCase())
+  if (learnFrom.length) parts.push(describeLearnFrom(learnFrom))
   if (cooldown) parts.push(formatEvery(cooldown.minutes))
   if (makes > 1) parts.push(`makes ${varies ? 'about ' : ''}${formatCount(makes)}, so this is the cost of one`)
   return parts.join(', ')
