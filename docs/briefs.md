@@ -146,23 +146,26 @@ Written 2026-12-30.
 
 ## Sell odds
 
-- **Why:** no site we found says whether a listing at a given price will sell. Booty Bay
-  Broker shows one sell-through number per item. This is the clearest gap.
-- **Needs:** how listings ended, by price ([data model](design/data-model.md#derived-layer-rebuildable)), for some weeks.
-- **Do:** for each price band, the share of listings still unsold after each hour. A
-  listing that expired or was cancelled counts as "stopped watching", not "never sells"
-  (the Kaplan-Meier method, used for stock limit orders). Items with few sales are
-  pooled by class and price, and the page says so.
-- **Commodities:** hours to sell ≈ units below my price ÷ (units sold an hour − units
-  newly listed below me an hour). Below zero, undercutters arrive faster than buyers.
-- **Then:** expected profit = chance to sell × price after the cut − cost at depth −
-  deposit (`analysis.Deposit`) × times it doesn't sell. It ranks flips and replaces the 25% share in crafting and the
+- **Why:** no site we found says whether a listing will sell. Items that hardly sell also
+  look like the best crafts.
+- **How:** [sales a day](design/analyzer.md#sales-a-day). It asks how many units sell at a
+  confidence, not what the chance is for a quantity, so visitors don't have to say how many
+  they have.
+- **Built:** buyers on a dependable day, saved for each item (`derived.market_values`).
+- **Crafting page:** `analysis.ProfitOf` uses the seller's share of those buyers in place of 25% of
+  average sales, and the page gets the lower group.
+- **Item page:** the same number and group for each option. Then delete the
   [sales factor](design/analyzer.md#sales-factor).
-- **Risks:** a cancel-and-repost looks like a sale near the lowest price. Sales within
-  one hour are never seen. 2-hour auctions are seen once or twice.
-- **Done when:** fitted on three weeks, it predicts the fourth, and the site shows
-  predicted against real ("we said 70%, it was 66%"). Commodities are scored only on
-  listings that shrank, which don't depend on our other sale rules.
+- **Relists:** first measure on production how much of `sold_units` is `relisted_units`, for
+  gear and for commodities. Leaving them out
+  [cost more real sales than it saved](sales-inference.md#known-limits) in a made-up market.
+- **Backtest, about 2027-01-20:** for each day of the fourth week, work out the number from the
+  days before it, and check how often that many units sold at that price or more: it should be 80%
+  and 60%. Then measure what share real sellers got, from listings posted at the lowest price.
+  Score commodities on listings that shrank, which don't depend on our other sale rules. Publish the
+  hit rate.
+- **Later:** the chance to sell at any price for 2, 8 or 24 hours, as a check on the item page.
+- **Risks:** sales within one hour are never seen. 2-hour auctions are seen once or twice.
 
 ## Real size
 

@@ -15,15 +15,15 @@ func (r *run) marketValues(ctx context.Context, houses []int16) error {
 		return fmt.Errorf("finding old market values: %w", err)
 	}
 	return r.eachHouse(ctx, stale, func(ctx context.Context, key int16) error {
-		days, err := r.derived.MarketDays(ctx, key)
+		market, err := r.derived.MarketDays(ctx, key)
 		if err != nil {
 			return fmt.Errorf("reading days for market values: %w", err)
 		}
-		values := make(map[analysis.Key]analysis.MarketValue, len(days))
-		for k, d := range days {
-			values[k] = analysis.MarketValueOf(d)
+		values := make(map[analysis.Key]analysis.MarketValue, len(market.Days))
+		for k, d := range market.Days {
+			values[k] = analysis.MarketValueOf(d, market.SalesDays, market.Stackable[k.ItemID])
 		}
 		r.sum.Values += len(values)
-		return r.derived.ReplaceMarketValues(ctx, key, values)
+		return r.derived.ReplaceMarketValues(ctx, key, market.SalesDays, values)
 	})
 }

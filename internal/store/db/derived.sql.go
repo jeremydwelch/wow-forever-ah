@@ -245,14 +245,18 @@ type InsertItemNowParams struct {
 }
 
 type InsertMarketValuesParams struct {
-	SaleMedian *int64
-	UnitsSold  *int64
-	LowMedian  *int64
-	ComputedAt time.Time
-	ItemID     int32
-	HouseKey   int16
-	DaysListed int16
-	VariantKey string
+	SaleMedian  *int64
+	UnitsSold   *int64
+	LowMedian   *int64
+	ComputedAt  time.Time
+	ItemID      int32
+	HouseKey    int16
+	DaysListed  int16
+	VariantKey  string
+	SalesDays   *int16
+	BuyerPrices []int64
+	BuyerUnits  []int64
+	BuyerDays   []int16
 }
 
 const keepWorth = `-- name: KeepWorth :exec
@@ -310,8 +314,10 @@ func (q *Queries) MarkHours(ctx context.Context, arg MarkHoursParams) (int64, er
 }
 
 const marketDays = `-- name: MarketDays :many
-SELECT item_id, variant_key, low, hours_listed, sold_units, sold_prices, sold_at_price
+SELECT i.day, i.item_id, i.variant_key, i.low, i.hours_listed, i.sold_units, i.sold_prices, i.sold_at_price,
+       COALESCE(c.is_stackable, true)::boolean AS stackable
 FROM derived.item_days i
+LEFT JOIN catalog.items c ON c.id = i.item_id
 WHERE i.house_key = $1
   AND i.day > (SELECT max(d.day) FROM derived.house_days d WHERE d.house_key = $1) - $2::integer
 `
@@ -322,6 +328,7 @@ type MarketDaysParams struct {
 }
 
 type MarketDaysRow struct {
+	Day         pgtype.Date
 	ItemID      int32
 	VariantKey  string
 	Low         *int64
@@ -329,9 +336,11 @@ type MarketDaysRow struct {
 	SoldUnits   *int64
 	SoldPrices  []int64
 	SoldAtPrice []int64
+	Stackable   bool
 }
 
-// A house's items on its last finished days.
+// A house's items on its last finished days. An item the catalog doesn't have yet
+// counts as stackable, which asks for more days with sales.
 func (q *Queries) MarketDays(ctx context.Context, arg MarketDaysParams) ([]MarketDaysRow, error) {
 	rows, err := q.db.Query(ctx, marketDays, arg.HouseKey, arg.Days)
 	if err != nil {
@@ -342,6 +351,7 @@ func (q *Queries) MarketDays(ctx context.Context, arg MarketDaysParams) ([]Marke
 	for rows.Next() {
 		var i MarketDaysRow
 		if err := rows.Scan(
+			&i.Day,
 			&i.ItemID,
 			&i.VariantKey,
 			&i.Low,
@@ -349,6 +359,7 @@ func (q *Queries) MarketDays(ctx context.Context, arg MarketDaysParams) ([]Marke
 			&i.SoldUnits,
 			&i.SoldPrices,
 			&i.SoldAtPrice,
+			&i.Stackable,
 		); err != nil {
 			return nil, err
 		}

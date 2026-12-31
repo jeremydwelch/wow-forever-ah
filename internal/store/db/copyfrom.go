@@ -288,6 +288,10 @@ func (r iteratorForInsertMarketValues) Values() ([]interface{}, error) {
 		r.rows[0].HouseKey,
 		r.rows[0].DaysListed,
 		r.rows[0].VariantKey,
+		r.rows[0].SalesDays,
+		r.rows[0].BuyerPrices,
+		r.rows[0].BuyerUnits,
+		r.rows[0].BuyerDays,
 	}, nil
 }
 
@@ -296,5 +300,5 @@ func (r iteratorForInsertMarketValues) Err() error {
 }
 
 func (q *Queries) InsertMarketValues(ctx context.Context, arg []InsertMarketValuesParams) (int64, error) {
-	return q.db.CopyFrom(ctx, []string{"derived", "market_values"}, []string{"sale_median", "units_sold", "low_median", "computed_at", "item_id", "house_key", "days_listed", "variant_key"}, &iteratorForInsertMarketValues{rows: arg})
+	return q.db.CopyFrom(ctx, []string{"derived", "market_values"}, []string{"sale_median", "units_sold", "low_median", "computed_at", "item_id", "house_key", "days_listed", "variant_key", "sales_days", "buyer_prices", "buyer_units", "buyer_days"}, &iteratorForInsertMarketValues{rows: arg})
 }

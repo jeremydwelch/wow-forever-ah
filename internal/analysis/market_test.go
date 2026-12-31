@@ -23,7 +23,7 @@ func TestMarketValueOf(t *testing.T) {
 		{"some days worked out", []MarketDay{{Low: p(60), Listed: true}, {SalesDone: true, Sold: []Step{{70, 1}}}},
 			MarketValue{SaleMedian: p(70), UnitsSold: p(1), LowMedian: p(60), DaysListed: 1}},
 	} {
-		if got := MarketValueOf(tt.days); !reflect.DeepEqual(got, tt.want) {
+		if got := MarketValueOf(tt.days, 1, true); !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s: got %+v, want %+v", tt.name, got, tt.want)
 		}
 	}
