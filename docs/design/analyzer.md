@@ -27,18 +27,14 @@ Each house's now, hour or day is one transaction, so a stopped run resumes clean
 - **Craft profit:** reagent cost = the units listed below the vendor price, then the rest from the vendor. Vendor price applies only to items in the **vendor item list** (`internal/catalog/vendor_items.json`, compiled in; the analyzer will read a replacement from `VENDOR_ITEMS_FILE` without a rebuild, planned) and is `purchase_price / purchase_quantity` from the API (vials are priced per 5, arrows per 200). Output value = the lower of worth and the lowest listing, after the cut; selling the product to a vendor comes with [price bounds](../briefs.md#price-bounds). Profit a day is capped by the recipe's cooldown (`internal/catalog/cooldowns.json`, compiled in), for one character. Profit per craft, with confidence. Rank per profession per house.
 - Economics (cut %, deposit rules, Blackwater differences) live in `settings`.
 
-## Sales factor
-
-"What should I do with this item?" ranks by profit × `s / (s + 50)`, where `s` is how many crafts' worth sell a day (`analysis.SalesFactor`): 0.17 at 10, 0.5 at 50, 0.99 at 5,000. For an item's options, what doesn't sell counts as sold to a vendor. The profit shown isn't changed. The 50 is a guess, and competing listings are ignored, until [sell odds](../briefs.md#sell-odds) replace it.
-
 ## Sales a day
 
-How many units one seller can expect to sell in a day at the price the site uses: worth, or the lowest listing if that's less. It replaces the sales factor and the 25% share of average sales. Step 1 is saved with worth (`analysis.Buyers`) and step 2 with each craft (`analysis.Demand`). The crafting page uses it; the item page doesn't yet ([brief](../briefs.md#sell-odds)).
+How many units one seller can expect to sell in a day at the price the site uses: worth, or the lowest listing if that's less. Step 1 is saved with worth (`analysis.Buyers`) and step 2 with each craft (`analysis.Demand`). Not verified yet ([backtest](../briefs.md#sell-odds)).
 
 1. **Buyers on a dependable day.** Whoever paid your price or more would have bought yours first. So count the units sold at that price or more on each of the last 14 days, and take the number that enough days reached: 80% of them (12 of 14) for what stacks, called **high** confidence, and 60% (9 of 14) for the rest, called **medium**. Days when undercutters held the price below yours count as 0, so usual competition is included. Under 7 days of data gives no answer.
 2. **One seller's share:** 25% of those, rounded down, but at least 1 if there were any. Rivals undercut during the day. The 25% is a guess.
 3. **Ranking.** The crafting page: profit on that many sales a day, within the cooldown and what reagents allow. "What should I do with this item?": profit per unit of the item, beside how many sell a day. So the top option is for your first units, and the next one for what's left.
-4. **Below 1 a day,** an item goes in a lower group, "May not sell in a day", with the number of days it did sell. There, the crafting page ranks by the profit on one craft × those days.
+4. **Below 1 a day,** an item goes in a lower group, "May not sell in a day", with the number of days it did sell. There, both pages rank by profit × those days. The item page mentions one if it earns more than what it recommends.
 
 - **Example:** a sword that sold 3, 5, 4, 0, 6, 8, 5, 2, 7, 5, 6, 1, 9 and 5 units on 14 days sold 5 or more on 9 of them. A quarter of 5 is 1 a day.
 - **Duration:** everything is ranked by the day. What stacks is best posted for 8 hours, about a third of the day's units each time, because the deposit is a third and you can match a new price. The rest: 24 hours.

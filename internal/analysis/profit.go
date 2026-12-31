@@ -15,7 +15,6 @@ type Product struct {
 	Makes     int64         // units one craft makes
 	Worth     *int64        // MarketValue.SaleMedian; nil if none sold
 	Lowest    *int64        // lowest price now; nil if none is listed
-	UnitsSold *int64        // over MarketDays days; nil if sales weren't worked out
 	Buyers    []Buyers      // MarketValue.Buyers
 	SalesDays int           // the house's days with sales worked out
 	Cooldown  time.Duration // between two crafts; 0 if there's none

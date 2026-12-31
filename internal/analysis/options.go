@@ -44,8 +44,7 @@ type Option struct {
 	SalePrice int64   // per unit of what's sold, before the auction house's cut
 	AfterCut  float64 // SalePrice less that cut; vendors take none
 	Asking    bool    // nothing sold lately, so SalePrice is only what sellers ask
-	UnitsSold *int64  // of what's sold, over MarketDays days; nil if sales weren't worked out, or for a vendor
-	fallback  float64 // Each if what's sold went to a vendor instead
+	Demand    *Demand // for what's sold; nil if there are too few days of sales to say, or for a vendor
 }
 
 // Craft is one step of an option, with what to buy for a single craft.
@@ -61,38 +60,53 @@ type Bought struct {
 	Have bool
 }
 
-// SellsSlowly reports whether few of what's sold at auction sell a day.
-func (o Option) SellsSlowly() bool { return SellsSlowly(o.UnitsSold, o.lastMakes()) }
-
-// lastMakes returns how many units the last craft makes, or 1 without crafts.
-func (o Option) lastMakes() int64 {
+// Sells returns what the option sells, given the item it's for.
+func (o Option) Sells(item int32) int32 {
 	if len(o.Crafts) == 0 {
-		return 1
+		return item
 	}
-	return o.Crafts[len(o.Crafts)-1].Recipe.Makes
+	return o.Crafts[len(o.Crafts)-1].Recipe.Product
 }
 
-// score is what options are ranked by: Each, less for a slow seller. What doesn't
-// sell can still go to a vendor, so a slow sale never ranks below a vendor who
-// pays less. Losses stay whole, or slow sellers would look less bad.
-func (o Option) score() float64 {
-	if o.Vendor || o.Asking || o.Each <= 0 {
-		return o.Each
+// The classes options are listed in, best first.
+const (
+	sellsInADay = iota // or a vendor buys it
+	unknownSales
+	mayNotSell // in a day
+	loses
+)
+
+func (o Option) class() int {
+	switch {
+	case o.Each <= 0:
+		return loses
+	case o.Vendor || o.Demand != nil && o.Demand.Units > 0:
+		return sellsInADay
+	case o.Demand == nil:
+		return unknownSales
 	}
-	f := SalesFactor(o.UnitsSold, o.lastMakes())
-	return f*o.Each + (1-f)*max(0, o.fallback)
+	return mayNotSell
+}
+
+// score ranks the options of a class: by Each, or by how much and how often for
+// those that may not sell in a day.
+func (o Option) score() float64 {
+	if o.class() == mayNotSell {
+		return o.Each * float64(o.Demand.SoldDays)
+	}
+	return o.Each
 }
 
 // Options returns what one unit of an item earns by each use, best first: selling
 // it, and selling each thing that can be made from it in any number of steps, by
-// the best way to make it. A recipe is left out if a reagent isn't for sale.
+// the best way to make and sell it. A recipe is left out if a reagent isn't for sale.
 func (m Market) Options(item int32) []Option {
 	made := m.made(item, nil)
 	slices.SortStableFunc(made, compareOptions)
 	out := m.sales(item)
 	seen := map[int32]bool{}
 	for _, o := range made {
-		product := o.Crafts[len(o.Crafts)-1].Recipe.Product
+		product := o.Sells(item)
 		if !seen[product] {
 			seen[product] = true
 			out = append(out, o)
@@ -128,16 +142,16 @@ func (m Market) made(item int32, before []int32) []Option {
 	return out
 }
 
-// compareOptions puts the best score first, but any option with only an asking
-// price after all the others.
+// compareOptions sorts by class, and in a class by score. An option with only an
+// asking price comes last in its class.
 func compareOptions(a, b Option) int {
-	if a.Asking != b.Asking {
-		if a.Asking {
+	asking := func(o Option) int {
+		if o.Asking {
 			return 1
 		}
-		return -1
+		return 0
 	}
-	return cmp.Compare(b.score(), a.score())
+	return cmp.Or(cmp.Compare(a.class(), b.class()), cmp.Compare(asking(a), asking(b)), cmp.Compare(b.score(), a.score()))
 }
 
 // sales returns the ways to sell an item as it is.
@@ -146,7 +160,11 @@ func (m Market) sales(item int32) []Option {
 	t := m.Trades[item]
 	if price, asking, ok := t.SalePrice(); ok {
 		each := float64(price*(100-m.CutPercent)) / 100
-		out = append(out, Option{Each: each, SalePrice: price, AfterCut: each, Asking: asking, UnitsSold: t.UnitsSold, fallback: float64(t.VendorPays)})
+		o := Option{Each: each, SalePrice: price, AfterCut: each, Asking: asking}
+		if demand, known := t.Demand(); known {
+			o.Demand = &demand
+		}
+		out = append(out, o)
 	}
 	if t.VendorPays > 0 {
 		out = append(out, Option{Each: float64(t.VendorPays), Vendor: true, SalePrice: t.VendorPays, AfterCut: float64(t.VendorPays)})
@@ -154,21 +172,16 @@ func (m Market) sales(item int32) []Option {
 	return out
 }
 
-// craft returns the options that start with a recipe: the best sale of its product,
-// and everything made from that. None if a reagent isn't for sale.
+// craft returns the options that start with a recipe: the sales of its product, and
+// everything made from that. None if a reagent isn't for sale.
 func (m Market) craft(item int32, recipe Recipe, used []int32) []Option {
 	others, cost, ok := m.buyOthers(item, recipe)
 	if !ok {
 		return nil
 	}
-	next := m.sales(recipe.Product)
-	slices.SortStableFunc(next, compareOptions)
-	next = append(next[:min(1, len(next))], m.made(recipe.Product, used)...)
-	left := func(each float64) float64 {
-		return (each*float64(recipe.Makes) - float64(cost)) / float64(recipe.UnitsOf(item))
-	}
+	next := append(m.sales(recipe.Product), m.made(recipe.Product, used)...)
 	for i, o := range next {
-		next[i].Each, next[i].fallback = left(o.Each), left(o.fallback)
+		next[i].Each = (o.Each*float64(recipe.Makes) - float64(cost)) / float64(recipe.UnitsOf(item))
 		next[i].Crafts = append([]Craft{{Recipe: recipe, Others: others}}, o.Crafts...)
 	}
 	return next

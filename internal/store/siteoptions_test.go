@@ -19,6 +19,7 @@ func TestOptions(t *testing.T) {
 			is_stackable, sell_price, purchase_price, purchase_quantity, source_namespace, static_build, fetched_at)
 		SELECT id, name, 'COMMON', 7, '', 0, '', 1, 0, true, pays, 50, 5, 'n', 'b', now()
 		FROM (VALUES (2320, 'Coarse Thread', 1), (500, 'Cloth', 13), (501, 'Bolt', 0), (502, 'Bag', 0), (503, 'Pearl', 0)) v (id, name, pays)`)
+	exec(`UPDATE catalog.items SET is_stackable = false WHERE id = 500`)
 	// Vendors don't really buy the bolt: its tooltip has no price.
 	exec(`UPDATE catalog.items SET sell_price = 900, preview = '{"name": "Bolt"}' WHERE id = 501`)
 	exec(`INSERT INTO catalog.recipes VALUES
@@ -31,20 +32,23 @@ func TestOptions(t *testing.T) {
 	exec(`INSERT INTO catalog.recipe_reagents VALUES (1, 500, 2), (2, 501, 3), (2, 2320, 3), (3, 500, 1), (3, 503, 1), (4, 500, 1), (5, 504, 1)`)
 	exec(`INSERT INTO derived.item_now (observed_at, low, p10, p25, median, units, units_near_low, ladder_price, ladder_units, item_id, listings, house_key, variant_key)
 		SELECT now(), low, low, low, low, 9, 1, ARRAY[low], '{9}', id, 2, 1, '' FROM (VALUES (500, 10::bigint), (502, 200)) v (id, low)`)
+	// The bag is new. The cloth sold for 11 or more on 3 of 14 days.
+	exec(`INSERT INTO derived.market_values (sale_median, units_sold, computed_at, item_id, house_key, days_listed, variant_key, sales_days, buyer_prices, buyer_units, buyer_days)
+		VALUES (11, 5, now(), 500, 1, 14, '', 14, '{11}', '{0}', '{3}')`)
 	site := store.NewSite(storetest.AsRole(t, pool, store.RoleAPI), "us")
 
 	const (
-		vendor  = `{"each":13,"vendor":true,"salePrice":13,"afterCut":13,"asking":false,"sold":null,"slow":false,"crafts":[]}`
-		auction = `{"each":8.5,"vendor":false,"salePrice":10,"afterCut":8.5,"asking":true,"sold":null,"slow":false,"crafts":[]}`
+		vendor  = `{"each":13,"vendor":true,"salePrice":13,"afterCut":13,"asking":false,"sells":null,"confidence":"medium","soldDays":0,"salesDays":0,"crafts":[]}`
+		auction = `{"each":8.5,"vendor":false,"salePrice":10,"afterCut":8.5,"asking":false,"sells":0,"confidence":"medium","soldDays":3,"salesDays":14,"crafts":[]}`
 		// Two cloth make a bolt; three bolts and 30 of thread make a bag for 170 after the cut: 140 for 6 cloth.
-		bag = `{"each":23.33,"vendor":false,"salePrice":200,"afterCut":170,"asking":true,"sold":null,"slow":false,"crafts":[` +
+		bag = `{"each":23.33,"vendor":false,"salePrice":200,"afterCut":170,"asking":true,"sells":null,"confidence":"high","soldDays":0,"salesDays":0,"crafts":[` +
 			`{"recipeId":1,"profession":"Tailoring","product":{"id":501,"name":"Bolt","quality":"COMMON","iconUrl":null},` +
 			`"uses":2,"makes":1,"varies":false,"others":[],"cooldown":null,"skill":null},` +
 			`{"recipeId":2,"profession":"Tailoring","product":{"id":502,"name":"Bag","quality":"COMMON","iconUrl":null},` +
 			`"uses":3,"makes":1,"varies":false,"others":[{"id":2320,"name":"Coarse Thread","quality":"COMMON","iconUrl":null,` +
 			`"units":3,"vendorUnits":3,"cost":30,"have":false}],"cooldown":null,"skill":null}]}`
 		// Three bags on average, for one cloth and the visitor's pearl.
-		pearlBag = `{"each":510,"vendor":false,"salePrice":200,"afterCut":170,"asking":true,"sold":null,"slow":false,"crafts":[` +
+		pearlBag = `{"each":510,"vendor":false,"salePrice":200,"afterCut":170,"asking":true,"sells":null,"confidence":"high","soldDays":0,"salesDays":0,"crafts":[` +
 			`{"recipeId":3,"profession":"Tailoring","product":{"id":502,"name":"Bag","quality":"COMMON","iconUrl":null},` +
 			`"uses":1,"makes":3,"varies":true,"others":[{"id":503,"name":"Pearl","quality":"COMMON","iconUrl":null,` +
 			`"units":1,"vendorUnits":0,"cost":0,"have":true}],"cooldown":null,"skill":null}]}`

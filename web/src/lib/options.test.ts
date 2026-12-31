@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { CraftStep, ItemBase, Option } from '../api/types'
-import { batchOf, bestOption, firstOptions, optionKey, parseIds, stepSums, ticksToShow, toggle } from './options'
+import { batchOf, bestOption, firstOptions, optionKey, parseIds, slowOption, stepSums, ticksToShow, toggle } from './options'
 
 const item = (id: number, name = `Item ${id}`): ItemBase => ({ id, name, quality: 'COMMON', iconUrl: null })
 const step = (recipeId: number, uses: number, makes: number, cost = 0): CraftStep => ({
@@ -8,7 +8,7 @@ const step = (recipeId: number, uses: number, makes: number, cost = 0): CraftSte
   others: cost ? [{ ...item(1), units: 1, vendorUnits: 1, cost, have: false }] : [],
 })
 const option = (each: number, crafts: CraftStep[] = [], more: Partial<Option> = {}): Option => ({
-  each, crafts, vendor: false, salePrice: each, afterCut: each, asking: false, sold: 1, slow: true, ...more,
+  each, crafts, vendor: false, salePrice: each, afterCut: each, asking: false, sells: 1, confidence: 'high', soldDays: 14, salesDays: 14, ...more,
 })
 
 test('only IDs are read', () => {
@@ -30,10 +30,19 @@ test('selling the item itself is always shown', () => {
 test.each([
   ['the first', [option(9), option(8)], 9],
   ['not an asking price', [option(9, [], { asking: true })], undefined],
+  ['what sells in a day', [option(9, [], { sells: 0 }), option(5, [], { vendor: true, sells: null })], 5],
   ['not a loss', [option(-1)], undefined],
   ['nothing to do', [], undefined],
 ])('recommends %s', (_, options, each) => {
   expect(bestOption(options)?.each).toBe(each)
+})
+
+test('something slower is only worth a mention if it earns more', () => {
+  const [low, high, asked] = [option(4, [], { sells: 0 }), option(9, [], { sells: 0 }), option(99, [], { sells: 0, asking: true })]
+  const best = option(5)
+  expect(slowOption([best, asked, low, high], best)).toBe(high)
+  expect(slowOption([best, low], best)).toBeNull()
+  expect(slowOption([low], null)).toBe(low)
 })
 
 test('an option that uses a ticked reagent is always shown', () => {

@@ -28,10 +28,15 @@ export function firstOptions(options: Option[]): Option[] {
   return options.filter((option, i) => i < FIRST_OPTIONS || ticked.includes(option) || option.crafts.length === 0)
 }
 
-// The one to recommend. An asking price alone is no reason to, and neither is a loss.
+// The one to recommend. An asking price alone is no reason to, and neither is a loss,
+// or a sale that may not come in a day.
 export function bestOption(options: Option[]): Option | null {
-  const best = options[0]
-  return best && !best.asking && best.each > 0 ? best : null
+  return options.find((option) => option.sells !== 0 && !option.asking && option.each > 0) ?? null
+}
+
+// One that earns more than the best, but may not sell in a day.
+export function slowOption(options: Option[], best: Option | null): Option | null {
+  return options.find((option) => option.sells === 0 && !option.asking && option.each > (best?.each ?? 0)) ?? null
 }
 
 // The reagents to offer: all that are ticked, and the first few others. Without a

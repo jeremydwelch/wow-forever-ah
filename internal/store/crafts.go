@@ -51,7 +51,6 @@ type ItemMarket struct {
 	Low       *int64          // lowest price now; nil if none is listed
 	Ladder    []analysis.Step // the cheapest price steps now, up to 50
 	Worth     *int64          // nil if none sold
-	UnitsSold *int64          // over analysis.MarketDays days; nil if sales weren't worked out
 	Buyers    []analysis.Buyers
 	SalesDays int // the house's days with sales worked out
 }
@@ -81,7 +80,7 @@ func itemMarkets(ctx context.Context, q *db.Queries, houseKey int16, items []int
 	}
 	for _, w := range worth {
 		m := out[w.ItemID]
-		m.Worth, m.UnitsSold, m.Buyers = w.SaleMedian, w.UnitsSold, buyers(w)
+		m.Worth, m.Buyers = w.SaleMedian, buyers(w)
 		if w.SalesDays != nil {
 			m.SalesDays = int(*w.SalesDays)
 		}

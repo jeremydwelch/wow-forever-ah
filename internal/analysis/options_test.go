@@ -3,6 +3,7 @@ package analysis
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -24,8 +25,9 @@ var optionNames = map[int32]string{bolt: "bolt", bag: "bag", cord: "cord", rag: 
 
 func testMarket(have ...int32) Market {
 	p := func(v int64) *int64 { return &v }
-	// So many that the sales factor changes nothing.
-	sold := func(price int64) Product { return Product{Worth: &price, UnitsSold: p(14_000_000)} }
+	sold := func(price int64) Product {
+		return Product{Worth: &price, Buyers: []Buyers{{price, 40, 14}}, SalesDays: 14}
+	}
 	m := Market{
 		CutPercent: 5,
 		Have:       map[int32]bool{},
@@ -36,7 +38,7 @@ func testMarket(have ...int32) Market {
 			cord:   {Product: sold(1000)},
 			thread: {VendorAsks: p(10)},
 			pearl:  {Ladder: []Step{{300, 1}, {600, 5}}},
-			rag:    {Product: Product{Lowest: p(5000)}}, // never sold
+			rag:    {Product: Product{Lowest: p(5000), SalesDays: 14}}, // never sold
 			water:  {Product: sold(100)},
 			air:    {Product: sold(200)},
 		},
@@ -110,33 +112,41 @@ func TestOptions(t *testing.T) {
 	}
 }
 
-func TestOptionsRankSlowSellersLower(t *testing.T) {
+func TestOptionsBySalesADay(t *testing.T) {
 	p := func(v int64) *int64 { return &v }
-	const ore, sword, bar, scrap, relic, flux int32 = 1, 2, 3, 4, 5, 6
-	sells := func(worth, perDay, vendor int64) Trade {
-		return Trade{Product: Product{Worth: &worth, UnitsSold: p(perDay * MarketDays)}, VendorPays: vendor}
+	const ore, bar, sword, rare, rarer, idol, relic, fresh, flux int32 = 1, 2, 3, 4, 5, 6, 7, 8, 9
+	// sells is an item sold on some of 14 days, which is enough of them if units isn't 0.
+	sells := func(worth, units int64, days int, vendor int64) Trade {
+		return Trade{Product: Product{Worth: &worth, Buyers: []Buyers{{worth, units, days}}, SalesDays: 14}, VendorPays: vendor}
 	}
 	m := Market{
 		Trades: map[int32]Trade{
-			ore:   sells(100, 10, 30),   // counts as 100/6 + 30*5/6 = 41.67
-			sword: sells(6000, 10, 0),   // counts as 1000
-			bar:   sells(2000, 5000, 0), // counts as 1980
-			scrap: sells(120, 1, 90),    // counts as 90.59, as a vendor pays 90 for what doesn't sell
-			relic: sells(5, 1, 0),       // loses 45
+			ore:   sells(100, 3000, 14, 30),
+			bar:   sells(200, 3000, 14, 0),
+			sword: sells(600, 4, 12, 0),
+			rare:  sells(5000, 0, 4, 0), // 4 days of 5,000 beat 1 of 9,000
+			rarer: sells(9000, 0, 1, 0),
+			idol:  sells(8000, 0, 2, 300), // a vendor pays 300 for sure
+			relic: sells(5, 9, 14, 0),     // loses 45
+			fresh: {Product: Product{Worth: p(7000), SalesDays: 6}},
 			flux:  {VendorAsks: p(50)},
 		},
 		Uses: map[int32][]Recipe{},
 	}
-	for _, id := range []int32{sword, bar, scrap} {
+	for _, id := range []int32{bar, sword, rare, rarer, idol, fresh} {
 		m.Uses[ore] = append(m.Uses[ore], Recipe{ID: id, Product: id, Makes: 1, Reagents: []Ingredient{{ore, 1}}})
 	}
 	m.Uses[ore] = append(m.Uses[ore], Recipe{ID: relic, Product: relic, Makes: 1, Reagents: []Ingredient{{ore, 1}, {flux, 1}}})
 	var got []string
 	for _, o := range m.Options(ore) {
-		got = append(got, fmt.Sprintf("%.0f", o.Each))
+		units := "?"
+		if o.Demand != nil {
+			units = strconv.FormatInt(o.Demand.Units, 10)
+		}
+		got = append(got, fmt.Sprintf("%.0f x %s", o.Each, units))
 	}
-	// Each is the real profit: only the order changes.
-	if want := []string{"2000", "6000", "120", "100", "30", "-45"}; !slices.Equal(got, want) {
+	want := []string{"600 x 1", "300 x ?", "200 x 750", "100 x 750", "30 x ?", "7000 x ?", "5000 x 0", "9000 x 0", "-45 x 2"}
+	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
