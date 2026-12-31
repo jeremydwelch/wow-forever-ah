@@ -191,7 +191,7 @@ export interface Inside {
 
 export interface InsideItem extends ItemBase {
   seen: number // containers that had it
-  units: number // in an average container
+  units: number // how many of it in all
   each: number | null // what one sells for, after the auction house's cut; null = no price
   adds: number // what it adds to an average container; 0 with no price
   vendor: boolean // sold to a vendor, not at auction

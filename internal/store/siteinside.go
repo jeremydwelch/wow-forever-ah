@@ -26,7 +26,7 @@ type Inside struct {
 type InsideItem struct {
 	ItemBase
 	Seen   int      `json:"seen"`   // containers that had it
-	Units  float64  `json:"units"`  // in an average container
+	Units  int64    `json:"units"`  // how many of it in all
 	Each   *float64 `json:"each"`   // what one sells for, after the auction house's cut; null if it has no price
 	Adds   float64  `json:"adds"`   // what it adds to an average container; 0 with no price
 	Vendor bool     `json:"vendor"` // sold to a vendor, not at auction
@@ -76,7 +76,7 @@ func (d optionData) inside(container catalog.Container, market analysis.Market) 
 			continue
 		}
 		units := float64(c.Units) / float64(container.Opened)
-		item := InsideItem{ItemBase: d.base(c.ID), Seen: c.Seen, Units: roundCents(units)}
+		item := InsideItem{ItemBase: d.base(c.ID), Seen: c.Seen, Units: c.Units}
 		if sale, ok := market.Sale(c.ID); ok {
 			each := roundCents(sale.Each)
 			item.Each, item.Vendor, item.Asking = &each, sale.Vendor, sale.Asking

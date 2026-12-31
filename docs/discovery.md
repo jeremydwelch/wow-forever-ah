@@ -134,6 +134,14 @@ Checked 2026-12-30, on every recipe.
 - **Left out:** quest items; loot under a Legacy talent (Bountiful Harvest, Luremaster), which changes what drops; 44 sources with no English name.
 - **Fishing** has 17 zones, so it says little yet about where to fish.
 
+## What a container gives (2026-12-31)
+- **The file:** `internal/catalog/container_loot.json` lists what players found in 77 items that open, such as clams, trunks and lockboxes, made from [EG Link](#game-data-sources-2026-12-31)'s `loot` dataset (its `item:<id>` sources). For each: how many were opened, how many had each item, how many of the item in all, and the copper in an average one.
+- **Coins:** EG Link records the amount for only some loots, so it's their average, times the share of containers that had coins. 17 containers have coins.
+- **It's thin.** Half were opened twice or less, and 57 fewer than 5 times. Only 5 were opened 20 times or more, which is where the site says what one is worth: Big-mouth Clam (325), Thick-shelled Clam (309), Small Barnacled Clam (191), Iron Bound Trunk (50) and Bundle of Scrolls (34). **No lockbox has more than 4**, so the site lists what was in them without a worth. The owner's own loot is the way to fill this.
+- **Worth** is worked out on each request: for each item, the units in an average container times its best sale now, at auction after the cut or to a vendor, plus the coins. An item with no price adds nothing.
+- **To make the file again:** in each build's `loot.json`, take the sources whose key starts with `item:`, leave out keys with `bountifulHarvest` or `luremaster` and items marked `quest`, and add up `windows` (opened), each item's `drops` (seen) and `quantity` (units). Coins are `copper / copperWindows × coins / windows`.
+- **Left out:** quest items, and loot under a Legacy talent.
+
 ## Blizzard Developer API terms (read 2026-12-15)
 Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizzard-developer-api-terms-of-use), "Last updated October 1, 2019" (newest found). Section letters are inferred from the page's list order. This is a reading of the text, not legal advice and not an official Blizzard ruling.
 - **Public website: allowed.** §2 licenses use with registered Applications, including "websites and web services", distributing Data "to end users for their personal use via Your Application". §2(e): Applications must benefit the player community. **Register the site as an Application on develop.battle.net before going public.**

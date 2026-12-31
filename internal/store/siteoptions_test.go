@@ -99,6 +99,6 @@ func TestOptionsInside(t *testing.T) {
 	}
 	// A pearl in 26 of 309 adds 79.94 to each clam, and the meat 12.
 	wantJSON(t, got.Inside, `{"opened":309,"coins":0,"each":91.94,"items":[`+
-		`{"id":5498,"name":"Pearl","quality":"COMMON","iconUrl":null,"seen":26,"units":0.08,"each":950,"adds":79.94,"vendor":false,"asking":true},`+
-		`{"id":5504,"name":"Meat","quality":"COMMON","iconUrl":null,"seen":309,"units":1,"each":12,"adds":12,"vendor":true,"asking":false}],"others":1}`)
+		`{"id":5498,"name":"Pearl","quality":"COMMON","iconUrl":null,"seen":26,"units":26,"each":950,"adds":79.94,"vendor":false,"asking":true},`+
+		`{"id":5504,"name":"Meat","quality":"COMMON","iconUrl":null,"seen":309,"units":309,"each":12,"adds":12,"vendor":true,"asking":false}],"others":1}`)
 }
