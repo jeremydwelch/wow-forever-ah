@@ -48,13 +48,15 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 
 ### Game data the API doesn't have
 
-One [brief](docs/briefs.md#game-data-the-api-doesnt-have) covers all of these. The discovery comes first: it decides which addon tasks are still needed.
+One [brief](docs/briefs.md#game-data-the-api-doesnt-have) covers all of these. In order: static data first.
 
-- discovery: check Everloot and forever-db, then name the source for each row ([found so far](docs/discovery.md#game-data-sources-2026-12-31)); waits for the owner's choice
 - addon: a small addon the owner runs now and then, with a job that reads its file
 - addon: what each profession trainer teaches, with the skill and price
 - addon: what vendors sell, with price, stack size and limited stock
 - addon: the source the game gives for each recipe, if it's any use
+- addon: what each disenchant gives
+- addon: the deposit of each auction the owner posts
+- addon: the owner's loot over time: corpses, skinning, fishing, nodes and containers
 
 ## Plans
 

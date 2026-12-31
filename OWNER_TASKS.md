@@ -6,9 +6,7 @@ is in [TASKS.md](TASKS.md).
 
 ## Phone or any browser
 
-- Decide whether the site may use [EG Link and Forever Drop Tables](docs/discovery.md#game-data-sources-2026-12-31). Both need a credit line. Drop Tables is share-alike: drop rates we show from it would be under CC BY-SA 4.0 too.
-- Open Wowhead and see whether it has a Forever database, and what an item's address looks like (try Cerulean Dye, 249409). Claude can't open it.
-- If we want disenchant and fishing data: make a free Everloot account and API key ([everloot.app](https://everloot.app/database)), and check its license there.
+- Open Wowhead and see whether it has a Forever database, and what an item's address looks like (try Cerulean Dye, 249409), so the site can link to it. Claude can't open it.
 - Ask Blizzard whether the 30-day limit covers anonymous auction data, and daily aggregates made from it such as a median price per item (PLAN.md, open question 4). We keep daily stats for now; a yes means deleting those over 30 days old. Needed before going public.
 - Check the Google Cloud bill after the first month, about 2027-01-23.
 - Pick a license for the repo (PLAN.md, open question 7).

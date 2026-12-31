@@ -137,7 +137,7 @@ Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/leg
   Not checked: Blackwater, and gear whose two prices differ.
 
 ## Game data sources (2026-12-31)
-Blizzard's API has no trainers, vendors, drops or disenchant results. What else has them, for [this task](briefs.md#game-data-the-api-doesnt-have). Counts are from each source's files on 2026-12-31.
+Blizzard's API has no trainers, vendors, drops or disenchant results. What else has them, checked for [this brief](briefs.md#game-data-the-api-doesnt-have). Counts are from each source's files on 2026-12-31.
 
 **[EG Link](https://github.com/JIVESCORP/eg-link-output-wowf)**: what players' addons recorded on Forever, one folder per client build, updated daily. CC BY 4.0: credit "Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0" and say we changed it. At most 13 players' files, so facts are good and rates are thin.
 - **Trainers:** 175 profession trainers, 457 spells with the skill and price. Only one spell has two values. See [recipe skill](#recipe-skill-and-cooldowns).
@@ -168,7 +168,7 @@ Blizzard's API has no trainers, vendors, drops or disenchant results. What else 
 | Disenchant results | none | Everloot, or our addon: 54 groups to fill |
 | Fishing by place | 51 items, rates too thin | EG Link, Everloot |
 
-**Not decided:** which to use. The owner didn't want EG Link, and it's the only source of trainers and vendors besides our own addon.
+**Decided:** none of them. Our own addon collects this ([why](decisions.md)); these stay as something to compare it with. Everloot and forever-db were left unchecked.
 
 ## How long listings last (2026-12-29)
 
