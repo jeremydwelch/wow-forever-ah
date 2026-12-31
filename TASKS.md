@@ -44,7 +44,7 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 
 One [brief](docs/briefs.md#game-data-the-api-doesnt-have) covers all of these. EG Link first, then the addon for what it lacks.
 
-- site: what drops an item, and what nodes, containers and fishing give, from EG Link
+- site: what a container such as a clam or lockbox is worth, from [what it gives](docs/discovery.md#what-drops-an-item-2026-12-31)
 - addon: a small addon the owner runs now and then, with a job that reads its file
 - addon: what each disenchant gives
 - addon: the deposit of each auction the owner posts

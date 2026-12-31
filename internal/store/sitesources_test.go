@@ -42,8 +42,8 @@ func TestSources(t *testing.T) {
 			`{"id":2320,"name":"Coarse Thread","quality":"COMMON","iconUrl":null,"units":1,"vendorUnits":1,"cost":10},` +
 			cloth + `"units":2,"vendorUnits":0,"cost":40}],"cooldown":null,"skill":null,"learnFrom":[]},` +
 			`{"recipeId":1,"profession":"Tailoring","makes":1,"varies":false,"cost":20,"reagents":[` +
-			cloth + `"units":1,"vendorUnits":0,"cost":20}],"cooldown":null,"skill":null,"learnFrom":[]}],"unpriced":1}`},
-		{"sold by vendors", 2320, `{"vendorPrice":10,"recipes":[],"unpriced":0}`},
+			cloth + `"units":1,"vendorUnits":0,"cost":20}],"cooldown":null,"skill":null,"learnFrom":[]}],"unpriced":1,"drops":{"from":[],"more":0}}`},
+		{"sold by vendors", 2320, `{"vendorPrice":10,"recipes":[],"unpriced":0,"drops":{"from":[],"more":0}}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := site.Sources(t.Context(), 114, tt.item)
@@ -52,6 +52,10 @@ func TestSources(t *testing.T) {
 			}
 			wantJSON(t, got, tt.want)
 		})
+	}
+	// Linen Cloth drops from many mobs: the file keeps the best five.
+	if cloth, err := site.Sources(t.Context(), 114, 2589); err != nil || len(cloth.Drops.From) != 5 || cloth.Drops.More == 0 {
+		t.Errorf("drops of cloth: got %+v, %v, want five and more", cloth, err)
 	}
 	for _, id := range [][2]int32{{999, 500}, {114, 999}} {
 		if _, err := site.Sources(t.Context(), id[0], id[1]); !errors.Is(err, store.ErrNotFound) {
