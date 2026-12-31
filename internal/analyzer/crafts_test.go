@@ -15,14 +15,20 @@ import (
 func (e env) profits(house int16) map[int32]analysis.Profit {
 	e.t.Helper()
 	rows, err := e.owner.Query(context.Background(), `
-		SELECT recipe_id, sale_price, asking, per_craft, crafts, per_day FROM derived.craft_profits WHERE house_key = $1`, house)
+		SELECT recipe_id, sale_price, asking, per_craft, crafts, per_day, sells, sold_days, sales_days FROM derived.craft_profits WHERE house_key = $1`, house)
 	if err != nil {
 		e.t.Fatal(err)
 	}
 	out := map[int32]analysis.Profit{}
 	var id int32
 	var p analysis.Profit
-	if _, err := pgx.ForEachRow(rows, []any{&id, &p.SalePrice, &p.Asking, &p.PerCraft, &p.Crafts, &p.PerDay}, func() error {
+	var sells *int64
+	var soldDays, salesDays *int
+	if _, err := pgx.ForEachRow(rows, []any{&id, &p.SalePrice, &p.Asking, &p.PerCraft, &p.Crafts, &p.PerDay, &sells, &soldDays, &salesDays}, func() error {
+		p.Demand = nil
+		if sells != nil {
+			p.Demand = &analysis.Demand{Units: *sells, SoldDays: *soldDays, OutOf: *salesDays}
+		}
 		out[id] = p
 		return nil
 	}); err != nil {
@@ -58,9 +64,10 @@ func TestCraftProfits(t *testing.T) {
 		(4, 1, '', 'Enchant', NULL, NULL, NULL, 'b', now())`, bandage, bomb, robe)
 	e.exec(`INSERT INTO catalog.recipe_reagents VALUES (1, $1, 2), (1, $2, 1), (2, $1, 1), (3, $1, 1), (4, $1, 1)`, cloth, thread)
 
-	// 56 bandages sold in 14 days, so one a day for a 25% share. Nobody listed the robe without bonus stats.
-	e.exec(`INSERT INTO derived.market_values (sale_median, units_sold, computed_at, item_id, house_key, days_listed, variant_key)
-		VALUES (100, 56, now(), $1, $2, 14, '')`, bandage, e.horde)
+	// 4 bandages sold on enough days, so one a day for a 25% share. Nobody listed the robe without bonus stats.
+	e.exec(`INSERT INTO derived.market_values (sale_median, units_sold, computed_at, item_id, house_key, days_listed, variant_key,
+			sales_days, buyer_prices, buyer_units, buyer_days)
+		VALUES (100, 56, now(), $1, $2, 14, '', 14, '{100,90}', '{4,40}', '{13,14}')`, bandage, e.horde)
 	for _, house := range []int16{e.horde, e.bay} {
 		e.scrape(house, auction.KindCommodity, 0, auction.StatusOK,
 			commodity(1, cloth, 3, 20), commodity(2, cloth, 1, 30), commodity(3, bandage, 5, 120), commodity(4, bomb, 1, 100))
@@ -74,7 +81,7 @@ func TestCraftProfits(t *testing.T) {
 	// Two crafts of bandage: cloth 20+20, then 20+30, and a thread at 50/5 each.
 	// The bomb makes 2 on average, from one cloth, and has never sold.
 	want := map[int32]analysis.Profit{
-		1: {SalePrice: 100, PerCraft: 95 - 50, Crafts: 2, PerDay: ptr(45)},
+		1: {SalePrice: 100, PerCraft: 95 - 50, Crafts: 2, Demand: &analysis.Demand{Units: 1, SoldDays: 13, OutOf: 14}, PerDay: ptr(45)},
 		2: {SalePrice: 100, Asking: true, PerCraft: 190 - 20, Crafts: 4},
 	}
 	if got := e.profits(e.horde); !reflect.DeepEqual(got, want) {

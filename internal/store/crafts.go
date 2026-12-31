@@ -52,6 +52,8 @@ type ItemMarket struct {
 	Ladder    []analysis.Step // the cheapest price steps now, up to 50
 	Worth     *int64          // nil if none sold
 	UnitsSold *int64          // over analysis.MarketDays days; nil if sales weren't worked out
+	Buyers    []analysis.Buyers
+	SalesDays int // the house's days with sales worked out
 }
 
 // ItemMarkets returns what a house knows about some items, and when its prices
@@ -79,10 +81,22 @@ func itemMarkets(ctx context.Context, q *db.Queries, houseKey int16, items []int
 	}
 	for _, w := range worth {
 		m := out[w.ItemID]
-		m.Worth, m.UnitsSold = w.SaleMedian, w.UnitsSold
+		m.Worth, m.UnitsSold, m.Buyers = w.SaleMedian, w.UnitsSold, buyers(w)
+		if w.SalesDays != nil {
+			m.SalesDays = int(*w.SalesDays)
+		}
 		out[w.ItemID] = m
 	}
 	return out, observedAt, nil
+}
+
+// buyers joins market_values' three buyer columns, which the table checks are as long.
+func buyers(w db.PlainWorthRow) []analysis.Buyers {
+	out := make([]analysis.Buyers, len(w.BuyerPrices))
+	for i, price := range w.BuyerPrices {
+		out[i] = analysis.Buyers{Price: price, Units: w.BuyerUnits[i], Days: int(w.BuyerDays[i])}
+	}
+	return out
 }
 
 // priceSteps joins item_now's two ladder columns, which the table checks are as long.
@@ -99,11 +113,16 @@ func priceSteps(prices, units []int64) []analysis.Step {
 func (d *Derived) ReplaceCraftProfits(ctx context.Context, houseKey int16, observedAt time.Time, profits map[int32]analysis.Profit) error {
 	rows := make([]db.InsertCraftProfitsParams, 0, len(profits))
 	for id, p := range profits {
-		rows = append(rows, db.InsertCraftProfitsParams{
+		row := db.InsertCraftProfitsParams{
 			ObservedAt: observedAt, HouseKey: houseKey, RecipeID: id,
 			SalePrice: p.SalePrice, Asking: p.Asking, PerCraft: p.PerCraft, PerDay: p.PerDay,
 			Crafts: int32(p.Crafts), //nolint:gosec // at most 1000
-		})
+		}
+		if d := p.Demand; d != nil {
+			soldDays, salesDays := int16(d.SoldDays), int16(d.OutOf) //nolint:gosec // at most MarketDays
+			row.Sells, row.SoldDays, row.SalesDays = &d.Units, &soldDays, &salesDays
+		}
+		rows = append(rows, row)
 	}
 	return pgx.BeginFunc(ctx, d.pool, func(tx pgx.Tx) error {
 		q := d.q.WithTx(tx)

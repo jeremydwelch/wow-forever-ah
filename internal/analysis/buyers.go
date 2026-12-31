@@ -24,6 +24,41 @@ type Buyers struct {
 	Days  int   // days with at least one
 }
 
+// sellerShare is how many percent of an item's buyers one seller gets, because
+// rivals undercut during the day. It's a guess until the backtest measures it
+// (docs/briefs.md#sell-odds).
+const sellerShare = 25
+
+// Demand is what one seller can expect to sell of an item in a day.
+type Demand struct {
+	Units    int64 // 0 if it may not sell in a day
+	SoldDays int   // days any sold for its price or more
+	OutOf    int   // days with sales worked out
+}
+
+// Demand returns what one seller can expect to sell in a day at SalePrice. False
+// means there are too few days of sales to say.
+func (p Product) Demand() (Demand, bool) {
+	if p.SalesDays < minSalesDays {
+		return Demand{}, false
+	}
+	d := Demand{OutOf: p.SalesDays}
+	price, asking, ok := p.SalePrice()
+	if asking || !ok {
+		return d, true
+	}
+	for _, b := range p.Buyers { // the last one at the price or more has the most units
+		if b.Price < price {
+			break
+		}
+		d.Units, d.SoldDays = b.Units, b.Days
+	}
+	if d.Units > 0 {
+		d.Units = max(1, d.Units*sellerShare/100)
+	}
+	return d, true
+}
+
 // buyersOf returns an item's buyers at worth and at lower prices, highest price
 // first. A price that adds little to the one before is left out, so the numbers
 // can be up to a tenth too low, never too high. salesDays counts the house's days,

@@ -10,10 +10,6 @@ import (
 	"github.com/jeremydwelch/wow-forever-ah/internal/store"
 )
 
-// crafterShare is how many percent of an item's sales one crafter gets. It's a
-// guess until sell odds are measured (docs/briefs.md).
-const crafterShare = 25
-
 // craftProfits rewrites what every recipe earns in each house, from the house's
 // current prices and what its items were worth after the last run.
 func (r *run) craftProfits(ctx context.Context, houses []int16) error {
@@ -41,7 +37,7 @@ func (r *run) craftProfits(ctx context.Context, houses []int16) error {
 		}
 		var profits map[int32]analysis.Profit
 		if !observedAt.IsZero() { // worth alone, without current prices, is out of date
-			profits = profitsOf(recipes, cooldowns, markets, analysis.Terms{CutPercent: analysis.CutPercent(factions[key]), SharePercent: crafterShare})
+			profits = profitsOf(recipes, cooldowns, markets, analysis.CutPercent(factions[key]))
 		}
 		if err := r.derived.ReplaceCraftProfits(ctx, key, observedAt, profits); err != nil {
 			return err
@@ -65,7 +61,7 @@ func recipeItems(recipes []store.CraftRecipe) []int32 {
 }
 
 // profitsOf returns the profit of each recipe whose cost and sale price are known.
-func profitsOf(recipes []store.CraftRecipe, cooldowns map[int32]catalog.Cooldown, markets map[int32]store.ItemMarket, terms analysis.Terms) map[int32]analysis.Profit {
+func profitsOf(recipes []store.CraftRecipe, cooldowns map[int32]catalog.Cooldown, markets map[int32]store.ItemMarket, cutPercent int64) map[int32]analysis.Profit {
 	out := map[int32]analysis.Profit{}
 	for _, recipe := range recipes {
 		reagents := make([]analysis.Reagent, len(recipe.Reagents))
@@ -74,10 +70,10 @@ func profitsOf(recipes []store.CraftRecipe, cooldowns map[int32]catalog.Cooldown
 		}
 		m := markets[recipe.ProductID]
 		product := analysis.Product{
-			Makes: recipe.Makes, Worth: m.Worth, Lowest: m.Low, UnitsSold: m.UnitsSold,
+			Makes: recipe.Makes, Worth: m.Worth, Lowest: m.Low, Buyers: m.Buyers, SalesDays: m.SalesDays,
 			Cooldown: cooldowns[recipe.ID].Duration(),
 		}
-		if p, ok := analysis.ProfitOf(product, reagents, terms); ok {
+		if p, ok := analysis.ProfitOf(product, reagents, cutPercent); ok {
 			out[recipe.ID] = p
 		}
 	}

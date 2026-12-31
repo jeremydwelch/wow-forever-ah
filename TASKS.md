@@ -18,8 +18,7 @@ Do first. [Brief](docs/briefs.md#crafting-profit), which the last task in this f
 
 [Brief](docs/briefs.md#sell-odds). In this order.
 
-- crafting: rank by the profit on how many sell a day, with what may not sell in a day in a lower group
-- item page: the same for "What should I do with this item?", and delete the sales factor
+- item page: use how many sell a day in "What should I do with this item?", with a lower group as on the crafting page, and delete the sales factor
 - backtest: how often the promised units sold, and one seller's share, about 2027-01-20
 
 ### Depth pricing
