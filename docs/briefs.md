@@ -68,7 +68,8 @@ down 2026-12-30: check against the code before you start.
 - **Rank** by profit a day (built, same function): the profit on the crafts the market
   buys in a day, at that cost, leaving out crafts that would lose money. One crafter's
   share of those sales is a setting. A cooldown caps the crafts, for one character. Nothing is measured yet, so it starts at 25%, Booty
-  Bay Broker's guess; [sell odds](#sell-odds) replace it.
+  Bay Broker's guess; [sell odds](#sell-odds) replace it. Slow sellers
+  then rank lower by the [sales factor](design/analyzer.md#sales-factor).
 - **Saved (built, `derived.craft_profits`):** all of the above, for each house, each run.
   Nine recipes make a random number, such as 1 to 5 bombs; they count as the average,
   rounded down.
@@ -155,7 +156,8 @@ Written 2026-12-30.
 - **Commodities:** hours to sell ≈ units below my price ÷ (units sold an hour − units
   newly listed below me an hour). Below zero, undercutters arrive faster than buyers.
 - **Then:** expected profit = chance to sell × price after the cut − cost at depth −
-  deposit (`analysis.Deposit`) × times it doesn't sell. It ranks flips and replaces the 25% share in crafting.
+  deposit (`analysis.Deposit`) × times it doesn't sell. It ranks flips and replaces the 25% share in crafting and the
+  [sales factor](design/analyzer.md#sales-factor).
 - **Risks:** a cancel-and-repost looks like a sale near the lowest price. Sales within
   one hour are never seen. 2-hour auctions are seen once or twice.
 - **Done when:** fitted on three weeks, it predicts the fourth, and the site shows

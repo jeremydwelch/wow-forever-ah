@@ -31,6 +31,10 @@ function Method() {
         <li>The sale price is what the item sold for lately, or the lowest listing now if that's less.</li>
         <li>The auction house's cut is taken off, but not the deposit, which you get back if the item sells.</li>
         <li>Profit a day assumes you make a quarter of the item's sales. That share is a guess.</li>
+        <li>
+          The fewer crafts' worth sell a day, the less a profit counts in the order: half at 50, almost all at 5,000. The profit
+          shown isn't changed.
+        </li>
         <li>A recipe with a cooldown counts for one character who crafts it each time it's ready.</li>
         <li>
           The skill a recipe needs is exact if an item teaches it. "About" marks a guess from when the recipe turns yellow, which can
@@ -104,7 +108,7 @@ function Crafts({ profession, skill }: { profession: Profession; skill: number |
   const query = String(new URLSearchParams(pageParams(profession.id, skill)))
   return (
     <>
-      <p className="note">Prices from {formatAge(Date.parse(data.updatedAt), now)}. Most profit a day first.</p>
+      <p className="note">Prices from {formatAge(Date.parse(data.updatedAt), now)}. Most profit a day first, with slow sellers lower.</p>
       <ul className="crafts">
         {shown.map((craft) => (
           <Recipe key={craft.recipeId} houseId={houseId} query={query} craft={craft} />

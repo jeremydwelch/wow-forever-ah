@@ -112,7 +112,8 @@ GROUP BY p.id, p.name
 ORDER BY p.name, p.id;
 
 -- name: SiteCrafts :many
--- What a profession's recipes earn in a house, most profit a day first. makes is
+-- What a profession's recipes earn in a house, most profit a day first, which
+-- Site.Crafts then adjusts for slow sellers. makes is
 -- the average for a recipe that makes a random number, as in CraftRecipes. A
 -- product the catalog doesn't have yet is named after its recipe.
 SELECT p.recipe_id, p.observed_at, p.sale_price, p.asking, p.per_craft, p.crafts, p.per_day,

@@ -53,7 +53,7 @@ export function WhatToDo({ item }: { item: ItemBase }) {
           {data.reagents.length > 0 && <Ticks reagents={data.reagents} have={have} tick={tick} />}
           <OptionList item={item} options={data.options} />
           {data.more > 0 && (
-            <p className="note">{formatCount(data.more)} more aren't listed: they earn less, or haven't sold lately.</p>
+            <p className="note">{formatCount(data.more)} more aren't listed: they earn less, sell slowly or haven't sold lately.</p>
           )}
           {data.unpriced > 0 && (
             <p className="note">
@@ -183,7 +183,7 @@ function OptionList({ item, options }: { item: ItemBase; options: Option[] }) {
   return (
     <>
       <p className="note">
-        Every option, most earned for each {item.name} first. The item itself counts as free, and you're assumed to have enough. The auction house's cut is taken off, but
+        Every option, most earned for each {item.name} first, with slow sellers lower. The item itself counts as free, and you're assumed to have enough. The auction house's cut is taken off, but
         not the deposit, which you get back if it sells.
       </p>
       <ul className="crafts">

@@ -8,7 +8,7 @@ const step = (recipeId: number, uses: number, makes: number, cost = 0): CraftSte
   others: cost ? [{ ...item(1), units: 1, vendorUnits: 1, cost, have: false }] : [],
 })
 const option = (each: number, crafts: CraftStep[] = [], more: Partial<Option> = {}): Option => ({
-  each, crafts, vendor: false, salePrice: each, afterCut: each, asking: false, sold: 1, ...more,
+  each, crafts, vendor: false, salePrice: each, afterCut: each, asking: false, sold: 1, slow: true, ...more,
 })
 
 test('only IDs are read', () => {
