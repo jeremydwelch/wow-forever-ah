@@ -2,7 +2,9 @@ package catalog
 
 import (
 	"reflect"
+	"strings"
 	"testing"
+	"unicode"
 )
 
 func TestRecipeSources(t *testing.T) {
@@ -28,6 +30,10 @@ func TestRecipeSources(t *testing.T) {
 			for _, p := range s.Places {
 				if p.Name == "" {
 					t.Errorf("recipe %d: a %s place with no name", id, s.Kind)
+				}
+				// EG Link keeps some names in the uploader's language.
+				if strings.ContainsFunc(p.Name+p.Zone, func(r rune) bool { return r > unicode.MaxLatin1 }) {
+					t.Errorf("recipe %d: %q in %q isn't English", id, p.Name, p.Zone)
 				}
 			}
 		}

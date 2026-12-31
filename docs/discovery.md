@@ -114,11 +114,12 @@ Checked 2026-12-30, on every recipe.
   - `drop` (236): a teaching item was looted from a corpse, a chest or a container, or a dungeon boss's went to a roll.
 - **Many recipes aren't sold for money.** For 350 of the 591, every vendor asks for something else, kept as `cost`: Merchant's Favor, a currency (264), Malleable Essence of Nature (72), Carved Centaur Totem (10), Deadwood Tribal Beads (3) or Darkmoon Prize Ticket (1).
 - **Faction** is set only when EG Link knows the side of every vendor seen selling the item and it's the same: Horde 154, Alliance 61. It means "seen there". The other side's vendor may just not be recorded: EG Link knows the side of 501 of its 665 vendors.
-- **Places:** each trainer, vendor, quest and drop source lists who or what to go to, 754 in all, with a zone and a side where known.
+- **Places:** each trainer, vendor, quest and drop source lists who or what to go to, 752 in all, with a zone and a side where known.
+  - **Names** are English: NPCs from EG Link's `creature_details.enUS`, bosses from the client's `DungeonEncounter`. Its other datasets keep the name in the uploader's language.
   - **Zone** is the map most of its recorded positions are on, named by the client's `UiMap`, or `Map` for a dungeon. Every trainer and vendor has one.
-  - **Mobs and bosses:** all 82 bosses have a dungeon. A mob's zone comes from where it was looted or fought; 518 of the 522 NPCs have one. A container, such as a lockbox, has none.
+  - **Mobs and bosses:** all 82 bosses have a dungeon. A mob's zone comes from where it was looted or fought; 516 of the 520 NPCs have one. A container, such as a lockbox, has none.
   - **Quests:** the zone is where the NPC who gives the quest stands, or else who takes it, or else the quest's own zone. 93 of the 139 have one; most of the rest are Camping and profession quests.
-  - **Side** is the NPC's, or the quest giver's. EG Link knows it for 252 of the 522 NPCs and 42 of the 139 quests. The site leaves out the other side's places, so one with no side shows for both.
+  - **Side** is the NPC's, or the quest giver's. EG Link knows it for 252 of the 520 NPCs and 42 of the 139 quests. The site leaves out the other side's places, so one with no side shows for both.
 - **Not in it:** drop rates, coordinates, and drops that only Forever Drop Tables has.
 
 ## Blizzard Developer API terms (read 2026-12-15)
