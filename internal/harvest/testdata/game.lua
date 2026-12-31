@@ -102,7 +102,7 @@ SECRET = {} -- stands for a value the game hides
 now, fishing, group = 100, false, false
 local slots = {}
 local names = { ["Creature-0-4444-1-55-3099-000001"] = "Dire Mottled Boar" }
-local itemIDs = { ["Item-4444-0-4000000012345678"] = 5523, ["Item-4444-0-4000000012345679"] = 2140, ["Item-4444-0-4000000012345680"] = 5523 }
+local itemIDs = { ["Item-4444-0-4000000012345678"] = 5523, ["Item-4444-0-4000000012345679"] = 2140, ["Item-4444-0-4000000012345680"] = 5523, ["Item-4444-0-4000000012345681"] = 5523 }
 
 -- A slot with an item, then pairs of where it came from and how many.
 function item(id, ...)

@@ -234,7 +234,8 @@ local on = {
 	UNIT_SPELLCAST_SUCCEEDED = spellDone,
 	LOOT_READY = loot,
 	LOOT_CLOSED = function()
-		looting = false
+		-- The spell was for this window only, not for a clam opened right after.
+		looting, cast = false, nil
 	end,
 }
 
