@@ -74,8 +74,8 @@ down 2026-12-30: check against the code before you start.
 - **Show (built, the crafting page)** for each recipe: profit for one craft, how many crafts stay profitable, each
   reagent's cost and whether to buy it at auction or a vendor, and how many sell a day.
 - **Skill (built):** a "My skill" filter. The skill is exact for the 1,680 recipes an
-  item teaches; the other 630 are estimates ([how good](discovery.md#recipe-skill-and-cooldowns)).
-  Still to do: replace those with what trainers ask (`internal/catalog/recipe_skills.json`).
+  item teaches and the 343 more whose trainer EG Link recorded; the other 287 are estimates
+  ([how good](discovery.md#recipe-skill-and-cooldowns)) until the addon records their trainers.
 - **Not known:** a product with random bonus stats has no single worth. 30 recipes have a
   reagent left out ([why](decisions.md)), so their cost is too low.
 - **Left out:** crafting a reagent instead of buying it, and which recipes a character
@@ -92,7 +92,7 @@ Written 2026-12-30.
 
 | Missing | Used for | Where it comes from |
 |---|---|---|
-| Skill to learn trainer recipes | the [skill filter](discovery.md#recipe-skill-and-cooldowns), which estimates it | EG Link (343 of 630); the addon for the rest |
+| Skill to learn trainer recipes | the [skill filter](discovery.md#recipe-skill-and-cooldowns), which estimates it | EG Link (343 of 630, built); the addon for the rest |
 | Where a recipe comes from: trainer, vendor, drop or quest | the crafting page | EG Link's trainers, vendors, quests and loot |
 | What vendors sell, with limited stock | reagent costs ([hand-kept list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | EG Link; the addon to check it |
 | What nodes, chests, containers and fishing give | the item page; what a clam or lockbox is worth | EG Link, which is thin on fishing |

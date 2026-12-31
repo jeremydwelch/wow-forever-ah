@@ -8,12 +8,6 @@ What only the owner can do is in [OWNER_TASKS.md](OWNER_TASKS.md).
 
 One PR each. The PR that finishes a task deletes its line, and its brief.
 
-### Crafting
-
-Do first. [Brief](docs/briefs.md#crafting-profit), which the last task in this file also uses.
-
-- catalog + site: trainers' skills from EG Link in the skill filter, with the credit line ([what we know](docs/discovery.md#recipe-skill-and-cooldowns), [brief](docs/briefs.md#game-data-the-api-doesnt-have))
-
 ### Sales a day
 
 [Brief](docs/briefs.md#sell-odds).
