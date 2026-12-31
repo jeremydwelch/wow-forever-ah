@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-31 | The addon records a disenchant as loot of that item, not of the item's quality and level group | It needs no new code path, and the group can be worked out later from the item, even if we learn the groups are cut differently than the client's table says |
 | 2026-12-31 | The addon keeps where each loot happened as a count for each hundredth of the map, not exact coordinates | A hundredth is about 50 yards in a zone, enough to find a mob or a vein, and repeat visits add to one count, so the file stops growing once an area is covered |
 | 2026-12-31 | The addon adds the owner's loot up under EG Link's keys, and marks a corpse's loot with a spell only for skinning, mining, herbalism and pick pocket | The same keys let one piece of code add both sources together. EG Link marks whatever spell came last, which files some corpses under an attack; a short list can't. Quest items and group loot are kept apart or left out for the same reason EG Link does: they don't show what a solo kill gives |
 | 2026-12-31 | The addon's saved file is committed to `addon/harvest/` and read with a Lua library (gopher-lua); no job, database or upload | The file is Lua, so running it is the plainest way to read it, and the same library lets a test run the addon against a stand-in for the game, which is the only check we have outside the game. Data made from the file is compiled in, like EG Link's, so it needs no job. The file has no character or account name |

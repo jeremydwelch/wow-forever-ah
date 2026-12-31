@@ -92,17 +92,24 @@ local function showAll()
 	trainer()
 end
 
--- Loot: corpses, skinning, nodes, chests, containers and fishing, added up.
+-- Loot: corpses, skinning, nodes, chests, containers, disenchanting and fishing,
+-- added up.
 
--- The spells that loot a corpse a second way, so it counts as another source.
+-- The spells that loot a corpse a second way, or an item that isn't a container,
+-- so it counts as another source. Each has the kind of thing it loots.
 local gather = {}
-for _, spell in ipairs({
-	8613, 8617, 8618, 10768, -- Skinning
-	2575, 2576, 3564, 10248, -- Mining
-	2366, 2368, 3570, 11993, -- Herbalism
-	921, -- Pick Pocket
+for kind, spells in pairs({
+	Creature = {
+		8613, 8617, 8618, 10768, -- Skinning
+		2575, 2576, 3564, 10248, -- Mining
+		2366, 2368, 3570, 11993, -- Herbalism
+		921, -- Pick Pocket
+	},
+	Item = { 13262 }, -- Disenchant
 }) do
-	gather[spell] = true
+	for _, spell in ipairs(spells) do
+		gather[spell] = kind
+	end
 end
 
 local cast, castAt -- the last of those spells to finish, and when
@@ -118,22 +125,19 @@ end
 
 -- Names where loot came from the way EG Link does, such as "npc:3099|spell:8613".
 local function sourceKey(guid)
-	local kind, _, _, _, _, id = strsplit("-", guid)
-	local key
 	if IsFishingLoot() then
-		key = "fishing:" .. (C_Map.GetBestMapForUnit("player") or 0)
-	elseif kind == "Creature" then
-		key = "npc:" .. id
-		if cast and GetTime() - castAt < 2 then
-			key = key .. "|spell:" .. cast
-		end
-	elseif kind == "GameObject" then
-		key = "object:" .. id
-	elseif kind == "Item" then
-		local item = C_Item.GetItemIDByGUID(guid)
-		key = item and "item:" .. item
+		return "fishing:" .. (C_Map.GetBestMapForUnit("player") or 0)
 	end
-	-- In a group the character sees only its share.
+	local kind, _, _, _, _, id = strsplit("-", guid)
+	local spell = cast and gather[cast] == kind and GetTime() - castAt < 2 and "|spell:" .. cast or ""
+	if kind == "Item" then
+		-- A container, or with the spell an item being disenchanted. The item is
+		-- still in the bags while its loot is open.
+		local item = C_Item.GetItemIDByGUID(guid)
+		return item and "item:" .. item .. spell
+	end
+	local key = kind == "Creature" and "npc:" .. id .. spell or kind == "GameObject" and "object:" .. id
+	-- In a group the character sees only its share of a corpse or chest.
 	return key and IsInGroup() and key .. "|group" or key
 end
 

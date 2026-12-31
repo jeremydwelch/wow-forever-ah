@@ -96,7 +96,7 @@ Written 2026-12-30.
 | Where a recipe comes from: trainer, vendor, drop or quest | the item page | EG Link's trainers, vendors, quests and loot ([built](discovery.md#where-recipes-come-from-2026-12-31), for 1,289 of 2,310, with names and zones) |
 | What vendors sell, with limited stock | reagent costs ([the list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | EG Link (built, for the 58 reagents sold in unlimited stock); the addon to check it |
 | What nodes, chests, containers and fishing give | the item page ([built](discovery.md#what-drops-an-item-2026-12-31)); what a clam or lockbox is worth ([built](discovery.md#what-a-container-gives-2026-12-31), with a worth for 5 containers and no lockbox) | EG Link, which is thin on fishing and containers; the owner's own loot |
-| What disenchanting gives | [price bounds](#price-bounds) | the addon: [54 groups](discovery.md#game-data-sources-2026-12-31) to fill |
+| What disenchanting gives | [price bounds](#price-bounds) | the addon, which records each item the owner disenchants (built): [54 groups](discovery.md#game-data-sources-2026-12-31) to fill |
 | Deposits | [flip deals](discovery.md#other) | the addon, whenever the owner posts |
 | Which mobs drop reagents, cloth, meat and gray items | the item page ([built](discovery.md#what-drops-an-item-2026-12-31), for 3,846 items), farming | EG Link's loot, and the owner's own loot over time; rates stay rough |
 | Names of bonuses ("of the Bear"); binding, stack size, item level | item variants; leaving out crafts that can't be sold | the game client's tables |
@@ -118,7 +118,7 @@ Written 2026-12-30.
   data that rarely changes. It writes a file on `/reload` or logout, which the owner commits
   to `addon/harvest/`: addons can't send anything. It only sees what the owner's character sees.
 - **Built:** it records each vendor and profession trainer whose window opens, and adds up
-  what the owner loots, by mob, node, container or fishing map. `internal/harvest` reads the
+  what the owner loots, by mob, node, container, disenchanted item or fishing map. `internal/harvest` reads the
   file. A test runs the addon against a stand-in for the game. Nothing uses the file yet.
 - **Not in it:** auction prices, which the API has, and the owner's own trades, recipes or
   characters.
@@ -139,6 +139,8 @@ Written 2026-12-30.
   (we take a coin slot's count to be copper), that a clam counts as `item:<its number>`, and
   what one fishing catch looks like. Skin a mob that was looted first: if the game reports
   the skinning spell only after the loot window, the file has no `|spell:` key for it.
+  Disenchant an item: it should appear as `item:<its number>|spell:13262`. That relies on
+  the item still being in the bags while its loot is open, as it is for a container.
 - **Done when:** the vendor list and trainer skills come from what was recorded.
 
 ## Depth pricing

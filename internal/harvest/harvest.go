@@ -18,13 +18,14 @@ type Harvest struct {
 	Trainers map[int32]NPC[Taught] `json:"trainers"`
 	// Loot's keys are EG Link's: "npc:3099" for a corpse, "npc:3099|spell:8613"
 	// for skinning it, "object:1731" for a node or chest, "item:5523" for a
-	// container and "fishing:1411" for a map. "|group" follows when the
+	// container, "item:2140|spell:13262" for disenchanting an item and
+	// "fishing:1411" for a map. "|group" follows a corpse or chest when the
 	// character was in a group, and saw only its share.
 	Loot map[string]Source `json:"loot"`
 }
 
-// Source is everything looted from one kind of corpse, node, container or
-// fishing map, added up.
+// Source is everything looted from one kind of corpse, node, container,
+// disenchanted item or fishing map, added up.
 type Source struct {
 	// Name is a corpse's; the others have none.
 	Name string `json:"name"`
