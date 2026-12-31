@@ -85,6 +85,7 @@ Source: community post (r/wowaddons, "How to access the WoW: Forever Auction Hou
 - The API can't tell which items vendors sell. **Decision:** assume Forever vendors sell what Classic vendors sold, kept as a configurable list: `internal/catalog/vendor_items.json` (compiled in). `probe reagents -vendor-items <file>` checks a replacement file; the analyzer will take one from `VENDOR_ITEMS_FILE` (planned, not built yet).
 - `probe reagents` walks all recipes: **2,494 recipes, 588 distinct reagents.** The list has 53 Classic vendor reagents (threads, dyes, vials, flux, engineering and enchanting supplies, cooking spices and drinks); every entry exists in `static-forever-us`, has the expected name and a purchase price, and is used by at least one recipe.
 - **Checked in game (2026-12-15, owner): vendors do *not* sell** Cerulean Dye 249409 (130 recipes), Magenta Dye 249430 (64), Viridian Dye 249431 (15), Sandpaper 249432 (27), Sulfuric Acid 249410 (45), Coal 3857 or Simple Flour 10284. They stay off the list and are priced from the AH.
+- **EG Link disagrees on two (2026-12-31):** its players saw Coal at 52 vendors (5s) and Simple Flour at 21 (2s), up to 2026-12-30. The other five it has at no vendor, as the owner found. It also has vendors selling five more reagents that aren't on the list: Demonic Figurine 16583, Thick Logs 272941, Elemental Flux 18567, Mote of Magic 247786 and Snowball 17202. Of the list's 53 it has 51; not Flask of Oil 814 or Light Feather 17056. [Its data](#game-data-sources-2026-12-31).
 - Not checked, also off the list (low impact): Mote of Magic 247786, the EZ-Thro and SAF-T engineering parts (260784–260815), Golem Isospring 255007, Volatile Rum 9260. Fused Wiring 7191 has no purchase price in the API.
 
 ## Recipe skill and cooldowns
@@ -97,7 +98,7 @@ Checked 2026-12-30, on every recipe.
   3. `ItemSparse.RequiredSkillRank` is the skill, if `RequiredSkill` is the profession or its skill tier (First Aid's books). Take the lowest: 4 recipes have items that differ.
 - **Checks:** all 737 items we have from both the client and the API (`preview_item.requirements.skill`) agree. 133 recipes are only taught by items 200000 to 239999, which look like Season of Discovery leftovers, so they may not be in the game.
 - **Skill, from trainers:** not in the API, and no client table we found has it. `MinSkillLineRank` is nearly always 1. For the other recipes we estimate it: where the recipe turns yellow (`TrivialSkillLineRankLow`) minus 20, the median gap. On recipes with a known skill that is within 5 for 57% and within 10 for 68%. Two recipes have neither.
-- **Possible sources for trainers' skills, not used:** our own addon, reading `GetTrainerServiceSkillReq` at each trainer. Or [EG Link](https://github.com/JIVESCORP/eg-link-output-wowf), what players' addons recorded: about 370 recipes, matching all 12 we could compare. It's CC BY 4.0, so the site would have to credit it.
+- **Possible sources for trainers' skills, not used:** our own addon, reading `GetTrainerServiceSkillReq` at each trainer. Or [EG Link](#game-data-sources-2026-12-31): it has 343 of the 630 (2026-12-31). Our estimate equals its number for 19% of them, is within 5 for 47% and within 10 for 63%, and is up to 45 off. Most of the 287 it lacks are high: half turn yellow at 300 or more. 29 recipes are taught by both an item and a trainer, and for 8 the trainer asks a different skill than the item.
 - **Cooldowns:** 15 recipes, listed in `internal/catalog/cooldowns.json`. Arcanite and Legionite 47 hours, the essences 23, Mooncloth 95; Truesilver and Iron to Gold are one hour in Forever.
 
 ## Blizzard Developer API terms (read 2026-12-15)
@@ -135,10 +136,39 @@ Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/leg
   [what they really pay](#static-data-probe-static-2026-12-14).
   Not checked: Blackwater, and gear whose two prices differ.
 
-## Possible drop-rate sources (not evaluated, 2026-12-24)
-Blizzard's API has no drop rates or spawn locations. Community data that might fill the gap, to be checked in [this task](briefs.md#game-data-the-api-doesnt-have):
-- [Forever Drop Tables](https://github.com/valcheffnet/DropTables): player-recorded kills and loot per mob, with level and zones. Its README says the data is CC BY-SA 4.0 (credit, share-alike) and the code all rights reserved. Check `LICENSE-DATA` and sample sizes before using it.
-- [forever-db](https://www.curseforge.com/projects/1807282): drops, vendors, quests, NPCs and spawns. Reportedly partly from Classic private-server databases, so it may not match Forever. License not checked.
+## Game data sources (2026-12-31)
+Blizzard's API has no trainers, vendors, drops or disenchant results. What else has them, for [this task](briefs.md#game-data-the-api-doesnt-have). Counts are from each source's files on 2026-12-31.
+
+**[EG Link](https://github.com/JIVESCORP/eg-link-output-wowf)**: what players' addons recorded on Forever, one folder per client build, updated daily. CC BY 4.0: credit "Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0" and say we changed it. At most 13 players' files, so facts are good and rates are thin.
+- **Trainers:** 175 profession trainers, 457 spells with the skill and price. Only one spell has two values. See [recipe skill](#recipe-skill-and-cooldowns).
+- **Vendors:** 665 vendors, 1,842 items, with price by standing, stack, limited stock and where they stand. They match the owner's check on 5 of 7 items ([the other two](#vendor-sold-reagents-probe-reagents-2026-12-15)).
+- **Loot other than corpses:** nodes and chests (7,202 opened), containers such as clams and lockboxes (1,160), skinning and pick pocket, and fishing: 1,885 catches on 18 maps, 7 of them with 100 or more. Too few for fishing rates by place.
+- **Quests:** 5,815, with reward items. **Objects:** where herbs and veins are.
+- No disenchanting.
+
+**[Forever Drop Tables](https://github.com/valcheffnet/DropTables)** (`data/shared.json`): kills and loot per mob, with level, zone and map spots, rebuilt after every share. It already includes EG Link's and Everloot's solo corpses. CC BY-SA 4.0: credit "Forever Drop Tables contributors, https://github.com/valcheffnet/DropTables", and what we make from it must be shared under the same license. `LICENSE-DATA` lists the credits of what it imports, which have to stay with the data.
+- 4,196 mobs, 455,544 kills, 536 installs. 2,915 mobs have 10 or more looted corpses, 2,030 have 30, 979 have 100. It had 46,768 kills on 2026-11-27, so it's growing fast.
+- Skinning for 766 mobs. No fishing, nodes, chests, containers or disenchanting.
+- A dungeon mob's chance comes out a little high: empty corpses aren't counted there.
+
+**The game client** ([wago.tools](https://wago.tools/llms.txt), product `wowf`, build 1.60.1.71619): `ItemDisenchantLoot` has 54 rows, weapons and armor by quality (2 to 4) and level band (5-15, 16-20, then fives to 60, and 61-99), all with skill 0. It says what can be disenchanted and how items group, not what comes out. `ItemSparse` has quality, item level, vendor price, stack size and binding for every item.
+
+**Not checked:** [Everloot](https://everloot.app/database) (CC BY-SA 4.0 by Drop Tables' account, which says it records disenchanting, fishing and gathering; copying it takes a free API key), [forever-db](https://www.curseforge.com/projects/1807282) and Wowhead. All three refuse automated requests.
+
+**What they cover, of what we need:**
+
+| Need | Seen | Source |
+|---|---|---|
+| Skill at the trainer | 343 of 630 recipes | EG Link |
+| Where a recipe comes from | of the 1,680 an item teaches: vendor 591, drop 507, quest reward 94, nothing 528 (about 120 of those are the leftover items) | EG Link, Drop Tables |
+| Where a reagent comes from | 493 of 580: vendor 85, mob 228, skinning 51, node or chest 106, container 71, fishing 22, crafted 183. The 87 others are mostly raid and endgame items | both |
+| Gray items to vendor | 583 of the client's 1,498 seen dropping | both |
+| Cloth, meat, leather, herbs, elemental | 15 of 23, 65 of 74, 48 of 63, 39 of 43, 16 of 16 | both |
+| Drop rates | per mob, with the number of corpses behind each | Drop Tables |
+| Disenchant results | none | Everloot, or our addon: 54 groups to fill |
+| Fishing by place | 51 items, rates too thin | EG Link, Everloot |
+
+**Not decided:** which to use. The owner didn't want EG Link, and it's the only source of trainers and vendors besides our own addon.
 
 ## How long listings last (2026-12-29)
 

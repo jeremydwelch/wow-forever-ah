@@ -92,21 +92,25 @@ Written 2026-12-30.
 
 | Missing | Used for | Where it might be |
 |---|---|---|
-| Skill to learn trainer recipes | the [skill filter](discovery.md#recipe-skill-and-cooldowns), which estimates it | addon, community |
-| What vendors sell | reagent costs ([hand-kept list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | addon, community |
-| Drop rates and where things drop | not planned yet | [community](discovery.md#possible-drop-rate-sources-not-evaluated-2026-12-24) |
-| What disenchanting gives | [price bounds](#price-bounds) | community |
+| Skill to learn trainer recipes | the [skill filter](discovery.md#recipe-skill-and-cooldowns), which estimates it | EG Link (343 of 630), addon |
+| Where a recipe comes from: trainer, vendor, drop or quest | the crafting page | EG Link, Drop Tables |
+| What vendors sell, with limited stock | reagent costs ([hand-kept list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | EG Link, addon |
+| Which mobs drop reagents, cloth, meat and gray items, and how often | the item page, farming | Drop Tables |
+| What nodes, chests and containers give | the item page; what a clam or lockbox is worth | EG Link |
+| What fishing gives, by place | the item page | EG Link (thin), Everloot |
+| What disenchanting gives | [price bounds](#price-bounds) | Everloot, addon |
 | Names of bonuses ("of the Bear") | item variants | game client |
+| Faction and standing a vendor asks; binding, stack size, item level | who can buy a recipe; leaving out crafts that can't be sold | EG Link, game client |
+
+What each source holds, its license and how much it covers:
+[discovery](discovery.md#game-data-sources-2026-12-31).
 
 **Discovery (first)**
 
-- **Do:** for each row, look in the game client's tables, then in community sources:
-  [forever-db](https://www.curseforge.com/projects/1807282),
-  [Forever Drop Tables](https://github.com/valcheffnet/DropTables) and, for trainers,
-  [EG Link](https://github.com/JIVESCORP/eg-link-output-wowf), which the owner doesn't want
-  to use for now. Record the license and what credit it needs, whether the values are
-  Forever's or Classic's, how much it covers, and how often it's right against something
-  we already know.
+- **Left to do:** the owner's choice of sources ([OWNER_TASKS.md](../OWNER_TASKS.md)), then
+  Everloot and forever-db, which need a browser or an API key. Record the same things for
+  them: license and credit, Forever's values or Classic's, coverage, and how often it's
+  right against something we know.
 - **Watch for:** Classic values. An old Classic server database had the right skill for only
   46% of the trainer recipes we compared.
 - **Done when:** `docs/discovery.md` says which source to use for each row, and the addon

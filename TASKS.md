@@ -50,7 +50,7 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 
 One [brief](docs/briefs.md#game-data-the-api-doesnt-have) covers all of these. The discovery comes first: it decides which addon tasks are still needed.
 
-- discovery: which data can we get from the game client or community sources such as forever-db, and may we use it
+- discovery: check Everloot and forever-db, then name the source for each row ([found so far](docs/discovery.md#game-data-sources-2026-12-31)); waits for the owner's choice
 - addon: a small addon the owner runs now and then, with a job that reads its file
 - addon: what each profession trainer teaches, with the skill and price
 - addon: what vendors sell, with price, stack size and limited stock
