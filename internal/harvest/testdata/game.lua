@@ -33,7 +33,7 @@ local script
 local filters = {} -- the trainer window starts with none on
 printed = {}
 
-function fire(event) script(nil, event) end
+function fire(event, ...) script(nil, event, ...) end
 
 function CreateFrame()
 	return {
@@ -87,3 +87,47 @@ function GetTrainerServiceInfo(i) return unpack(listed()[i], 1, 4) end
 function GetTrainerServiceSkillReq(i) return listed()[i].skill, listed()[i].rank, true end
 function GetTrainerServiceCost(i) return listed()[i].cost, true end
 C_TooltipInfo = { GetTrainerService = function(i) return { type = 1, id = listed()[i].spell } end }
+
+-- Loot. The test sets `now`, `fishing` and `group`, and calls loot() with what
+-- the window holds.
+
+SECRET = {} -- stands for a value the game hides
+now, fishing, group = 100, false, false
+local slots = {}
+local names = { ["Creature-0-4444-1-55-3099-000001"] = "Dire Mottled Boar" }
+local itemIDs = { ["Item-4444-0-4000000012345678"] = 5523 }
+
+-- A slot with an item, then pairs of where it came from and how many.
+function item(id, ...)
+	return { kind = 1, link = "|cffffffff|Hitem:" .. id .. "::::::::20:::::|h[Something]|h|r", sources = { ... } }
+end
+function questItem(id, ...)
+	local slot = item(id, ...)
+	slot.quest = true
+	return slot
+end
+function coins(...) return { kind = 2, sources = { ... } } end
+
+-- Opens a loot window the way the game does, with LOOT_READY twice.
+function loot(...)
+	slots = { ... }
+	fire("LOOT_READY", true)
+	fire("LOOT_READY", true)
+	fire("LOOT_CLOSED")
+end
+
+Enum = { LootSlotType = { None = 0, Item = 1, Money = 2, Currency = 3 } }
+function issecretvalue(value) return value == SECRET end
+function GetTime() return now end
+function IsFishingLoot() return fishing end
+function IsInGroup() return group end
+function GetNumLootItems() return #slots end
+function GetLootSlotType(slot) return slots[slot].kind end
+function GetLootSlotLink(slot) return slots[slot].link end
+function GetLootSlotInfo(slot) return 134400, "Something", 1, nil, 1, false, slots[slot].quest end
+function GetLootSourceInfo(slot) return unpack(slots[slot].sources) end
+C_Item = { GetItemIDByGUID = function(guid) return itemIDs[guid] end }
+C_TooltipInfo.GetHyperlink = function(link)
+	local name = names[link:match("^unit:(.+)")]
+	return name and { lines = { { leftText = name } } }
+end

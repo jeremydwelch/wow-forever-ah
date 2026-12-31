@@ -1,5 +1,6 @@
 // Package harvest reads the file our addon saves in the game: what vendors
-// sell and what profession trainers teach. See addon/README.md.
+// sell, what profession trainers teach and what the character looted. See
+// addon/README.md.
 package harvest
 
 import (
@@ -10,11 +11,39 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// Harvest is everything the addon recorded, by the number of the vendor or
-// trainer.
+// Harvest is everything the addon recorded: vendors and trainers by their
+// number, and loot by where it came from.
 type Harvest struct {
 	Vendors  map[int32]NPC[Sold]   `json:"vendors"`
 	Trainers map[int32]NPC[Taught] `json:"trainers"`
+	// Loot's keys are EG Link's: "npc:3099" for a corpse, "npc:3099|spell:8613"
+	// for skinning it, "object:1731" for a node or chest, "item:5523" for a
+	// container and "fishing:1411" for a map. "|group" follows when the
+	// character was in a group, and saw only its share.
+	Loot map[string]Source `json:"loot"`
+}
+
+// Source is everything looted from one kind of corpse, node, container or
+// fishing map, added up.
+type Source struct {
+	// Name is a corpse's; the others have none.
+	Name string `json:"name"`
+	// Map and Zone are where it was last looted.
+	Map   int    `json:"map"`
+	Zone  string `json:"zone"`
+	Build string `json:"build"`
+	// Opened is how many times it was looted.
+	Opened int `json:"opened"`
+	// Coins is all the copper found.
+	Coins int64 `json:"coins"`
+	// Items leaves out quest items.
+	Items map[int32]Found `json:"items"`
+}
+
+// Found is how often an item was in the loot, and how many in all.
+type Found struct {
+	Seen  int   `json:"seen"`
+	Units int64 `json:"units"`
 }
 
 // NPC is a vendor or trainer as last seen, with its rows.

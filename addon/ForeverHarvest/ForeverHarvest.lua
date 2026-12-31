@@ -1,8 +1,17 @@
 -- Records what vendors sell and what profession trainers teach, whenever their
--- window opens. /harvest counts them. The game saves ForeverHarvestDB on /reload
--- or logout: see addon/README.md for where, and internal/harvest for what reads it.
+-- window opens, and adds up what the character loots. /harvest counts them. The
+-- game saves ForeverHarvestDB on /reload or logout: see addon/README.md for
+-- where, and internal/harvest for what reads it.
 
 local version, number = GetBuildInfo()
+local build = version .. "." .. number
+
+-- One of the saved lists: "vendors", "trainers" or "loot".
+local function saved(name)
+	ForeverHarvestDB = ForeverHarvestDB or {}
+	ForeverHarvestDB[name] = ForeverHarvestDB[name] or {}
+	return ForeverHarvestDB[name]
+end
 
 -- The number of the vendor or trainer whose window is open.
 local function npcID()
@@ -19,13 +28,11 @@ local function save(list, rows)
 	if not id then
 		return
 	end
-	ForeverHarvestDB = ForeverHarvestDB or {}
-	ForeverHarvestDB[list] = ForeverHarvestDB[list] or {}
-	ForeverHarvestDB[list][id] = {
+	saved(list)[id] = {
 		name = UnitName("npc"),
 		map = C_Map.GetBestMapForUnit("player"),
 		zone = GetRealZoneText(),
-		build = version .. "." .. number,
+		build = build,
 		side = UnitFactionGroup("player"),
 		-- 4 is neutral, 8 exalted: vendors charge less from 5 up.
 		reaction = UnitReaction("npc", "player"),
@@ -85,25 +92,143 @@ local function showAll()
 	trainer()
 end
 
+-- Loot: corpses, skinning, nodes, chests, containers and fishing, added up.
+
+-- The spells that loot a corpse a second way, so it counts as another source.
+local gather = {}
+for _, spell in ipairs({
+	8613, 8617, 8618, 10768, -- Skinning
+	2575, 2576, 3564, 10248, -- Mining
+	2366, 2368, 3570, 11993, -- Herbalism
+	921, -- Pick Pocket
+}) do
+	gather[spell] = true
+end
+
+local cast, castAt -- the last of those spells to finish, and when
+local looting -- LOOT_READY can come twice for one window
+local counted = {} -- what was counted since login: a corpse can be opened again
+
+local function spellDone(unit, _, spell)
+	-- In some fights the game hides the spell.
+	if unit == "player" and not issecretvalue(spell) and gather[spell] then
+		cast, castAt = spell, GetTime()
+	end
+end
+
+-- Names where loot came from the way EG Link does, such as "npc:3099|spell:8613".
+local function sourceKey(guid)
+	local kind, _, _, _, _, id = strsplit("-", guid)
+	local key
+	if IsFishingLoot() then
+		key = "fishing:" .. (C_Map.GetBestMapForUnit("player") or 0)
+	elseif kind == "Creature" then
+		key = "npc:" .. id
+		if cast and GetTime() - castAt < 2 then
+			key = key .. "|spell:" .. cast
+		end
+	elseif kind == "GameObject" then
+		key = "object:" .. id
+	elseif kind == "Item" then
+		local item = C_Item.GetItemIDByGUID(guid)
+		key = item and "item:" .. item
+	end
+	-- In a group the character sees only its share.
+	return key and IsInGroup() and key .. "|group" or key
+end
+
+-- The item in a loot slot. Not a quest item, which only drops on its quest.
+local function slotItem(slot)
+	local link = GetLootSlotLink(slot)
+	local quest = select(7, GetLootSlotInfo(slot))
+	return link and not quest and tonumber(link:match("item:(%d+)"))
+end
+
+-- What the loot window holds, for each thing it came from: one window can hold
+-- several corpses.
+local function window()
+	local found = {}
+	for slot = 1, GetNumLootItems() do
+		local kind = GetLootSlotType(slot)
+		local sources = { GetLootSourceInfo(slot) } -- pairs: where from, how many
+		for i = 1, #sources, 2 do
+			local guid, n = sources[i], sources[i + 1]
+			-- In dungeons the game hides both.
+			if not issecretvalue(guid) and not issecretvalue(n) then
+				local got = found[guid] or { coins = 0, items = {} }
+				found[guid] = got
+				local item = kind == Enum.LootSlotType.Item and slotItem(slot)
+				if kind == Enum.LootSlotType.Money then
+					got.coins = got.coins + n
+				elseif item then
+					got.items[item] = (got.items[item] or 0) + n
+				end
+			end
+		end
+	end
+	return found
+end
+
+-- A corpse's name, from the tooltip the game would show for it.
+local function corpseName(guid)
+	local tip = C_TooltipInfo.GetHyperlink("unit:" .. guid)
+	return tip and tip.lines[1] and tip.lines[1].leftText
+end
+
+local function count(key, guid, got)
+	local sources = saved("loot")
+	local source = sources[key] or { opened = 0, coins = 0, items = {} }
+	sources[key] = source
+	source.opened = source.opened + 1
+	source.coins = source.coins + got.coins
+	for item, n in pairs(got.items) do
+		local had = source.items[item] or { seen = 0, units = 0 }
+		source.items[item] = had
+		had.seen, had.units = had.seen + 1, had.units + n
+	end
+	source.name = key:find("^npc:") and corpseName(guid) or source.name
+	source.map, source.zone, source.build = C_Map.GetBestMapForUnit("player"), GetRealZoneText(), build
+end
+
+local function loot()
+	if looting then
+		return
+	end
+	looting = true
+	for guid, got in pairs(window()) do
+		local key = sourceKey(guid)
+		-- Every catch counts: we don't know that each has its own bobber.
+		if key and (IsFishingLoot() or not counted[key .. guid]) then
+			counted[key .. guid] = true
+			count(key, guid, got)
+		end
+	end
+end
+
 local on = {
 	MERCHANT_SHOW = vendor,
 	MERCHANT_UPDATE = vendor, -- prices can arrive after the window opens
 	TRAINER_SHOW = showAll,
 	TRAINER_UPDATE = trainer,
+	UNIT_SPELLCAST_SUCCEEDED = spellDone,
+	LOOT_READY = loot,
+	LOOT_CLOSED = function()
+		looting = false
+	end,
 }
 
 local frame = CreateFrame("Frame")
 for event in pairs(on) do
 	frame:RegisterEvent(event)
 end
-frame:SetScript("OnEvent", function(_, event)
-	on[event]()
+frame:SetScript("OnEvent", function(_, event, ...)
+	on[event](...)
 end)
 
 -- /harvest says how much is recorded, to check that it works.
-local function count(list)
+local function size(list)
 	local n = 0
-	for _ in pairs(list or {}) do
+	for _ in pairs(list) do
 		n = n + 1
 	end
 	return n
@@ -111,6 +236,11 @@ end
 
 SLASH_FOREVERHARVEST1 = "/harvest"
 SlashCmdList.FOREVERHARVEST = function()
-	local db = ForeverHarvestDB or {}
-	print(("Forever Harvest: %d vendors, %d trainers"):format(count(db.vendors), count(db.trainers)))
+	print(
+		("Forever Harvest: %d vendors, %d trainers, %d kinds of loot"):format(
+			size(saved("vendors")),
+			size(saved("trainers")),
+			size(saved("loot"))
+		)
+	)
 end

@@ -117,9 +117,9 @@ Written 2026-12-30.
 - **What it is:** [Forever Harvest](../addon/README.md), a small tool the owner installs, for
   data that rarely changes. It writes a file on `/reload` or logout, which the owner commits
   to `addon/harvest/`: addons can't send anything. It only sees what the owner's character sees.
-- **Built:** it records each vendor and profession trainer whose window opens, and
-  `internal/harvest` reads the file. A test runs the addon against a stand-in for the game.
-  Nothing uses the file yet.
+- **Built:** it records each vendor and profession trainer whose window opens, and adds up
+  what the owner loots, by mob, node, container or fishing map. `internal/harvest` reads the
+  file. A test runs the addon against a stand-in for the game. Nothing uses the file yet.
 - **Not in it:** auction prices, which the API has, and the owner's own trades, recipes or
   characters.
 - **Limits, accepted:** only the owner's faction. In dungeons the game hides which mob was
@@ -130,9 +130,13 @@ Written 2026-12-30.
     and `C_TooltipInfo.GetTrainerService` for the spell; `SetTrainerServiceTypeFilter` shows
     unavailable and known recipes too
   - vendors: `C_MerchantFrame.GetItemInfo`, `GetMerchantItemID`
+  - loot: `GetLootSourceInfo`, which the interface code doesn't call but another Forever
+    addon does; `C_Item.GetItemIDByGUID` for a container; `IsFishingLoot`
   - recipe sources, not used yet: `C_TradeSkillUI.GetRecipeSourceText`
 - **Check early:** that the file has rows at all, and whether a trainer shows recipes to a
-  character without that profession, or above its rank.
+  character without that profession, or above its rank. For loot: that coins add up
+  (we take a coin slot's count to be copper), that a clam counts as `item:<its number>`, and
+  what one fishing catch looks like.
 - **Done when:** the vendor list and trainer skills come from what was recorded.
 
 ## Depth pricing
