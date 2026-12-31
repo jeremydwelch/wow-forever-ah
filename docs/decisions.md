@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-31 | The vendor list is the reagents EG Link saw sold in unlimited stock, Coal and Simple Flour included; those sold only in limited stock are left out | Its prices equal the game client's for all 58, and it agrees with the owner's in-game check on five items. For Coal and Simple Flour it has dozens of vendors of both factions against one earlier check. A craft can't count on a vendor that holds a few. This replaces 2026-12-15's hand-kept list from Classic's |
 | 2026-12-31 | A recipe that both an item and a trainer teach shows the lower skill | The filter answers "can I learn it yet", and either way of learning will do. 8 of the 29 such recipes differ |
 | 2026-12-31 | Game data the API lacks comes from EG Link, credited on the site, and from our own addon for what EG Link lacks | EG Link has trainers, vendors and quests now, under CC BY 4.0, which asks only for credit. It has no disenchanting or deposits, and few high-skill recipes, so the addon fills those. This replaces 2026-12-30's "not from EG Link". Forever Drop Tables is share-alike and not decided ([what each holds](discovery.md#game-data-sources-2026-12-31)) |
 | 2026-12-31 | The item page recommends only what sells in a day, and mentions a slower option that earns more | Recommending the slow one could leave the item unsold for days. Leaving it out would tell someone with a rare item to sell it to a vendor |

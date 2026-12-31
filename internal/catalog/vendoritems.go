@@ -16,9 +16,10 @@ import (
 //go:embed vendor_items.json
 var defaultVendorItems []byte
 
-// VendorItem is an item NPC vendors sell. The API gives every item a
-// purchase_price but doesn't say which items vendors actually stock, so this
-// list is kept by hand. Prices still come from the API.
+// VendorItem is a recipe reagent that vendors sell in unlimited stock. The API
+// gives every item a purchase_price but doesn't say which items vendors
+// actually stock, so the list is made from what EG Link's players saw
+// (docs/discovery.md). Prices still come from the API.
 type VendorItem struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`

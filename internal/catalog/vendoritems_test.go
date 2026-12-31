@@ -21,6 +21,9 @@ func TestDefaultVendorItems(t *testing.T) {
 	if _, ok := v.Get(2589); ok {
 		t.Error("Linen Cloth (2589) is a drop, not a vendor item")
 	}
+	if _, ok := v.Get(10940); ok {
+		t.Error("Strange Dust (10940) is only sold in limited stock, which a craft can't count on")
+	}
 }
 
 func TestLoadVendorItemsFile(t *testing.T) {

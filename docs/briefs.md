@@ -94,7 +94,7 @@ Written 2026-12-30.
 |---|---|---|
 | Skill to learn trainer recipes | the [skill filter](discovery.md#recipe-skill-and-cooldowns), which estimates it | EG Link (343 of 630, built); the addon for the rest |
 | Where a recipe comes from: trainer, vendor, drop or quest | the crafting page | EG Link's trainers, vendors, quests and loot |
-| What vendors sell, with limited stock | reagent costs ([hand-kept list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | EG Link; the addon to check it |
+| What vendors sell, with limited stock | reagent costs ([the list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | EG Link (built, for the 58 reagents sold in unlimited stock); the addon to check it |
 | What nodes, chests, containers and fishing give | the item page; what a clam or lockbox is worth | EG Link, which is thin on fishing |
 | What disenchanting gives | [price bounds](#price-bounds) | the addon: [54 groups](discovery.md#game-data-sources-2026-12-31) to fill |
 | Deposits | [flip deals](discovery.md#other) | the addon, whenever the owner posts |
