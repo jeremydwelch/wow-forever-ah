@@ -43,7 +43,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 
 ## Derived layer: rebuildable
 
-The tables exist (migrations 00008 to 00013), but the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
+The tables exist (migrations 00008 to 00017), but the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
 sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
 `item.modifiers` aren't part of it, because we don't know what they mean yet.
 
@@ -106,11 +106,15 @@ are commodities hasn't been counted.
   built_at) record what's done, and tell "no data" from "none listed". They live here, not
   in `app`, so emptying `derived` also resets progress.
 - **`market_values`** (house_key, item_id, variant_key, sale_median, units_sold,
-  low_median, days_listed, computed_at) sums up the last 14 finished days.
+  low_median, days_listed, sales_days, buyer_prices, buyer_units, buyer_days, computed_at) sums up the last 14 finished days.
   - `sale_median` is what the item is **worth**: the median price of the units sold. Under
     5 `units_sold` means low confidence. NULL `units_sold` means no day has sales worked out. NULL
     `sale_median` alone means nothing sold, so the site says "no
     recent sales" and shows the lowest listing as an asking price.
+  - `buyer_prices[]`, `buyer_units[]`, `buyer_days[]`: [buyers on a dependable day](analyzer.md#sales-a-day),
+    at `sale_median` and lower prices, highest first. `buyer_days` is on how many days any sold at that
+    price or more, out of the house's `sales_days`. For a price in between, use the next higher one. Prices that add under a
+    tenth to the units are left out, which keeps the arrays short. NULL if nothing sold or there are under 7 `sales_days`.
   - `low_median` is what it's usually listed at. It isn't worth: once the cheap listings
     sell, only the overpriced ones are left.
 - **`worth_days`** keeps `sale_median` and `units_sold` as they were when they first included

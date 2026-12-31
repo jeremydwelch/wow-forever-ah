@@ -19,11 +19,13 @@ type MarketValue struct {
 	UnitsSold  *int64 // nil if no day has sales worked out
 	LowMedian  *int64 // what it's usually listed at
 	DaysListed int
+	Buyers     []Buyers // at SaleMedian and lower prices, highest first; nil if none sold or there are too few days
 }
 
 // MarketValueOf works out a market value. Each unit sold counts once, so a day
-// with many sales weighs more than a quiet one.
-func MarketValueOf(days []MarketDay) MarketValue {
+// with many sales weighs more than a quiet one. salesDays is how many of the
+// house's days had sales worked out, whether or not the item was there.
+func MarketValueOf(days []MarketDay, salesDays int, stackable bool) MarketValue {
 	var v MarketValue
 	var lows []int64
 	var sold []Step
@@ -45,5 +47,8 @@ func MarketValueOf(days []MarketDay) MarketValue {
 		*v.UnitsSold += s.Units
 	}
 	v.SaleMedian = known(Facts{Ladder: mergeSteps(sold)}.Percentile(50))
+	if v.SaleMedian != nil {
+		v.Buyers = buyersOf(days, *v.SaleMedian, salesDays, stackable)
+	}
 	return v
 }

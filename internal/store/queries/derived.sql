@@ -90,9 +90,12 @@ HAVING m.computed_at IS NULL OR m.computed_at < max(d.built_at)
 ORDER BY d.house_key;
 
 -- name: MarketDays :many
--- A house's items on its last finished days.
-SELECT item_id, variant_key, low, hours_listed, sold_units, sold_prices, sold_at_price
+-- A house's items on its last finished days. An item the catalog doesn't have yet
+-- counts as stackable, which asks for more days with sales.
+SELECT i.day, i.item_id, i.variant_key, i.low, i.hours_listed, i.sold_units, i.sold_prices, i.sold_at_price,
+       COALESCE(c.is_stackable, true)::boolean AS stackable
 FROM derived.item_days i
+LEFT JOIN catalog.items c ON c.id = i.item_id
 WHERE i.house_key = @house_key
   AND i.day > (SELECT max(d.day) FROM derived.house_days d WHERE d.house_key = @house_key) - @days::integer;
 
@@ -100,8 +103,9 @@ WHERE i.house_key = @house_key
 DELETE FROM derived.market_values WHERE house_key = $1;
 
 -- name: InsertMarketValues :copyfrom
-INSERT INTO derived.market_values (sale_median, units_sold, low_median, computed_at, item_id, house_key, days_listed, variant_key)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+INSERT INTO derived.market_values (sale_median, units_sold, low_median, computed_at, item_id, house_key, days_listed, variant_key,
+                                   sales_days, buyer_prices, buyer_units, buyer_days)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
 
 -- name: KeepWorth :exec
 -- Copies a house's market values to worth_days under its last finished day, unless

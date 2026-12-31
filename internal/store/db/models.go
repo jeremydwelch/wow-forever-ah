@@ -214,14 +214,18 @@ type DerivedItemNow struct {
 }
 
 type DerivedMarketValue struct {
-	SaleMedian *int64
-	UnitsSold  *int64
-	LowMedian  *int64
-	ComputedAt time.Time
-	ItemID     int32
-	HouseKey   int16
-	DaysListed int16
-	VariantKey string
+	SaleMedian  *int64
+	UnitsSold   *int64
+	LowMedian   *int64
+	ComputedAt  time.Time
+	ItemID      int32
+	HouseKey    int16
+	DaysListed  int16
+	VariantKey  string
+	SalesDays   *int16
+	BuyerPrices []int64
+	BuyerUnits  []int64
+	BuyerDays   []int16
 }
 
 type DerivedWorthDay struct {

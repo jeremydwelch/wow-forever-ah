@@ -14,6 +14,14 @@ Do first. [Brief](docs/briefs.md#crafting-profit), which the last task in this f
 
 - catalog: replace the estimated recipe skills with what trainers ask ([what we know](docs/discovery.md#recipe-skill-and-cooldowns))
 
+### Sales a day
+
+[Brief](docs/briefs.md#sell-odds). In this order.
+
+- crafting: rank by the profit on how many sell a day, with what may not sell in a day in a lower group
+- item page: the same for "What should I do with this item?", and delete the sales factor
+- backtest: how often the promised units sold, and one seller's share, about 2027-01-20
+
 ### Depth pricing
 
 [Brief](docs/briefs.md#depth-pricing).
@@ -61,7 +69,7 @@ Features and ideas. When one is ready, break it into tasks above.
 - Nightly Blizzard API smoke test in Actions, with its own API client
 - Alert when houses stop updating: runs still succeed, so nothing is sent today
 - Backtest flip signals (Phase 6)
-- Sell odds: the chance a listing sells at a price within 2, 8 and 24 hours, with our hit rate published ([brief](docs/briefs.md#sell-odds))
+- Price check on the item page: the chance to sell at any price within 2, 8 and 24 hours ([brief](docs/briefs.md#sell-odds))
 - Real size: what buying N does to the price, large blocks at one price, gold a day at a size you can trade ([brief](docs/briefs.md#real-size))
 - Price bounds: floors and ceilings from vendor, disenchant and craft prices; craft margins over time ([brief](docs/briefs.md#price-bounds))
 - Market timing: weekday and time-of-day cycles with how reliable they are, how fast dips recover, alerts on sudden changes ([brief](docs/briefs.md#market-timing))

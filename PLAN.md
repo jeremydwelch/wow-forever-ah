@@ -93,7 +93,7 @@ Where each stands on 2026-12-30. The next steps are in [TASKS.md](TASKS.md).
 4. **Catalog + crafting:** the `cmd/catalog` job: item metadata and icons; professions, skill tiers and recipes from `static-forever-us` (confirmed available); craft profit, using the vendor item list. Built, except remembering a visitor's professions, and the owner's check against the game.
 5. **Go public:** [hosting](docs/design/hosting.md), domain, CI builds and deploys, and attribution in the footer (done); Firebase Hosting, a tested backup restore, uptime monitoring, API rate limiting, privacy policy, registered Application on develop.battle.net, and a site name with no Blizzard trademarks (not done).
 6. **Backtest + tuning:** replay history and check whether past flip signals realized their estimated profit; tune thresholds and confidence.
-7. **Later:** EU region, cross-house / Blackwater arbitrage views, alerts (Discord webhook), user accounts (watchlists, saved filters), disenchant/vendor-flip analysis, sell odds, price bounds and market timing ([plans](TASKS.md#plans)).
+7. **Later:** EU region, cross-house / Blackwater arbitrage views, alerts (Discord webhook), user accounts (watchlists, saved filters), disenchant/vendor-flip analysis, price bounds and market timing ([plans](TASKS.md#plans)).
 
 ## Risks
 
