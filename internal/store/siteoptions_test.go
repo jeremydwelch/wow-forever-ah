@@ -52,7 +52,7 @@ func TestOptions(t *testing.T) {
 			`{"recipeId":3,"profession":"Tailoring","product":{"id":502,"name":"Bag","quality":"COMMON","iconUrl":null},` +
 			`"uses":1,"makes":3,"varies":true,"others":[{"id":503,"name":"Pearl","quality":"COMMON","iconUrl":null,` +
 			`"units":1,"vendorUnits":0,"cost":0,"have":true}],"cooldown":null,"skill":null}]}`
-		reagents = `"reagents":[{"id":503,"name":"Pearl","quality":"COMMON","iconUrl":null,"uses":1},{"id":501,"name":"Bolt","quality":"COMMON","iconUrl":null,"uses":0}]}`
+		reagents = `"reagents":[{"id":503,"name":"Pearl","quality":"COMMON","iconUrl":null,"uses":1},{"id":501,"name":"Bolt","quality":"COMMON","iconUrl":null,"uses":0}],"inside":null}`
 	)
 	for _, tt := range []struct {
 		name          string
@@ -60,7 +60,7 @@ func TestOptions(t *testing.T) {
 		want          string
 	}{
 		{"a chain, and a reagent that isn't for sale", nil, nil, `{"options":[` + vendor + `,` + bag + `,` + auction + `],"more":0,"unpriced":1,` + reagents},
-		{"without the profession", nil, []int32{1}, `{"options":[` + vendor + `,` + auction + `],"more":0,"unpriced":0,"reagents":[]}`},
+		{"without the profession", nil, []int32{1}, `{"options":[` + vendor + `,` + auction + `],"more":0,"unpriced":0,"reagents":[],"inside":null}`},
 		{"the visitor has the reagent, which makes a better way to the bag", []int32{503}, nil, `{"options":[` + vendor + `,` + pearlBag + `,` + auction + `],"more":0,"unpriced":0,` + reagents},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -76,4 +76,29 @@ func TestOptions(t *testing.T) {
 			t.Errorf("house %d item %d: got %v, want ErrNotFound", id[0], id[1], err)
 		}
 	}
+}
+
+// A Thick-shelled Clam is in the container file: 309 opened, each with meat
+// (5504), 26 with a small pearl (5498) and 7 with one the catalog doesn't have.
+func TestOptionsInside(t *testing.T) {
+	pool := storetest.New(t)
+	exec := func(sql string, args ...any) { t.Helper(); mustExec(t, pool, sql, args...) }
+	exec(`INSERT INTO raw.houses (region, house_id, faction, first_seen, last_seen) VALUES ('us', 114, 'Horde', now(), now())`)
+	exec(`INSERT INTO catalog.items (id, name, quality, item_class_id, item_class, item_subclass_id, item_subclass, item_level, required_level,
+			is_stackable, sell_price, purchase_price, purchase_quantity, source_namespace, static_build, fetched_at)
+		SELECT id, name, 'COMMON', 7, '', 0, '', 1, 0, true, pays, 0, 1, 'n', 'b', now()
+		FROM (VALUES (5524, 'Clam', 0), (5504, 'Meat', 12), (5498, 'Pearl', 0)) v (id, name, pays)`)
+	// Nobody has bought a pearl, so 1000 is only asked: 950 after the cut.
+	exec(`INSERT INTO derived.item_now (observed_at, low, p10, p25, median, units, units_near_low, ladder_price, ladder_units, item_id, listings, house_key, variant_key)
+		VALUES (now(), 1000, 1000, 1000, 1000, 9, 1, '{1000}', '{9}', 5498, 2, 1, '')`)
+	site := store.NewSite(storetest.AsRole(t, pool, store.RoleAPI), "us")
+
+	got, err := site.Options(t.Context(), 114, 5524, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A pearl in 26 of 309 adds 79.94 to each clam, and the meat 12.
+	wantJSON(t, got.Inside, `{"opened":309,"coins":0,"each":91.94,"items":[`+
+		`{"id":5498,"name":"Pearl","quality":"COMMON","iconUrl":null,"seen":26,"units":26,"each":950,"adds":79.94,"vendor":false,"asking":true},`+
+		`{"id":5504,"name":"Meat","quality":"COMMON","iconUrl":null,"seen":309,"units":309,"each":12,"adds":12,"vendor":true,"asking":false}],"others":1}`)
 }

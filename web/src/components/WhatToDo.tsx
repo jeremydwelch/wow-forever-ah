@@ -9,6 +9,7 @@ import { describeProfessions, savedWithout, saveWithout } from '../lib/professio
 import { describeDemand } from '../lib/sales'
 import { describeSkill } from '../lib/skill'
 import { whereToBuy } from '../lib/sources'
+import { Inside } from './Inside'
 import { ItemIcon } from './ItemIcon'
 import { ItemName } from './ItemName'
 
@@ -49,6 +50,7 @@ export function WhatToDo({ item }: { item: ItemBase }) {
       ) : (
         <>
           <Best item={item} options={data.options} />
+          {data.inside && <Inside inside={data.inside} />}
           <Professions without={without} toggle={switchProfession} />
           {data.reagents.length > 0 && <Ticks reagents={data.reagents} have={have} tick={tick} />}
           <OptionList item={item} options={data.options} />

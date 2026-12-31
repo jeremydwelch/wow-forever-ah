@@ -372,6 +372,26 @@ select {
 .uses {
   margin-bottom: 40px;
 }
+.uses .inside {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.uses .inside li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--rule);
+}
+.uses .inside li > span {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.uses .inside .note {
+  display: block;
+}
 .uses .choice {
   margin: 8px 0;
 }

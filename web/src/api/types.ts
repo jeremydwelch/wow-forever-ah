@@ -177,6 +177,25 @@ export interface Options {
   more: number // options left out because there are too many
   unpriced: number // more recipes that use the item, but can't be made or sold now
   reagents: UsefulReagent[] // what the recipes need besides the item and vendors don't sell, most used first
+  inside: Inside | null // what opening it gives; null if it doesn't open, or nobody recorded it
+}
+
+// What opening a container gives, as players recorded it, and what that sells for now.
+export interface Inside {
+  opened: number // how many were opened; few says little
+  coins: number // copper in an average one
+  each: number // what an average one's contents sell for, coins included
+  items: InsideItem[] // what adds the most to each first
+  others: number // more kinds of item found, which the site doesn't know
+}
+
+export interface InsideItem extends ItemBase {
+  seen: number // containers that had it
+  units: number // how many of it in all
+  each: number | null // what one sells for, after the auction house's cut; null = no price
+  adds: number // what it adds to an average container; 0 with no price
+  vendor: boolean // sold to a vendor, not at auction
+  asking: boolean // none sold, so each is only what sellers ask
 }
 
 // A reagent the visitor may already have.

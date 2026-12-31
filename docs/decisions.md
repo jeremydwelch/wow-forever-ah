@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-31 | A container's worth is shown only if players opened 20 or more; under that the site lists what was in it | Three or four opens, as lockboxes have, would price one on a single lucky item. The same line as for drop rates |
 | 2026-12-31 | How often an item drops is the share of recorded loots that had it, group loots included, shown as a percentage only from 20 loots | One plain number for every kind of source. EG Link's chance per kill needs kill counts, which nodes, chests and containers don't have and group loots overcount, and dungeon mobs are only looted in groups. A source's loots have a median of 5, so under 20 a percentage would mislead |
 | 2026-12-31 | The vendor list is the reagents EG Link saw sold in unlimited stock, Coal and Simple Flour included; those sold only in limited stock are left out | Its prices equal the game client's for all 58, and it agrees with the owner's in-game check on five items. For Coal and Simple Flour it has dozens of vendors of both factions against one earlier check. A craft can't count on a vendor that holds a few. This replaces 2026-12-15's hand-kept list from Classic's |
 | 2026-12-31 | A recipe that both an item and a trainer teach shows the lower skill | The filter answers "can I learn it yet", and either way of learning will do. 8 of the 29 such recipes differ |
