@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-31 | The addon's saved file is committed to `addon/harvest/` and read with a Lua library (gopher-lua); no job, database or upload | The file is Lua, so running it is the plainest way to read it, and the same library lets a test run the addon against a stand-in for the game, which is the only check we have outside the game. Data made from the file is compiled in, like EG Link's, so it needs no job. The file has no character or account name |
 | 2026-12-31 | A container's worth is shown only if players opened 20 or more; under that the site lists what was in it | Three or four opens, as lockboxes have, would price one on a single lucky item. The same line as for drop rates |
 | 2026-12-31 | Where to learn a recipe and what drops an item are shown only on the item page; the crafting page links each name to it (owner) | The crafting page already has a lot |
 | 2026-12-31 | How often an item drops is the share of recorded loots that had it, group loots included, shown as a percentage only from 20 loots | One plain number for every kind of source. EG Link's chance per kill needs kill counts, which nodes, chests and containers don't have and group loots overcount, and dungeon mobs are only looted in groups. A source's loots have a median of 5, so under 20 a percentage would mislead |
