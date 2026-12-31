@@ -16,7 +16,14 @@ func TestItemDrops(t *testing.T) {
 		if len(drops.From) == 0 {
 			t.Errorf("item %d has no drops: leave it out instead", id)
 		}
+		listed := map[Drop]bool{}
 		for _, d := range drops.From {
+			// The site shows the name, the zone and how: two the same would look like a mistake.
+			where := Drop{Place: d.Place, How: d.How}
+			if listed[where] {
+				t.Errorf("item %d lists %+v twice", id, where)
+			}
+			listed[where] = true
 			if d.Name == "" || d.Seen < 1 || d.Seen > d.Looted {
 				t.Errorf("item %d: %+v can't be right", id, d)
 			}
