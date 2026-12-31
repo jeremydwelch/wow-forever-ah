@@ -37,6 +37,9 @@ func (r iteratorForInsertCraftProfits) Values() ([]interface{}, error) {
 		r.rows[0].Crafts,
 		r.rows[0].HouseKey,
 		r.rows[0].Asking,
+		r.rows[0].Sells,
+		r.rows[0].SoldDays,
+		r.rows[0].SalesDays,
 	}, nil
 }
 
@@ -45,7 +48,7 @@ func (r iteratorForInsertCraftProfits) Err() error {
 }
 
 func (q *Queries) InsertCraftProfits(ctx context.Context, arg []InsertCraftProfitsParams) (int64, error) {
-	return q.db.CopyFrom(ctx, []string{"derived", "craft_profits"}, []string{"observed_at", "sale_price", "per_craft", "per_day", "recipe_id", "crafts", "house_key", "asking"}, &iteratorForInsertCraftProfits{rows: arg})
+	return q.db.CopyFrom(ctx, []string{"derived", "craft_profits"}, []string{"observed_at", "sale_price", "per_craft", "per_day", "recipe_id", "crafts", "house_key", "asking", "sells", "sold_days", "sales_days"}, &iteratorForInsertCraftProfits{rows: arg})
 }
 
 // iteratorForInsertItemDays implements pgx.CopyFromSource.

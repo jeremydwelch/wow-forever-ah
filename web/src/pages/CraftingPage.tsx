@@ -6,7 +6,7 @@ import type { Craft, Profession } from '../api/types'
 import { ItemIcon } from '../components/ItemIcon'
 import { ItemName } from '../components/ItemName'
 import { formatAge, formatCount, formatEvery, formatMoney } from '../lib/format'
-import { describeSales } from '../lib/sales'
+import { describeDemand } from '../lib/sales'
 import { canLearn, describeSkill, parseSkill, SKILLS } from '../lib/skill'
 import { whereToBuy } from '../lib/sources'
 
@@ -30,11 +30,11 @@ function Method() {
       <ul>
         <li>The sale price is what the item sold for lately, or the lowest listing now if that's less.</li>
         <li>The auction house's cut is taken off, but not the deposit, which you get back if the item sells.</li>
-        <li>Profit a day assumes you make a quarter of the item's sales. That share is a guess.</li>
         <li>
-          The fewer crafts' worth sell a day, the less a profit counts in the order: half at 50, almost all at 5,000. The profit
-          shown isn't changed.
+          How many sell a day comes from the last 14 days. We take the number that sold at this price or more on 80% of them (high
+          confidence), or 60% for items that don't stack (medium), and count a quarter of it as yours. The quarter is a guess.
         </li>
+        <li>Profit a day is for that many. If reagents get too expensive first, it stops at the last craft that pays.</li>
         <li>A recipe with a cooldown counts for one character who crafts it each time it's ready.</li>
         <li>
           The skill a recipe needs is exact if an item teaches it. "About" marks a guess from when the recipe turns yellow, which can
@@ -104,16 +104,20 @@ function Crafts({ profession, skill }: { profession: Profession; skill: number |
   if (!data?.updatedAt) return <p>We can't work out a profit for any of these recipes here right now.</p>
   const unknown = profession.recipes - data.crafts.length
   const shown = data.crafts.filter((craft) => canLearn(craft.skill, skill))
+  const rare = shown.filter((craft) => craft.sells === 0)
   const tooHard = data.crafts.length - shown.length
   const query = String(new URLSearchParams(pageParams(profession.id, skill)))
   return (
     <>
-      <p className="note">Prices from {formatAge(Date.parse(data.updatedAt), now)}. Most profit a day first, with slow sellers lower.</p>
-      <ul className="crafts">
-        {shown.map((craft) => (
-          <Recipe key={craft.recipeId} houseId={houseId} query={query} craft={craft} />
-        ))}
-      </ul>
+      <p className="note">Prices from {formatAge(Date.parse(data.updatedAt), now)}. Most profit a day first.</p>
+      <Recipes houseId={houseId} query={query} crafts={shown.filter((craft) => craft.sells !== 0)} />
+      {rare.length > 0 && (
+        <>
+          <h2>May not sell in a day</h2>
+          <p className="note">Few buyers pay this much. Those that sell more often, for more profit, are first.</p>
+          <Recipes houseId={houseId} query={query} crafts={rare} />
+        </>
+      )}
       {tooHard > 0 && (
         <p className="note">
           {formatCount(tooHard)} {tooHard === 1 ? 'recipe needs' : 'recipes need'} more skill than {skill}.
@@ -126,6 +130,17 @@ function Crafts({ profession, skill }: { profession: Profession; skill: number |
         </p>
       )}
     </>
+  )
+}
+
+function Recipes({ houseId, query, crafts }: { houseId: string; query: string; crafts: Craft[] }) {
+  if (crafts.length === 0) return null
+  return (
+    <ul className="crafts">
+      {crafts.map((craft) => (
+        <Recipe key={craft.recipeId} houseId={houseId} query={query} craft={craft} />
+      ))}
+    </ul>
   )
 }
 
@@ -146,13 +161,15 @@ function Recipe({ houseId, query, craft }: RecipeProps) {
             <ItemName item={craft.product} />
             <span className="note">
               {craft.skill && `${describeSkill(craft.skill)}. `}
-              {describeSales(craft)}
+              {describeDemand(craft)}
             </span>
           </span>
           <span className="price">
-            {craft.perDay === null ? 'Not known yet' : `${formatMoney(craft.perDay)} a day`}
+            {craft.sells ? `${formatMoney(craft.perDay ?? 0)} a day` : `${formatMoney(craft.profit)} a craft`}
             <span className="note">
-              {formatMoney(craft.profit)} a craft{craft.cooldown && `, ${formatEvery(craft.cooldown.minutes)}`}
+              {[craft.sells ? `${formatMoney(craft.profit)} a craft` : '', craft.cooldown ? formatEvery(craft.cooldown.minutes) : '']
+                .filter(Boolean)
+                .join(', ')}
             </span>
           </span>
         </summary>

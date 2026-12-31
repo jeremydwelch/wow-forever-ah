@@ -16,6 +16,8 @@ type Product struct {
 	Worth     *int64        // MarketValue.SaleMedian; nil if none sold
 	Lowest    *int64        // lowest price now; nil if none is listed
 	UnitsSold *int64        // over MarketDays days; nil if sales weren't worked out
+	Buyers    []Buyers      // MarketValue.Buyers
+	SalesDays int           // the house's days with sales worked out
 	Cooldown  time.Duration // between two crafts; 0 if there's none
 }
 
@@ -34,12 +36,6 @@ func (p Product) SalePrice() (price int64, asking, ok bool) {
 	return 0, false, false
 }
 
-// Terms are the settings a profit depends on.
-type Terms struct {
-	CutPercent   int64 // what the auction house keeps of a sale
-	SharePercent int64 // how much of the market's sales one crafter gets
-}
-
 // neutral is the faction whose auction houses take a bigger cut and deposit.
 const neutral = "Blackwater"
 
@@ -53,29 +49,30 @@ func CutPercent(faction string) int64 {
 
 // Profit is what a recipe earns, in copper, without the deposit.
 type Profit struct {
-	SalePrice int64  // per unit, before the cut
-	Asking    bool   // SalePrice is only an asking price
-	PerCraft  int64  // for the first craft, which has the cheapest reagents; negative is a loss
-	Crafts    int64  // how many crafts in a row each earn something, up to maxCrafts
-	PerDay    *int64 // for the crafter's share of a day's sales, or fewer with a cooldown; nil if sales weren't worked out
+	SalePrice int64   // per unit, before the cut
+	Asking    bool    // SalePrice is only an asking price
+	PerCraft  int64   // for the first craft, which has the cheapest reagents; negative is a loss
+	Crafts    int64   // how many crafts in a row each earn something, up to maxCrafts
+	Demand    *Demand // for the product; nil if there are too few days of sales to say
+	PerDay    *int64  // on the units one crafter sells in a day, or fewer with a cooldown; nil like Demand
 }
 
 // ProfitOf works out a recipe's profit. False means the sale price or the cost
 // of one craft isn't known.
-func ProfitOf(product Product, reagents []Reagent, terms Terms) (Profit, bool) {
+func ProfitOf(product Product, reagents []Reagent, cutPercent int64) (Profit, bool) {
 	price, asking, ok := product.SalePrice()
 	if !ok {
 		return Profit{}, false
 	}
-	earned := price * product.Makes * (100 - terms.CutPercent) / 100
+	earned := price * product.Makes * (100 - cutPercent) / 100
 	first, ok := profitFor(reagents, 1, earned)
 	if !ok {
 		return Profit{}, false
 	}
 	p := Profit{SalePrice: price, Asking: asking, PerCraft: first, Crafts: profitableCrafts(reagents, earned)}
-	if product.UnitsSold != nil {
-		perDay := dayProfit(product, reagents, terms, earned, p.Crafts)
-		p.PerDay = &perDay
+	if demand, known := product.Demand(); known {
+		perDay := dayProfit(product, reagents, demand.Units, earned, p.Crafts)
+		p.Demand, p.PerDay = &demand, &perDay
 	}
 	return p, true
 }
@@ -100,12 +97,11 @@ func profitableCrafts(reagents []Reagent, earned int64) int64 {
 	}))
 }
 
-// dayProfit returns the profit on the crafter's share of a day's sales, making no
-// more than the crafts that pay or the cooldown allows. That can be a part of a
-// craft: an item that sells once a week still earns something a day. Reagents
-// are priced for whole crafts, rounded up.
-func dayProfit(product Product, reagents []Reagent, terms Terms, earned, crafts int64) int64 {
-	perDay := float64(*product.UnitsSold*terms.SharePercent) / float64(MarketDays*100*product.Makes)
+// dayProfit returns the profit on the units sold in a day, making no more than the
+// crafts that pay or the cooldown allows. That can be a part of a craft, when one
+// makes more than a day's sales. Reagents are priced for whole crafts, rounded up.
+func dayProfit(product Product, reagents []Reagent, units, earned, crafts int64) int64 {
+	perDay := float64(units) / float64(product.Makes)
 	if product.Cooldown > 0 {
 		perDay = min(perDay, float64(24*time.Hour)/float64(product.Cooldown))
 	}

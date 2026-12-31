@@ -65,17 +65,14 @@ down 2026-12-30: check against the code before you start.
   now. Without worth, the lowest listing, labelled as an asking price. Then take off the
   cut: 5%, or 15% at Blackwater. The deposit is left out, because a sale gives it back, and
   the page says so.
-- **Rank** by profit a day (built, same function): the profit on the crafts the market
-  buys in a day, at that cost, leaving out crafts that would lose money. One crafter's
-  share of those sales is a setting. A cooldown caps the crafts, for one character. Nothing is measured yet, so it starts at 25%, Booty
-  Bay Broker's guess; [sell odds](#sell-odds) replace it. Slow sellers
-  then rank lower by the [sales factor](design/analyzer.md#sales-factor).
+- **Rank** by profit a day (built, same function): the profit on what
+  [one seller sells in a day](design/analyzer.md#sales-a-day), at that cost, leaving out
+  crafts that would lose money. A cooldown caps the crafts, for one character.
 - **Saved (built, `derived.craft_profits`):** all of the above, for each house, each run.
   Nine recipes make a random number, such as 1 to 5 bombs; they count as the average,
   rounded down.
 - **Show (built, the crafting page)** for each recipe: profit for one craft, how many crafts stay profitable, each
-  reagent's cost and whether to buy it at auction or a vendor, how many the product sells
-  a day, and "rough guess" where worth has under 5 sales.
+  reagent's cost and whether to buy it at auction or a vendor, and how many sell a day.
 - **Skill (built):** a "My skill" filter. The skill is exact for the 1,680 recipes an
   item teaches; the other 630 are estimates ([how good](discovery.md#recipe-skill-and-cooldowns)).
   Still to do: replace those with what trainers ask (`internal/catalog/recipe_skills.json`).
@@ -151,9 +148,8 @@ Written 2026-12-30.
 - **How:** [sales a day](design/analyzer.md#sales-a-day). It asks how many units sell at a
   confidence, not what the chance is for a quantity, so visitors don't have to say how many
   they have.
-- **Built:** buyers on a dependable day, saved for each item (`derived.market_values`).
-- **Crafting page:** `analysis.ProfitOf` uses the seller's share of those buyers in place of 25% of
-  average sales, and the page gets the lower group.
+- **Built:** saved for each item (`derived.market_values`) and craft (`derived.craft_profits`), and
+  used on the crafting page.
 - **Item page:** the same number and group for each option. Then delete the
   [sales factor](design/analyzer.md#sales-factor).
 - **Relists:** first measure on production how much of `sold_units` is `relisted_units`, for

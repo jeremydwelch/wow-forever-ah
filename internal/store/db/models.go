@@ -107,6 +107,9 @@ type DerivedCraftProfit struct {
 	Crafts     int32
 	HouseKey   int16
 	Asking     bool
+	Sells      *int64
+	SoldDays   *int16
+	SalesDays  *int16
 }
 
 type DerivedHouseDay struct {

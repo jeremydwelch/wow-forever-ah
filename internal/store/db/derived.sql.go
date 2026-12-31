@@ -158,6 +158,9 @@ type InsertCraftProfitsParams struct {
 	Crafts     int32
 	HouseKey   int16
 	Asking     bool
+	Sells      *int64
+	SoldDays   *int16
+	SalesDays  *int16
 }
 
 type InsertItemDaysParams struct {
@@ -477,7 +480,7 @@ func (q *Queries) PlainPrices(ctx context.Context, arg PlainPricesParams) ([]Pla
 }
 
 const plainWorth = `-- name: PlainWorth :many
-SELECT item_id, sale_median, units_sold FROM derived.market_values
+SELECT item_id, sale_median, units_sold, sales_days, buyer_prices, buyer_units, buyer_days FROM derived.market_values
 WHERE house_key = $1 AND variant_key = '' AND item_id = ANY($2::integer[])
 `
 
@@ -487,9 +490,13 @@ type PlainWorthParams struct {
 }
 
 type PlainWorthRow struct {
-	ItemID     int32
-	SaleMedian *int64
-	UnitsSold  *int64
+	ItemID      int32
+	SaleMedian  *int64
+	UnitsSold   *int64
+	SalesDays   *int16
+	BuyerPrices []int64
+	BuyerUnits  []int64
+	BuyerDays   []int16
 }
 
 func (q *Queries) PlainWorth(ctx context.Context, arg PlainWorthParams) ([]PlainWorthRow, error) {
@@ -501,7 +508,15 @@ func (q *Queries) PlainWorth(ctx context.Context, arg PlainWorthParams) ([]Plain
 	var items []PlainWorthRow
 	for rows.Next() {
 		var i PlainWorthRow
-		if err := rows.Scan(&i.ItemID, &i.SaleMedian, &i.UnitsSold); err != nil {
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.SaleMedian,
+			&i.UnitsSold,
+			&i.SalesDays,
+			&i.BuyerPrices,
+			&i.BuyerUnits,
+			&i.BuyerDays,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

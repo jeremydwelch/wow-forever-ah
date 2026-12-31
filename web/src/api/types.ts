@@ -80,7 +80,7 @@ export interface Profession {
 
 export interface Crafts {
   updatedAt: string | null // null if there are no crafts
-  crafts: Craft[] // most profit a day first, slow sellers counting for less; recipes without a known cost or sale price are left out
+  crafts: Craft[] // most profit a day first, and those that may not sell in a day last; recipes without a known cost or sale price are left out
 }
 
 // A recipe and what it earns, without the deposit.
@@ -91,12 +91,14 @@ export interface Craft {
   varies: boolean // makes is an average
   salePrice: number // expected per unit, before the auction house's cut
   asking: boolean // nothing sold, so salePrice is only what sellers ask
-  sold: number | null // units of the product, over 14 finished days; null = not worked out
-  slow: boolean // sells few a day, so it's ranked lower
   cost: number // of one craft's reagents
   profit: number // on one craft; negative is a loss
   profitable: number // how many crafts in a row each earn something, up to 1000
-  perDay: number | null // profit on one crafter's share of a day's sales, or fewer with a cooldown; null = not worked out
+  sells: number | null // units one seller can expect to sell in a day; 0 = maybe none, null = too few days to say
+  confidence: 'high' | 'medium' // in sells
+  soldDays: number // days any sold for salePrice or more
+  salesDays: number // out of this many
+  perDay: number | null // profit on what sells in a day, or less with a cooldown; null like sells
   reagents: CraftBuy[]
   // How long to wait between crafts. When shared, the other shared recipes have to wait too.
   cooldown: { minutes: number; shared: boolean } | null

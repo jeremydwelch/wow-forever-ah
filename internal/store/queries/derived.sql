@@ -137,12 +137,12 @@ SELECT item_id, observed_at, low, ladder_price, ladder_units FROM derived.item_n
 WHERE house_key = @house_key AND variant_key = '' AND item_id = ANY(@item_ids::integer[]);
 
 -- name: PlainWorth :many
-SELECT item_id, sale_median, units_sold FROM derived.market_values
+SELECT item_id, sale_median, units_sold, sales_days, buyer_prices, buyer_units, buyer_days FROM derived.market_values
 WHERE house_key = @house_key AND variant_key = '' AND item_id = ANY(@item_ids::integer[]);
 
 -- name: DeleteCraftProfits :exec
 DELETE FROM derived.craft_profits WHERE house_key = $1;
 
 -- name: InsertCraftProfits :copyfrom
-INSERT INTO derived.craft_profits (observed_at, sale_price, per_craft, per_day, recipe_id, crafts, house_key, asking)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+INSERT INTO derived.craft_profits (observed_at, sale_price, per_craft, per_day, recipe_id, crafts, house_key, asking, sells, sold_days, sales_days)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);

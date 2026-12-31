@@ -39,3 +39,24 @@ func TestBuyersOf(t *testing.T) {
 		}
 	}
 }
+
+func TestDemand(t *testing.T) {
+	p := func(v int64) *int64 { return &v }
+	buyers := []Buyers{{100, 0, 3}, {80, 3, 9}, {50, 5000, 14}}
+	for _, tt := range []struct {
+		name    string
+		product Product
+		want    Demand
+		known   bool
+	}{
+		{"may not sell", Product{Worth: p(100), Buyers: buyers, SalesDays: 14}, Demand{0, 3, 14}, true},
+		{"between two prices, the higher one counts", Product{Worth: p(100), Lowest: p(79), Buyers: buyers, SalesDays: 14}, Demand{1, 9, 14}, true},
+		{"a quarter of the buyers", Product{Worth: p(100), Lowest: p(40), Buyers: buyers, SalesDays: 14}, Demand{1250, 14, 14}, true},
+		{"never sold", Product{Lowest: p(100), SalesDays: 14}, Demand{0, 0, 14}, true},
+		{"too few days", Product{Worth: p(100), SalesDays: 6}, Demand{}, false},
+	} {
+		if got, known := tt.product.Demand(); got != tt.want || known != tt.known {
+			t.Errorf("%s: got %+v, %v; want %+v, %v", tt.name, got, known, tt.want, tt.known)
+		}
+	}
+}

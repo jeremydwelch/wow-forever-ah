@@ -21,8 +21,8 @@ Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
   ID, faction and ruleset number.
 - **Search** returns up to 25 items this house has or had, the most listed first.
 - **Crafts:** profits are the analyzer's (`craft_profits`). The API works out what each reagent costs for
-  one craft, with the same code, from current prices, and ranks them with the
-  [sales factor](analyzer.md#sales-factor). Cooldowns come from
+  one craft, with the same code, from current prices. How many
+  sell in a day is [explained here](analyzer.md#sales-a-day). Cooldowns come from
   `internal/catalog/cooldowns.json`. The skill to learn a recipe comes
   from `internal/catalog/recipe_skills.json`, where some are estimates.
 - **Options** are worked out on each request by `analysis.Market.Options`, from the house's

@@ -1,7 +1,6 @@
 package store
 
 import (
-	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -22,7 +21,7 @@ type Profession struct {
 // cost or sale price are left out.
 type Crafts struct {
 	UpdatedAt *time.Time `json:"updatedAt"` // null if there are no crafts
-	Crafts    []Craft    `json:"crafts"`    // most profit a day first, slow sellers counting for less
+	Crafts    []Craft    `json:"crafts"`    // most profit a day first, and those that may not sell in a day last
 }
 
 // Craft is a recipe and what it earns, without the deposit.
@@ -33,12 +32,14 @@ type Craft struct {
 	Varies     bool              `json:"varies"`     // makes is an average
 	SalePrice  int64             `json:"salePrice"`  // expected per unit, before the auction house's cut
 	Asking     bool              `json:"asking"`     // nothing sold, so salePrice is only what sellers ask
-	Sold       *int64            `json:"sold"`       // units of the product, over 14 finished days; null if not worked out
-	Slow       bool              `json:"slow"`       // sells few a day, so it's ranked lower
 	Cost       int64             `json:"cost"`       // of one craft's reagents
 	Profit     int64             `json:"profit"`     // on one craft; negative is a loss
 	Profitable int32             `json:"profitable"` // how many crafts in a row each earn something, up to 1000
-	PerDay     *int64            `json:"perDay"`     // profit on one crafter's share of a day's sales, or fewer with a cooldown; null if not worked out
+	Sells      *int64            `json:"sells"`      // units one seller can expect to sell in a day; 0 if maybe none, null if there are too few days to say
+	Confidence string            `json:"confidence"` // in sells: "high" or "medium"
+	SoldDays   int16             `json:"soldDays"`   // days any sold for salePrice or more
+	SalesDays  int16             `json:"salesDays"`  // out of this many
+	PerDay     *int64            `json:"perDay"`     // profit on what sells in a day, or less with a cooldown; null like sells
 	Reagents   []CraftBuy        `json:"reagents"`
 	Cooldown   *catalog.Cooldown `json:"cooldown"` // null if there's none
 	Skill      *catalog.Skill    `json:"skill"`    // null if not known
@@ -100,25 +101,28 @@ func (s *Site) Crafts(ctx context.Context, houseID, professionID int32) (*Crafts
 		out.Crafts = append(out.Crafts, Craft{
 			RecipeID: r.RecipeID,
 			Product:  ItemBase{ID: r.ProductID, Name: r.Name, Quality: r.Quality, IconURL: r.IconUrl},
-			Makes:    r.Makes, Varies: r.MakesVaries, SalePrice: r.SalePrice, Asking: r.Asking, Sold: r.UnitsSold, Slow: analysis.SellsSlowly(r.UnitsSold, r.Makes),
+			Makes:    r.Makes, Varies: r.MakesVaries, SalePrice: r.SalePrice, Asking: r.Asking,
+			Sells: r.Sells, Confidence: confidence(r.Stackable), SoldDays: orZero(r.SoldDays), SalesDays: orZero(r.SalesDays),
 			Cost: totalCost(reagents), Profit: r.PerCraft, Profitable: r.Crafts, PerDay: r.PerDay, Reagents: reagents,
 			Cooldown: find(cooldowns, r.RecipeID), Skill: find(skills, r.RecipeID),
 		})
 	}
-	rankCrafts(out.Crafts)
 	return out, nil
 }
 
-// rankCrafts puts the most profit a day first, with slow sellers counting for
-// less. Ties keep their order, and unknown profits come last.
-func rankCrafts(crafts []Craft) {
-	score := func(c Craft) float64 {
-		if c.PerDay == nil {
-			return -1
-		}
-		return float64(*c.PerDay) * analysis.SalesFactor(c.Sold, c.Makes)
+// confidence is how sure the units sold in a day are (docs/design/analyzer.md#sales-a-day).
+func confidence(stackable bool) string {
+	if stackable {
+		return "high"
 	}
-	slices.SortStableFunc(crafts, func(a, b Craft) int { return cmp.Compare(score(b), score(a)) })
+	return "medium"
+}
+
+func orZero(n *int16) int16 {
+	if n == nil {
+		return 0
+	}
+	return *n
 }
 
 // find returns a recipe's value, or nil if it has none.

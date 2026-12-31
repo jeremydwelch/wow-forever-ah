@@ -43,7 +43,7 @@ Storing every listing in every snapshot (`listing_observations`) is wasteful, be
 
 ## Derived layer: rebuildable
 
-The tables exist (migrations 00008 to 00017), but the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
+The tables exist (migrations 00008 to 00018), but the sales columns of `item_hours` are empty so far. All prices are copper per unit. A **variant** is an item's bonus lists,
 sorted and joined with commas (`variant_key`, `''` for none). `item.context` and
 `item.modifiers` aren't part of it, because we don't know what they mean yet.
 
@@ -146,10 +146,12 @@ are commodities hasn't been counted.
 - **Partitions:** the analyzer calls `derived.ensure_partitions` and
   `derived.apply_retention`, which run as the owner, as for raw.
 - **`craft_profits`** (house_key, recipe_id, observed_at, sale_price, asking, per_craft,
-  crafts, per_day) is what each recipe earns now, about 2,300 recipes a house at most.
+  crafts, per_day, sells, sold_days, sales_days) is what each recipe earns now, about 2,300 recipes a house at most.
   - No row means the cost or the product's price isn't known, or the recipe makes no item.
   - Only listings without bonus stats count. Crafted gear that always has random ones
     (8 items on 2026-12-29) has no single price, so it gets no row.
+  - `sells` is how many units [one seller sells in a day](analyzer.md#sales-a-day); `sold_days` of `sales_days` had
+    any sold for `sale_price` or more. All three and `per_day` are NULL under 7 `sales_days`.
   - `asking` means nothing sold: `sale_price` is only the lowest listing.
 - `derived.flip_deals` comes with that feature.
 

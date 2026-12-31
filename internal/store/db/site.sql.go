@@ -496,18 +496,18 @@ func (q *Queries) SearchItems(ctx context.Context, arg SearchItemsParams) ([]Sea
 
 const siteCrafts = `-- name: SiteCrafts :many
 SELECT p.recipe_id, p.observed_at, p.sale_price, p.asking, p.per_craft, p.crafts, p.per_day,
+       p.sells, p.sold_days, p.sales_days, COALESCE(i.is_stackable, true)::boolean AS stackable,
        r.crafted_item_id::integer AS product_id,
        ((r.crafted_min + r.crafted_max) / 2)::bigint AS makes,
        (r.crafted_min <> r.crafted_max)::boolean AS makes_varies,
-       COALESCE(i.name, r.name)::text AS name, COALESCE(i.quality, 'COMMON')::text AS quality, i.icon_url,
-       m.units_sold
+       COALESCE(i.name, r.name)::text AS name, COALESCE(i.quality, 'COMMON')::text AS quality, i.icon_url
 FROM derived.craft_profits p
 JOIN catalog.recipes r ON r.id = p.recipe_id
 JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
 LEFT JOIN catalog.items i ON i.id = r.crafted_item_id
-LEFT JOIN derived.market_values m ON m.house_key = p.house_key AND m.item_id = r.crafted_item_id AND m.variant_key = ''
 WHERE p.house_key = $1 AND t.profession_id = $2 AND r.crafted_item_id IS NOT NULL
-ORDER BY p.per_day DESC NULLS LAST, p.per_craft DESC, r.name, p.recipe_id
+ORDER BY CASE WHEN p.sells > 0 THEN 0 WHEN p.sells IS NULL THEN 1 ELSE 2 END,
+         p.per_day DESC, p.per_craft * p.sold_days DESC, p.per_craft DESC, r.name, p.recipe_id
 `
 
 type SiteCraftsParams struct {
@@ -523,17 +523,21 @@ type SiteCraftsRow struct {
 	PerCraft    int64
 	Crafts      int32
 	PerDay      *int64
+	Sells       *int64
+	SoldDays    *int16
+	SalesDays   *int16
+	Stackable   bool
 	ProductID   int32
 	Makes       int64
 	MakesVaries bool
 	Name        string
 	Quality     string
 	IconUrl     *string
-	UnitsSold   *int64
 }
 
-// What a profession's recipes earn in a house, most profit a day first, which
-// Site.Crafts then adjusts for slow sellers. makes is
+// What a profession's recipes earn in a house, most profit a day first. What may not
+// sell in a day comes last, by the profit on one craft and how often it sold. An item
+// the catalog doesn't have yet counts as stackable, as in MarketDays. makes is
 // the average for a recipe that makes a random number, as in CraftRecipes. A
 // product the catalog doesn't have yet is named after its recipe.
 func (q *Queries) SiteCrafts(ctx context.Context, arg SiteCraftsParams) ([]SiteCraftsRow, error) {
@@ -553,13 +557,16 @@ func (q *Queries) SiteCrafts(ctx context.Context, arg SiteCraftsParams) ([]SiteC
 			&i.PerCraft,
 			&i.Crafts,
 			&i.PerDay,
+			&i.Sells,
+			&i.SoldDays,
+			&i.SalesDays,
+			&i.Stackable,
 			&i.ProductID,
 			&i.Makes,
 			&i.MakesVaries,
 			&i.Name,
 			&i.Quality,
 			&i.IconUrl,
-			&i.UnitsSold,
 		); err != nil {
 			return nil, err
 		}
