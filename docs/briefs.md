@@ -90,18 +90,27 @@ Written 2026-12-30.
 - **Why:** some facts that rarely change aren't in Blizzard's API. We guess them, keep
   them by hand, or do without.
 
-| Missing | Used for | How the addon gets it |
+| Missing | Used for | Where it comes from |
 |---|---|---|
-| Skill to learn trainer recipes | the [skill filter](discovery.md#recipe-skill-and-cooldowns), which estimates it | opening each trainer once |
-| Where a recipe comes from: trainer, vendor, drop or quest | the crafting page | trainers, vendors, and the game's source text if it has any |
-| What vendors sell, with limited stock | reagent costs ([hand-kept list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | opening each vendor once |
-| What disenchanting gives | [price bounds](#price-bounds) | the owner's disenchants: [54 groups](discovery.md#game-data-sources-2026-12-31) to fill |
-| Deposits | [flip deals](discovery.md#other) | whenever the owner posts |
-| Which mobs drop reagents, cloth, meat and gray items; what nodes, chests, containers and fishing give | the item page, farming | the owner's own loot, so it fills slowly and rates stay rough |
-| Names of bonuses ("of the Bear"); binding, stack size, item level | item variants; leaving out crafts that can't be sold | not the addon: the game client's tables |
+| Skill to learn trainer recipes | the [skill filter](discovery.md#recipe-skill-and-cooldowns), which estimates it | EG Link (343 of 630); the addon for the rest |
+| Where a recipe comes from: trainer, vendor, drop or quest | the crafting page | EG Link's trainers, vendors, quests and loot |
+| What vendors sell, with limited stock | reagent costs ([hand-kept list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | EG Link; the addon to check it |
+| What nodes, chests, containers and fishing give | the item page; what a clam or lockbox is worth | EG Link, which is thin on fishing |
+| What disenchanting gives | [price bounds](#price-bounds) | the addon: [54 groups](discovery.md#game-data-sources-2026-12-31) to fill |
+| Deposits | [flip deals](discovery.md#other) | the addon, whenever the owner posts |
+| Which mobs drop reagents, cloth, meat and gray items | the item page, farming | EG Link's solo corpses, and the owner's own loot over time; rates stay rough |
+| Names of bonuses ("of the Bear"); binding, stack size, item level | item variants; leaving out crafts that can't be sold | the game client's tables |
 
-The owner chose our own addon over community data ([decision](decisions.md),
-[what those sources hold](discovery.md#game-data-sources-2026-12-31)).
+**EG Link**
+
+- **What it is:** [what players' addons recorded](discovery.md#game-data-sources-2026-12-31),
+  in a public repository, one folder per client build.
+- **Use:** files made from it at a named commit and compiled in, like
+  `internal/catalog/recipe_skills.json`. Take the newest build's value for a fact and add up
+  counts across builds. No job: it changes slowly.
+- **Credit, which its license requires:** every page that shows its data says "Data from
+  Efficient Games (https://efficient.games), licensed under CC BY 4.0", with links, and that
+  we changed it. Each file made from it names the commit.
 
 **Addon**
 

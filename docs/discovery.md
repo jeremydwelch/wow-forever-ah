@@ -98,7 +98,7 @@ Checked 2026-12-30, on every recipe.
   3. `ItemSparse.RequiredSkillRank` is the skill, if `RequiredSkill` is the profession or its skill tier (First Aid's books). Take the lowest: 4 recipes have items that differ.
 - **Checks:** all 737 items we have from both the client and the API (`preview_item.requirements.skill`) agree. 133 recipes are only taught by items 200000 to 239999, which look like Season of Discovery leftovers, so they may not be in the game.
 - **Skill, from trainers:** not in the API, and no client table we found has it. `MinSkillLineRank` is nearly always 1. For the other recipes we estimate it: where the recipe turns yellow (`TrivialSkillLineRankLow`) minus 20, the median gap. On recipes with a known skill that is within 5 for 57% and within 10 for 68%. Two recipes have neither.
-- **Possible sources for trainers' skills, not used:** our own addon, reading `GetTrainerServiceSkillReq` at each trainer. Or [EG Link](#game-data-sources-2026-12-31): it has 343 of the 630 (2026-12-31). Our estimate equals its number for 19% of them, is within 5 for 47% and within 10 for 63%, and is up to 45 off. Most of the 287 it lacks are high: half turn yellow at 300 or more. 29 recipes are taught by both an item and a trainer, and for 8 the trainer asks a different skill than the item.
+- **Sources for trainers' skills, not built yet:** [EG Link](#game-data-sources-2026-12-31), which has 343 of the 630 (2026-12-31), then our own addon, reading `GetTrainerServiceSkillReq` at each trainer. Our estimate equals its number for 19% of them, is within 5 for 47% and within 10 for 63%, and is up to 45 off. Most of the 287 it lacks are high: half turn yellow at 300 or more. 29 recipes are taught by both an item and a trainer, and for 8 the trainer asks a different skill than the item.
 - **Cooldowns:** 15 recipes, listed in `internal/catalog/cooldowns.json`. Arcanite and Legionite 47 hours, the essences 23, Mooncloth 95; Truesilver and Iron to Gold are one hour in Forever.
 
 ## Blizzard Developer API terms (read 2026-12-15)
@@ -168,7 +168,7 @@ Blizzard's API has no trainers, vendors, drops or disenchant results. What else 
 | Disenchant results | none | Everloot, or our addon: 54 groups to fill |
 | Fishing by place | 51 items, rates too thin | EG Link, Everloot |
 
-**Decided:** none of them. Our own addon collects this ([why](decisions.md)); these stay as something to compare it with. Everloot and forever-db were left unchecked.
+**Decided:** EG Link, credited, and our own addon for what it lacks ([why](decisions.md)). Forever Drop Tables waits for the owner. Everloot and forever-db were left unchecked.
 
 ## How long listings last (2026-12-29)
 
