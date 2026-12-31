@@ -37,8 +37,8 @@ function Method() {
         <li>Profit a day is for that many. If reagents get too expensive first, it stops at the last craft that pays.</li>
         <li>A recipe with a cooldown counts for one character who crafts it each time it's ready.</li>
         <li>
-          The skill a recipe needs is exact if an item teaches it. "About" marks a guess from when the recipe turns yellow, which can
-          be 25 off or more.
+          The skill a recipe needs is what the item or trainer that teaches it asks. "About" marks a guess from when the recipe
+          turns yellow, for trainers nobody has recorded yet. It can be 25 off or more.
         </li>
         <li>For 30 recipes that use an enchanting essence, the game's data doesn't say how many, so their cost is too low.</li>
       </ul>
