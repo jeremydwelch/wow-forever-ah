@@ -114,20 +114,25 @@ Written 2026-12-30.
 
 **Addon**
 
-- **What it is:** a small tool the owner installs, for data that rarely changes. It writes
-  a file on `/reload` or logout, which the owner hands over: addons can't send anything.
-  It only sees what the owner's character sees.
+- **What it is:** [Forever Harvest](../addon/README.md), a small tool the owner installs, for
+  data that rarely changes. It writes a file on `/reload` or logout, which the owner commits
+  to `addon/harvest/`: addons can't send anything. It only sees what the owner's character sees.
+- **Built:** it records each vendor and profession trainer whose window opens, and
+  `internal/harvest` reads the file. A test runs the addon against a stand-in for the game.
+  Nothing uses the file yet.
 - **Not in it:** auction prices, which the API has, and the owner's own trades, recipes or
   characters.
 - **Limits, accepted:** only the owner's faction. In dungeons the game hides which mob was
   killed. A trainer may not list recipes above the character's profession rank.
-- **Functions**, all in the interface code of client 1.60.1.71619 but not yet tried in game:
-  - trainers: `GetTrainerServiceInfo`, `GetTrainerServiceSkillReq`, `GetTrainerServiceCost`;
-    set `SetTrainerServiceTypeFilter` to show unavailable recipes too
-  - vendors: `C_MerchantFrame.GetItemInfo`, `GetMerchantItemLink`
-  - recipe sources: `C_TradeSkillUI.GetRecipeSourceText`
-- **Check early:** whether a trainer shows recipes to a character without that profession,
-  or above its rank.
+- **Functions**, all in the [interface code](https://github.com/Gethe/wow-ui-source/tree/forever)
+  of client 1.60.1.71619 but not yet tried in game:
+  - trainers: `GetTrainerServiceInfo`, `GetTrainerServiceSkillReq`, `GetTrainerServiceCost`,
+    and `C_TooltipInfo.GetTrainerService` for the spell; `SetTrainerServiceTypeFilter` shows
+    unavailable and known recipes too
+  - vendors: `C_MerchantFrame.GetItemInfo`, `GetMerchantItemID`
+  - recipe sources, not used yet: `C_TradeSkillUI.GetRecipeSourceText`
+- **Check early:** that the file has rows at all, and whether a trainer shows recipes to a
+  character without that profession, or above its rank.
 - **Done when:** the vendor list and trainer skills come from what was recorded.
 
 ## Depth pricing

@@ -6,7 +6,7 @@ LOAD_ENV := set -a; . ./.env; set +a
 SQLC := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
-.PHONY: help up down db migrate scrape catalog analyze api psql logs sqlc test test-db verify web verify-web
+.PHONY: help up down db migrate scrape catalog analyze api psql logs sqlc test test-db verify web verify-web addon harvest
 
 help: ## Show targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -59,6 +59,12 @@ endif
 
 web: ## Run the site at http://localhost:5173, reloading on every change (needs `make api`)
 	cd web && npm install && npm run dev
+
+addon: ## Copy our addon into the game: make addon WOW_DIR=<game folder> (addon/README.md)
+	scripts/addon.sh install
+
+harvest: ## Copy what the addon saved into addon/harvest/: make harvest WOW_DIR=<game folder>
+	scripts/addon.sh harvest
 
 verify-web: ## Everything CI runs for web/
 	cd web && npm ci && npm run typecheck && npm run lint && npm test && npm run build

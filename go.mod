@@ -5,6 +5,7 @@ go 1.26.12
 require (
 	github.com/jackc/pgx/v5 v5.14.1
 	github.com/pressly/goose/v3 v3.30.2
+	github.com/yuin/gopher-lua v1.1.2
 )
 
 require (

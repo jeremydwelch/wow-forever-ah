@@ -11,6 +11,7 @@ one file per topic; read the one you're about to change:
 | Analyzer, reprocessing | [docs/design/analyzer.md](docs/design/analyzer.md), [docs/sales-inference.md](docs/sales-inference.md) |
 | API, admin commands | [docs/design/api.md](docs/design/api.md) |
 | Web | [docs/design/web.md](docs/design/web.md) |
+| The game addon and its file | [addon/README.md](addon/README.md) |
 | Google Cloud, Compose, CI, deploys | [docs/design/hosting.md](docs/design/hosting.md), [docs/google-cloud-setup.md](docs/google-cloud-setup.md) |
 | Blizzard's API: routes, quirks, terms | [docs/discovery.md](docs/discovery.md) |
 | Why something is the way it is | [docs/decisions.md](docs/decisions.md) |

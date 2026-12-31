@@ -1,0 +1,64 @@
+# Forever Harvest
+
+Our addon. It records what vendors sell and what profession trainers teach, which
+Blizzard's API doesn't have ([why we want it](../docs/briefs.md#game-data-the-api-doesnt-have)).
+It has no window and no settings.
+
+**Not tried in game yet.** It was written from the interface code of client 1.60.1.71619
+and passes a test against a stand-in for the game (`internal/harvest`).
+
+## Install
+
+`WOW_DIR` is the game folder that holds `Interface` and `WTF`, such as
+`World of Warcraft/_forever_`.
+
+```sh
+make addon WOW_DIR="/path/to/World of Warcraft/_forever_"
+```
+
+Then restart the game. The AddOns list on the character screen should show Forever
+Harvest. Run the command again after pulling a newer version.
+
+By hand, or on Windows without bash: copy the `addon/ForeverHarvest` folder into
+`Interface/AddOns/`.
+
+## While you play
+
+- Open a vendor or a profession trainer. That records everything they list, and
+  replaces what was recorded for them before.
+- Type `/harvest` to see how many vendors and trainers are recorded.
+- At a trainer it turns on all three filters (available, unavailable, already known), so
+  every recipe is listed.
+
+## Harvest, after you play
+
+1. Log out, or type `/reload`: the game only saves then.
+2. Copy the saved file into the repo:
+   ```sh
+   make harvest WOW_DIR="/path/to/World of Warcraft/_forever_"
+   ```
+   By hand: copy `WTF/Account/<your account>/SavedVariables/ForeverHarvest.lua` to
+   `addon/harvest/ForeverHarvest.lua`.
+3. Commit and push `addon/harvest/ForeverHarvest.lua`, and tell Claude.
+
+The saved file keeps everything from earlier sessions, so each harvest replaces the last.
+
+## What the file holds
+
+For each vendor or trainer, by its number in the game: its name, the zone and map the
+character stood in, the client build, the character's faction and how the NPC regards it
+(vendors charge less at higher standing). Then its rows:
+
+- **Vendor:** item, price in copper, how many that buys, how many are left (-1 when it
+  never runs out) and whether it costs more than money.
+- **Trainer:** recipe name, spell, the profession and skill asked, the cost and the level.
+
+No character name, account name or time. The repo is public.
+
+## Remove
+
+```sh
+WOW_DIR="/path/to/World of Warcraft/_forever_" scripts/addon.sh remove
+```
+
+Or delete `Interface/AddOns/ForeverHarvest`. What it saved stays in `WTF`.

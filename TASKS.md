@@ -44,11 +44,10 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 
 One [brief](docs/briefs.md#game-data-the-api-doesnt-have) covers all of these. EG Link first, then the addon for what it lacks.
 
-- addon: a small addon the owner runs now and then, with a job that reads its file
 - addon: what each disenchant gives
 - addon: the deposit of each auction the owner posts
-- addon: what each profession trainer teaches, for the recipes EG Link lacks
-- addon: what vendors sell, to check EG Link
+- catalog: trainer skills from the addon's file, for the recipes EG Link lacks (after the owner's first harvest)
+- catalog: check EG Link's vendor list against the addon's file (after the owner's first harvest)
 - addon: the owner's loot over time: corpses, skinning, fishing, nodes and containers
 
 ## Plans
