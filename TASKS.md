@@ -44,7 +44,6 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 
 One [brief](docs/briefs.md#game-data-the-api-doesnt-have) covers all of these. EG Link first, then the addon for what it lacks.
 
-- catalog: the vendor list from EG Link, with limited stock
 - catalog + site: where each recipe comes from (trainer, vendor, quest, drop), from EG Link
 - site: what drops an item, and what nodes, containers and fishing give, from EG Link
 - addon: a small addon the owner runs now and then, with a job that reads its file
