@@ -38,6 +38,19 @@ type Source struct {
 	Coins int64 `json:"coins"`
 	// Items leaves out quest items.
 	Items map[int32]Found `json:"items"`
+	// Spots is how many times it was looted at each place. Containers have none,
+	// nor does loot in a dungeon.
+	Spots map[Spot]int `json:"spots"`
+}
+
+// Spot is where the character stood: a map, and X and Y in hundredths of it,
+// from its top left.
+type Spot struct{ Map, X, Y int }
+
+// UnmarshalText reads the addon's "map:x:y".
+func (s *Spot) UnmarshalText(text []byte) error {
+	_, err := fmt.Sscanf(string(text), "%d:%d:%d", &s.Map, &s.X, &s.Y)
+	return err
 }
 
 // Found is how often an item was in the loot, and how many in all.

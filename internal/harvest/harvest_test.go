@@ -85,8 +85,10 @@ func TestAddonLoot(t *testing.T) {
 		fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-3", SECRET)
 		now = now + 60
 		loot(item(771, boar .. 5, 1))
-		-- A vein, a clam, and a bag item the game no longer knows.
+		-- A vein somewhere else, a clam, and a bag item the game no longer knows.
+		position = { 0.05, 0.999 }
 		loot(item(2770, vein, 3))
+		position = { 0.4231, 0.3178 }
 		loot(item(5503, clam, 1), item(5498, clam, 1))
 		loot(item(5503, "Item-4444-0-4000000000000000", 1))
 		-- Two catches off one bobber.
@@ -96,6 +98,7 @@ func TestAddonLoot(t *testing.T) {
 		fishing = false
 		-- In a group, and in a dungeon, where the game hides the corpse.
 		group = true
+		position = nil
 		loot(item(769, boar .. 6, 1))
 		group = false
 		loot(item(769, SECRET, 1), coins(boar .. 7, SECRET))
@@ -111,16 +114,19 @@ func TestAddonLoot(t *testing.T) {
 		s.Map, s.Zone, s.Build = 1454, "Orgrimmar", "1.60.1.71619"
 		return s
 	}
+	// Looted n times where the stand-in starts.
+	start := func(n int) map[Spot]int { return map[Spot]int{{Map: 1454, X: 42, Y: 31}: n} }
 	want := map[string]Source{
 		// Only the first boar's name is known to the stand-in, so later loots keep it.
-		"npc:3099": at(Source{Name: "Dire Mottled Boar", Opened: 5, Coins: 45, Items: map[int32]Found{
+		"npc:3099": at(Source{Name: "Dire Mottled Boar", Opened: 5, Coins: 45, Spots: start(5), Items: map[int32]Found{
 			769: {Seen: 3, Units: 4}, 771: {Seen: 2, Units: 2},
 		}}),
-		"npc:3099|spell:8613": at(Source{Name: "Dire Mottled Boar", Opened: 1, Items: map[int32]Found{2318: {Seen: 1, Units: 2}}}),
-		"npc:3099|group":      at(Source{Opened: 1, Items: map[int32]Found{769: {Seen: 1, Units: 1}}}),
-		"object:1731":         at(Source{Opened: 1, Items: map[int32]Found{2770: {Seen: 1, Units: 3}}}),
-		"item:5523":           at(Source{Opened: 1, Items: map[int32]Found{5503: {Seen: 1, Units: 1}, 5498: {Seen: 1, Units: 1}}}),
-		"fishing:1454":        at(Source{Opened: 2, Items: map[int32]Found{6303: {Seen: 2, Units: 2}, 6358: {Seen: 1, Units: 1}}}),
+		"npc:3099|spell:8613": at(Source{Name: "Dire Mottled Boar", Opened: 1, Spots: start(1), Items: map[int32]Found{2318: {Seen: 1, Units: 2}}}),
+		// In the dungeon there is no position, and a clam opens anywhere.
+		"npc:3099|group": at(Source{Opened: 1, Items: map[int32]Found{769: {Seen: 1, Units: 1}}}),
+		"object:1731":    at(Source{Opened: 1, Spots: map[Spot]int{{Map: 1454, X: 5, Y: 99}: 1}, Items: map[int32]Found{2770: {Seen: 1, Units: 3}}}),
+		"item:5523":      at(Source{Opened: 1, Items: map[int32]Found{5503: {Seen: 1, Units: 1}, 5498: {Seen: 1, Units: 1}}}),
+		"fishing:1454":   at(Source{Opened: 2, Spots: start(2), Items: map[int32]Found{6303: {Seen: 2, Units: 2}, 6358: {Seen: 1, Units: 1}}}),
 	}
 	if !reflect.DeepEqual(got.Loot, want) {
 		for key, source := range got.Loot {
@@ -158,6 +164,7 @@ func TestRead(t *testing.T) {
 			"npc:3099|spell:8613": {
 				Name: "Dire Mottled Boar", Map: 1411, Zone: "Durotar", Build: "1.60.1.71619", Opened: 2,
 				Items: map[int32]Found{2318: {Seen: 2, Units: 3}},
+				Spots: map[Spot]int{{Map: 1411, X: 52, Y: 43}: 2},
 			},
 			"fishing:1411": {Opened: 1},
 		},

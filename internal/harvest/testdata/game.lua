@@ -59,7 +59,14 @@ function UnitName() return npcs[at].name end
 function UnitReaction() return 5 end
 function UnitFactionGroup() return "Horde", "Horde" end
 function GetRealZoneText() return "Orgrimmar" end
-C_Map = { GetBestMapForUnit = function() return 1454 end }
+-- `position` is where the character stands on the map, or nil in a dungeon.
+position = { 0.4231, 0.3178 }
+C_Map = {
+	GetBestMapForUnit = function() return 1454 end,
+	GetPlayerMapPosition = function()
+		return position and { GetXY = function() return position[1], position[2] end }
+	end,
+}
 
 function GetMerchantNumItems() return #npcs[at].items end
 function GetMerchantItemID(i) return npcs[at].items[i].id end

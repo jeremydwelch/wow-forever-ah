@@ -131,12 +131,14 @@ Written 2026-12-30.
     unavailable and known recipes too
   - vendors: `C_MerchantFrame.GetItemInfo`, `GetMerchantItemID`
   - loot: `GetLootSourceInfo`, which the interface code doesn't call but another Forever
-    addon does; `C_Item.GetItemIDByGUID` for a container; `IsFishingLoot`
+    addon does; `C_Item.GetItemIDByGUID` for a container; `IsFishingLoot`;
+    `C_Map.GetPlayerMapPosition` for the spot
   - recipe sources, not used yet: `C_TradeSkillUI.GetRecipeSourceText`
 - **Check early:** that the file has rows at all, and whether a trainer shows recipes to a
   character without that profession, or above its rank. For loot: that coins add up
   (we take a coin slot's count to be copper), that a clam counts as `item:<its number>`, and
-  what one fishing catch looks like.
+  what one fishing catch looks like. Skin a mob that was looted first: if the game reports
+  the skinning spell only after the loot window, the file has no `|spell:` key for it.
 - **Done when:** the vendor list and trainer skills come from what was recorded.
 
 ## Depth pricing
