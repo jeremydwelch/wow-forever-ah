@@ -83,21 +83,25 @@ export interface Crafts {
   crafts: Craft[] // most profit a day first, and those that may not sell in a day last; recipes without a known cost or sale price are left out
 }
 
+// What one seller can expect to sell of an item in a day.
+export interface Demand {
+  asking: boolean // nothing sold, so salePrice is only what sellers ask
+  sells: number | null // units; 0 = maybe none, null = too few days to say, or sold to a vendor
+  confidence: 'high' | 'medium' // in sells
+  soldDays: number // days any sold for salePrice or more
+  salesDays: number // out of this many
+}
+
 // A recipe and what it earns, without the deposit.
-export interface Craft {
+export interface Craft extends Demand {
   recipeId: number
   product: ItemBase
   makes: number // units one craft makes
   varies: boolean // makes is an average
   salePrice: number // expected per unit, before the auction house's cut
-  asking: boolean // nothing sold, so salePrice is only what sellers ask
   cost: number // of one craft's reagents
   profit: number // on one craft; negative is a loss
   profitable: number // how many crafts in a row each earn something, up to 1000
-  sells: number | null // units one seller can expect to sell in a day; 0 = maybe none, null = too few days to say
-  confidence: 'high' | 'medium' // in sells
-  soldDays: number // days any sold for salePrice or more
-  salesDays: number // out of this many
   perDay: number | null // profit on what sells in a day, or less with a cooldown; null like sells
   reagents: CraftBuy[]
   // How long to wait between crafts. When shared, the other shared recipes have to wait too.
@@ -139,7 +143,7 @@ export interface Source {
 
 // What to do with an item: sell it, or craft it into something else.
 export interface Options {
-  options: Option[] // most earned first, slow sellers counting for less, and those with only an asking price last
+  options: Option[] // what sells in a day first, then what may not, then losses; most earned first in each
   more: number // options left out because there are too many
   unpriced: number // more recipes that use the item, but can't be made or sold now
   reagents: UsefulReagent[] // what the recipes need besides the item and vendors don't sell, most used first
@@ -151,14 +155,11 @@ export interface UsefulReagent extends ItemBase {
 }
 
 // One thing to do with an item, which itself counts as free.
-export interface Option {
+export interface Option extends Demand {
   each: number // copper earned per unit of the item, to a hundredth; negative is a loss
   vendor: boolean // sold to a vendor, not at auction
   salePrice: number // per unit of what's sold, before the auction house's cut
   afterCut: number // salePrice less that cut; vendors take none
-  asking: boolean // nothing sold, so salePrice is only what sellers ask
-  sold: number | null // units of what's sold, over 14 finished days; null = not worked out, or a vendor
-  slow: boolean // sells few a day, so it's ranked lower
   crafts: CraftStep[] // in order; empty to sell the item itself
 }
 

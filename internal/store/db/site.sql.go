@@ -842,7 +842,7 @@ func (q *Queries) VendorPrice(ctx context.Context, arg VendorPriceParams) (int64
 }
 
 const vendorPrices = `-- name: VendorPrices :many
-SELECT id, name, quality, icon_url, vendor_pays,
+SELECT id, name, quality, icon_url, vendor_pays, is_stackable,
        COALESCE(CASE WHEN id = ANY($1::integer[])
                      THEN purchase_price / GREATEST(purchase_quantity, 1) END, 0)::bigint AS vendor_price
 FROM catalog.items WHERE id = ANY($2::integer[])
@@ -859,6 +859,7 @@ type VendorPricesRow struct {
 	Quality     string
 	IconUrl     *string
 	VendorPays  int64
+	IsStackable bool
 	VendorPrice int64
 }
 
@@ -879,6 +880,7 @@ func (q *Queries) VendorPrices(ctx context.Context, arg VendorPricesParams) ([]V
 			&i.Quality,
 			&i.IconUrl,
 			&i.VendorPays,
+			&i.IsStackable,
 			&i.VendorPrice,
 		); err != nil {
 			return nil, err

@@ -4,9 +4,9 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { getOptions, getProfessions } from '../api/client'
 import type { CraftStep, ItemBase, Option, OtherReagent, UsefulReagent } from '../api/types'
 import { formatCount, formatEvery, formatShare } from '../lib/format'
-import { batchOf, bestOption, firstOptions, optionKey, parseIds, stepSums, ticksToShow, toggle, usesTicked, type StepSum } from '../lib/options'
+import { batchOf, bestOption, firstOptions, optionKey, parseIds, slowOption, stepSums, ticksToShow, toggle, usesTicked, type StepSum } from '../lib/options'
 import { describeProfessions, savedWithout, saveWithout } from '../lib/professions'
-import { describeSales } from '../lib/sales'
+import { describeDemand } from '../lib/sales'
 import { describeSkill } from '../lib/skill'
 import { whereToBuy } from '../lib/sources'
 import { ItemIcon } from './ItemIcon'
@@ -48,12 +48,12 @@ export function WhatToDo({ item }: { item: ItemBase }) {
         <p className="note">Loading…</p>
       ) : (
         <>
-          <Best item={item} option={bestOption(data.options)} />
+          <Best item={item} options={data.options} />
           <Professions without={without} toggle={switchProfession} />
           {data.reagents.length > 0 && <Ticks reagents={data.reagents} have={have} tick={tick} />}
           <OptionList item={item} options={data.options} />
           {data.more > 0 && (
-            <p className="note">{formatCount(data.more)} more aren't listed: they earn less, sell slowly or haven't sold lately.</p>
+            <p className="note">{formatCount(data.more)} more aren't listed: they earn less, or may not sell in a day.</p>
           )}
           {data.unpriced > 0 && (
             <p className="note">
@@ -67,8 +67,23 @@ export function WhatToDo({ item }: { item: ItemBase }) {
   )
 }
 
-function Best({ item, option }: { item: ItemBase; option: Option | null }) {
-  if (!option) return <p className="best">Nothing we can recommend: no use of it has both a profit and recent sales.</p>
+function Best({ item, options }: { item: ItemBase; options: Option[] }) {
+  const option = bestOption(options)
+  const slow = slowOption(options, option)
+  return (
+    <>
+      {option ? <Recommended item={item} option={option} /> : <p className="best">Nothing we can count on to sell in a day for a profit.</p>}
+      {slow && (
+        <p>
+          If you can wait: <Title option={slow} />. Earns <strong>{formatShare(slow.each)}</strong> for each {item.name}. {describeAmount(item, slow)}
+          {describeDemand(slow)}.
+        </p>
+      )}
+    </>
+  )
+}
+
+function Recommended({ item, option }: { item: ItemBase; option: Option }) {
   return (
     <>
       <p className="best">
@@ -101,7 +116,7 @@ function describeAmount(item: ItemBase, option: Option): string {
 }
 
 function describeSale(option: Option): string {
-  return option.vendor ? 'Vendors buy any number' : describeSales(option)
+  return option.vendor ? 'Vendors buy any number' : describeDemand(option)
 }
 
 interface ProfessionsProps {
@@ -180,23 +195,38 @@ function describeUses(uses: number): string {
 function OptionList({ item, options }: { item: ItemBase; options: Option[] }) {
   const [all, setAll] = useState(false)
   const first = firstOptions(options)
+  const shown = all ? options : first
+  const mayNotSell = shown.filter((option) => option.sells === 0)
   return (
     <>
       <p className="note">
-        Every option, most earned for each {item.name} first, with slow sellers lower. The item itself counts as free, and you're assumed to have enough. The auction house's cut is taken off, but
+        Every option, most earned for each {item.name} first. When you have more than sells in a day, go on to the next one. The item itself counts as free, and you're assumed to have enough. The auction house's cut is taken off, but
         not the deposit, which you get back if it sells.
       </p>
-      <ul className="crafts">
-        {(all ? options : first).map((option) => (
-          <OptionRow key={optionKey(option)} item={item} option={option} />
-        ))}
-      </ul>
+      <OptionRows item={item} options={shown.filter((option) => option.sells !== 0)} />
+      {mayNotSell.length > 0 && (
+        <>
+          <h3>May not sell in a day</h3>
+          <OptionRows item={item} options={mayNotSell} />
+        </>
+      )}
       {first.length < options.length && (
         <button type="button" className="more" onClick={() => setAll(!all)}>
           {all ? 'Show fewer' : `Show all ${formatCount(options.length)}`}
         </button>
       )}
     </>
+  )
+}
+
+function OptionRows({ item, options }: { item: ItemBase; options: Option[] }) {
+  if (options.length === 0) return null
+  return (
+    <ul className="crafts">
+      {options.map((option) => (
+        <OptionRow key={optionKey(option)} item={item} option={option} />
+      ))}
+    </ul>
   )
 }
 

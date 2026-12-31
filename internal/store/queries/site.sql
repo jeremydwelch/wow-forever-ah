@@ -187,7 +187,7 @@ ORDER BY r.id, g.item_id;
 -- name: VendorPrices :many
 -- Some items, with what vendors pay for one (0 if they don't buy it) and ask for
 -- one (0 if they don't sell it).
-SELECT id, name, quality, icon_url, vendor_pays,
+SELECT id, name, quality, icon_url, vendor_pays, is_stackable,
        COALESCE(CASE WHEN id = ANY(@vendor_items::integer[])
                      THEN purchase_price / GREATEST(purchase_quantity, 1) END, 0)::bigint AS vendor_price
 FROM catalog.items WHERE id = ANY(@item_ids::integer[]);

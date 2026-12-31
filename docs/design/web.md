@@ -22,15 +22,16 @@ The header has two rows of buttons, faction and ruleset, which together pick the
   The item page also shows it in full, as phones have no hover.
   Random bonus stats aren't in the data, so the tooltip says when they are missing.
 - **"What should I do with this item?"** on the item page recommends the option that earns
-  the most for each one, with slow sellers ranked lower, and lists the rest (`src/components/WhatToDo.tsx`). The ticked
+  the most for each one, of what sells in a day, and lists the rest (`src/components/WhatToDo.tsx`). The ticked
   reagents are in the address (`?have=`), so Back keeps them. Professions you turn off are
   kept in localStorage, for every item.
   - Everything that can be made from the item is listed once, through any number of steps, by
     the way that earns the most.
   - Reagents are listed by how many options need them. Those in no option only show in a
     search: they rarely change anything.
-  - An option with no sales in 14 days is grey, last, and never recommended.
-  - Slow sellers rank lower by the [sales factor](analyzer.md#sales-factor), but show their real profit.
+  - An option with no sales in 14 days is grey, last in its group, and never recommended.
+  - What [may not sell in a day](analyzer.md#sales-a-day) is in a group below. If one earns more than the
+    recommended option, it's mentioned as "If you can wait".
   - It assumes you have enough of the item. Each option says how many it takes and what
     that earns, for the fewest crafts that leave nothing over.
   - Each step's reagents are priced for one craft. A ticked reagent counts as free even if

@@ -18,7 +18,7 @@ const maxOptions = 100
 
 // Options is what to do with an item: sell it, or craft it into something else.
 type Options struct {
-	Options  []Option        `json:"options"`  // most earned first, slow sellers counting for less, and those with only an asking price last
+	Options  []Option        `json:"options"`  // what sells in a day first, then what may not, then losses; most earned first in each
 	More     int             `json:"more"`     // options left out because there are too many
 	Unpriced int             `json:"unpriced"` // more recipes that use the item, but can't be made or sold now
 	Reagents []UsefulReagent `json:"reagents"` // what the recipes need besides the item and vendors don't sell, most used first
@@ -32,14 +32,16 @@ type UsefulReagent struct {
 
 // Option is one thing to do with an item. The item counts as free.
 type Option struct {
-	Each      float64     `json:"each"`      // copper earned per unit of the item, without the deposit; negative is a loss
-	Vendor    bool        `json:"vendor"`    // sold to a vendor, not at auction
-	SalePrice int64       `json:"salePrice"` // per unit of what's sold, before the auction house's cut
-	AfterCut  float64     `json:"afterCut"`  // salePrice less that cut; vendors take none
-	Asking    bool        `json:"asking"`    // nothing sold, so salePrice is only what sellers ask
-	Sold      *int64      `json:"sold"`      // units of what's sold, over 14 finished days; null if not worked out, or for a vendor
-	Slow      bool        `json:"slow"`      // sells few a day, so it's ranked lower
-	Crafts    []CraftStep `json:"crafts"`    // in order; empty to sell the item itself
+	Each       float64     `json:"each"`       // copper earned per unit of the item, without the deposit; negative is a loss
+	Vendor     bool        `json:"vendor"`     // sold to a vendor, not at auction
+	SalePrice  int64       `json:"salePrice"`  // per unit of what's sold, before the auction house's cut
+	AfterCut   float64     `json:"afterCut"`   // salePrice less that cut; vendors take none
+	Asking     bool        `json:"asking"`     // nothing sold, so salePrice is only what sellers ask
+	Sells      *int64      `json:"sells"`      // units of what's sold that one seller can expect to sell in a day; 0 if maybe none, null for a vendor or if there are too few days to say
+	Confidence string      `json:"confidence"` // in sells: "high" or "medium"
+	SoldDays   int         `json:"soldDays"`   // days any sold for salePrice or more
+	SalesDays  int         `json:"salesDays"`  // out of this many
+	Crafts     []CraftStep `json:"crafts"`     // in order; empty to sell the item itself
 }
 
 // CraftStep is one recipe of an option, for one craft.
@@ -177,7 +179,7 @@ func (d optionData) itemIDs(itemID int32) []int32 {
 func (d optionData) trades(markets map[int32]ItemMarket) map[int32]analysis.Trade {
 	out := make(map[int32]analysis.Trade, len(d.items))
 	for id, m := range markets {
-		out[id] = analysis.Trade{Product: analysis.Product{Worth: m.Worth, Lowest: m.Low, UnitsSold: m.UnitsSold}, Ladder: m.Ladder}
+		out[id] = analysis.Trade{Product: analysis.Product{Worth: m.Worth, Lowest: m.Low, Buyers: m.Buyers, SalesDays: m.SalesDays}, Ladder: m.Ladder}
 	}
 	for id, i := range d.items {
 		t := out[id]
@@ -233,11 +235,20 @@ func (d optionData) options(itemID int32, found []analysis.Option) []Option {
 	out := make([]Option, len(found))
 	for i, o := range found {
 		out[i] = Option{
-			Each: math.Round(o.Each*100) / 100, Vendor: o.Vendor, SalePrice: o.SalePrice, AfterCut: o.AfterCut, Asking: o.Asking, Sold: o.UnitsSold, Slow: o.SellsSlowly(),
-			Crafts: d.steps(itemID, o.Crafts),
+			Each: math.Round(o.Each*100) / 100, Vendor: o.Vendor, SalePrice: o.SalePrice, AfterCut: o.AfterCut, Asking: o.Asking,
+			Confidence: confidence(d.stackable(o.Sells(itemID))), Crafts: d.steps(itemID, o.Crafts),
+		}
+		if o.Demand != nil {
+			out[i].Sells, out[i].SoldDays, out[i].SalesDays = &o.Demand.Units, o.Demand.SoldDays, o.Demand.OutOf
 		}
 	}
 	return out
+}
+
+// stackable is also true for an item the catalog doesn't have, as in MarketDays.
+func (d optionData) stackable(id int32) bool {
+	i, ok := d.items[id]
+	return !ok || i.IsStackable
 }
 
 // steps describes an option's crafts, the first of which uses the item.

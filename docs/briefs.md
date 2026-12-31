@@ -149,9 +149,7 @@ Written 2026-12-30.
   confidence, not what the chance is for a quantity, so visitors don't have to say how many
   they have.
 - **Built:** saved for each item (`derived.market_values`) and craft (`derived.craft_profits`), and
-  used on the crafting page.
-- **Item page:** the same number and group for each option. Then delete the
-  [sales factor](design/analyzer.md#sales-factor).
+  used on the crafting page and in "What should I do with this item?".
 - **Relists:** first measure on production how much of `sold_units` is `relisted_units`, for
   gear and for commodities. Leaving them out
   [cost more real sales than it saved](sales-inference.md#known-limits) in a made-up market.

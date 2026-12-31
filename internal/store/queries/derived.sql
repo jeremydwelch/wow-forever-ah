@@ -137,7 +137,7 @@ SELECT item_id, observed_at, low, ladder_price, ladder_units FROM derived.item_n
 WHERE house_key = @house_key AND variant_key = '' AND item_id = ANY(@item_ids::integer[]);
 
 -- name: PlainWorth :many
-SELECT item_id, sale_median, units_sold, sales_days, buyer_prices, buyer_units, buyer_days FROM derived.market_values
+SELECT item_id, sale_median, sales_days, buyer_prices, buyer_units, buyer_days FROM derived.market_values
 WHERE house_key = @house_key AND variant_key = '' AND item_id = ANY(@item_ids::integer[]);
 
 -- name: DeleteCraftProfits :exec
