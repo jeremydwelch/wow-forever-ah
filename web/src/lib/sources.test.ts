@@ -5,7 +5,7 @@ import { describeBest, waysToGet } from './sources'
 const recipe = (cost: number, makes = 1): Source => ({
   recipeId: cost, profession: 'Tailoring', makes, varies: false, cost, reagents: [], cooldown: null, skill: null, learnFrom: [],
 })
-const sources = (recipes: Source[], vendorPrice: number | null = null) => ({ recipes, vendorPrice, unpriced: 0 })
+const sources = (recipes: Source[], vendorPrice: number | null = null) => ({ recipes, vendorPrice, unpriced: 0, drops: { from: [], more: 0 } })
 
 test.each([
   ['making is cheaper', sources([recipe(40)]), 47, ['craft', 'auction'], 'Make it, and save 7c'],

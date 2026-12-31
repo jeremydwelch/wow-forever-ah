@@ -11,9 +11,10 @@ import (
 
 // Sources is how to get an item, other than buying it at auction.
 type Sources struct {
-	VendorPrice *int64   `json:"vendorPrice"` // for one; null if vendors don't sell it
-	Recipes     []Source `json:"recipes"`     // cheapest per unit first
-	Unpriced    int      `json:"unpriced"`    // more recipes, with a reagent that can't be bought now
+	VendorPrice *int64            `json:"vendorPrice"` // for one; null if vendors don't sell it
+	Recipes     []Source          `json:"recipes"`     // cheapest per unit first
+	Unpriced    int               `json:"unpriced"`    // more recipes, with a reagent that can't be bought now
+	Drops       catalog.ItemDrops `json:"drops"`       // what it's looted from, as players recorded it
 }
 
 // Source is a recipe that makes the item, and what one craft costs.
@@ -51,7 +52,11 @@ func (s *Site) Sources(ctx context.Context, houseID, itemID int32) (*Sources, er
 	if err != nil {
 		return nil, err
 	}
-	return &Sources{VendorPrice: nonZero(vendor), Recipes: recipes, Unpriced: len(rows) - len(recipes)}, nil
+	drops, err := catalog.DropsOf(itemID)
+	if err != nil {
+		return nil, err
+	}
+	return &Sources{VendorPrice: nonZero(vendor), Recipes: recipes, Unpriced: len(rows) - len(recipes), Drops: drops}, nil
 }
 
 // sources prices recipes, leaving out those with a reagent that can't be bought now.

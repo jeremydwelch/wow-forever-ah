@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { getSources } from '../api/client'
-import type { ItemDetail, Source } from '../api/types'
+import type { ItemDetail, Source, Sources } from '../api/types'
+import { describeChance, describeDrop } from '../lib/drops'
 import { formatCount, formatEvery, formatMoney } from '../lib/format'
 import { describeLearnFrom } from '../lib/learn'
 import { describeSkill } from '../lib/skill'
@@ -10,7 +11,7 @@ import { describeBest, waysToGet, whereToBuy, type Way } from '../lib/sources'
 import { ItemName } from './ItemName'
 import { LearnFrom } from './LearnFrom'
 
-// Whether to buy an item or make it. Hidden if buying it at auction is the only way.
+// Whether to buy an item, make it or loot it. Hidden if buying it at auction is the only way.
 export function HowToGet({ item }: { item: ItemDetail }) {
   const { houseId = '' } = useParams()
   const { data, error } = useQuery({
@@ -19,7 +20,7 @@ export function HowToGet({ item }: { item: ItemDetail }) {
   })
 
   if (error) return <p role="alert">How to get this item didn't load. Try again in a minute.</p>
-  if (!data || (data.vendorPrice === null && data.recipes.length + data.unpriced === 0)) return null
+  if (!data || (data.vendorPrice === null && data.recipes.length + data.unpriced + data.drops.from.length === 0)) return null
   // Making it gives one without bonus stats, so that's the price to compare with.
   const ways = waysToGet(data, item.variants.find((v) => v.key === '')?.low ?? null)
   return (
@@ -32,6 +33,11 @@ export function HowToGet({ item }: { item: ItemDetail }) {
             <WayToGet way={way} />
           </li>
         ))}
+        {data.drops.from.length > 0 && (
+          <li>
+            <Drops drops={data.drops} />
+          </li>
+        )}
       </ul>
       {data.unpriced > 0 && (
         <p className="note">
@@ -80,6 +86,27 @@ function Recipe({ recipe, each }: { recipe: Source; each: number }) {
         </Line>
       ))}
       <LearnFrom sources={recipe.learnFrom} />
+    </>
+  )
+}
+
+// The best places players recorded looting it. The counts are small, so how often is rough.
+function Drops({ drops }: { drops: Sources['drops'] }) {
+  return (
+    <>
+      <div className="line">
+        <div>
+          <strong>Loot it</strong>
+          <span className="note">How often each had it, as players recorded</span>
+        </div>
+      </div>
+      {drops.from.map((drop) => (
+        <div key={describeDrop(drop)} className="line">
+          <div>{describeDrop(drop)}</div>
+          <span>{describeChance(drop)}</span>
+        </div>
+      ))}
+      {drops.more > 0 && <p className="note">{formatCount(drops.more)} more {drops.more === 1 ? 'place is' : 'places are'} left out.</p>}
     </>
   )
 }

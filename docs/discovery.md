@@ -120,7 +120,19 @@ Checked 2026-12-30, on every recipe.
   - **Mobs and bosses:** all 82 bosses have a dungeon. A mob's zone comes from where it was looted or fought; 516 of the 520 NPCs have one. A container, such as a lockbox, has none.
   - **Quests:** the zone is where the NPC who gives the quest stands, or else who takes it, or else the quest's own zone. 93 of the 139 have one; most of the rest are Camping and profession quests.
   - **Side** is the NPC's, or the quest giver's. EG Link knows it for 252 of the 520 NPCs and 42 of the 139 quests. The site leaves out the other side's places, so one with no side shows for both.
-- **Not in it:** drop rates, coordinates, and drops that only Forever Drop Tables has.
+- **Not in it:** coordinates, and drops that only Forever Drop Tables has. How often a recipe drops is [with the item](#what-drops-an-item-2026-12-31).
+
+## What drops an item (2026-12-31)
+- **The file:** `internal/catalog/item_drops.json` lists what 3,846 items were looted from, made from [EG Link](#game-data-sources-2026-12-31)'s `loot` dataset. An item that's missing is not known.
+- **Sources:** a mob's corpse, a mob skinned, mined or pick-pocketed, a node or chest, a container such as a clam, fishing in a zone, and a dungeon boss's rolls. 2,240 places: 1,755 NPCs, 227 bosses, 169 nodes and chests, 72 containers, 17 fishing zones. 2,098 have a zone, named [as for recipes](#where-recipes-come-from-2026-12-31).
+- **How often** is `seen` / `looted`: the loots that had the item, of the loots recorded. Counts are added up across client builds, solo and group loots, and skill ranks.
+  - It's per loot, not per kill: a corpse with nothing on it isn't counted, so it reads high for mobs that are often empty.
+  - In a group, an item that went to a roll isn't in the loot window, so uncommon gear from dungeon mobs reads low.
+  - For a boss, `looted` is the kills where the item would have gone to a roll: those at a loot threshold at or under its quality. The boss's corpse is left out when its rolls list the item.
+- **It's thin.** A source's loots have a median of 5. Only 1,244 items have a source with 20 or more, which is where the site shows a percentage; under that it shows the counts.
+- **Each item keeps 5 sources:** those with 20 loots or more first, by how often, then the rest by times seen. `more` counts the 9,396 left out.
+- **Left out:** quest items; loot under a Legacy talent (Bountiful Harvest, Luremaster), which changes what drops; 44 sources with no English name.
+- **Fishing** has 17 zones, so it says little yet about where to fish.
 
 ## Blizzard Developer API terms (read 2026-12-15)
 Source: [Blizzard Developer API Terms of Use](https://www.blizzard.com/en-us/legal/a2989b50-5f16-43b1-abec-2ae17cc09dd6/blizzard-developer-api-terms-of-use), "Last updated October 1, 2019" (newest found). Section letters are inferred from the page's list order. This is a reading of the text, not legal advice and not an official Blizzard ruling.
