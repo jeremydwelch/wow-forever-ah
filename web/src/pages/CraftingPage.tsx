@@ -5,6 +5,7 @@ import { getCrafts, getProfessions } from '../api/client'
 import type { Craft, Profession } from '../api/types'
 import { ItemIcon } from '../components/ItemIcon'
 import { ItemName } from '../components/ItemName'
+import { LearnFrom } from '../components/LearnFrom'
 import { capitalize, formatAge, formatCount, formatEvery, formatMoney } from '../lib/format'
 import { describeDemand } from '../lib/sales'
 import { describeLearnFrom } from '../lib/learn'
@@ -41,7 +42,10 @@ function Method() {
           The skill a recipe needs is what the item or trainer that teaches it asks. "About" marks a guess from when the recipe
           turns yellow, for trainers nobody has recorded yet. It can be 25 off or more.
         </li>
-        <li>Where a recipe comes from is what players have recorded so far. Nothing is shown for one nobody has seen.</li>
+        <li>
+          Where a recipe comes from is what players have recorded so far. Nothing is shown for one nobody has seen. Open a recipe for
+          who to go to: the other side's trainers and vendors are left out, and a zone is where they were seen most.
+        </li>
         <li>For 30 recipes that use an enchanting essence, the game's data doesn't say how many, so their cost is too low.</li>
       </ul>
     </details>
@@ -224,6 +228,7 @@ function Breakdown({ houseId, query, craft }: RecipeProps) {
         </tbody>
       </table>
       <p className="note">{describeSupply(craft.profitable)}</p>
+      <LearnFrom sources={craft.learnFrom} />
       {craft.cooldown?.shared && (
         <p className="note">Most transmutes share a cooldown: after one, the others have to wait too. So don't add up their profits.</p>
       )}

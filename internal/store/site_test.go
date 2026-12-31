@@ -239,7 +239,7 @@ func TestCrafts(t *testing.T) {
 		`{"id":2589,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"units":2,"vendorUnits":0,"cost":50}],"cooldown":null,"skill":null,"learnFrom":[]},`+
 		`{"recipeId":9840,"product":{"id":501,"name":"Bomb","quality":"COMMON","iconUrl":null},"makes":2,"varies":true,`+
 		`"salePrice":100,"asking":true,"cost":20,"profit":170,"profitable":9,"sells":null,"confidence":"high","soldDays":0,"salesDays":0,"perDay":null,"reagents":[`+
-		`{"id":2589,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"units":1,"vendorUnits":0,"cost":20}],"cooldown":{"minutes":2820,"shared":true},"skill":{"level":275,"estimated":false},"learnFrom":[{"kind":"vendor"}]}]}`)
+		`{"id":2589,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"units":1,"vendorUnits":0,"cost":20}],"cooldown":{"minutes":2820,"shared":true},"skill":{"level":275,"estimated":false},"learnFrom":[{"kind":"vendor","places":[{"name":"Alchemist Pestlezugg","zone":"Tanaris"}]}]}]}`)
 
 	if _, err := site.Crafts(t.Context(), 999, 1); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("unknown house: got %v, want ErrNotFound", err)

@@ -1,5 +1,7 @@
 // Which auction house is which. Blizzard's API doesn't say, so the owner's table is kept here.
 
+import type { Side } from '../api/types'
+
 const KEY = 'house'
 const DEFAULT_HOUSE = 114 // Normal, Horde
 
@@ -29,6 +31,12 @@ export function houseId({ faction, ruleset }: Choice): number {
 // Undefined for a house that isn't in the table, such as a mistyped address.
 export function houseChoice(id: number): Choice | undefined {
   return RULESETS.flatMap((ruleset) => FACTIONS.map((faction) => ({ faction, ruleset }))).find((c) => houseId(c) === id)
+}
+
+// The side a house's players are on. Undefined for Blackwater, where both sides trade.
+export function houseSide(id: number): Side | undefined {
+  const faction = houseChoice(id)?.faction
+  return faction === 'Blackwater' ? undefined : faction
 }
 
 export function savedHouse(): number {

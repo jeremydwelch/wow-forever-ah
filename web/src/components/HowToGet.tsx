@@ -8,6 +8,7 @@ import { describeLearnFrom } from '../lib/learn'
 import { describeSkill } from '../lib/skill'
 import { describeBest, waysToGet, whereToBuy, type Way } from '../lib/sources'
 import { ItemName } from './ItemName'
+import { LearnFrom } from './LearnFrom'
 
 // Whether to buy an item or make it. Hidden if buying it at auction is the only way.
 export function HowToGet({ item }: { item: ItemDetail }) {
@@ -78,6 +79,7 @@ function Recipe({ recipe, each }: { recipe: Source; each: number }) {
           <span className="note">{whereToBuy(reagent)}</span>
         </Line>
       ))}
+      <LearnFrom sources={recipe.learnFrom} />
     </>
   )
 }
