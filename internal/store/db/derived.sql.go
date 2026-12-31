@@ -318,34 +318,37 @@ func (q *Queries) MarkHours(ctx context.Context, arg MarkHoursParams) (int64, er
 
 const marketDays = `-- name: MarketDays :many
 SELECT i.day, i.item_id, i.variant_key, i.low, i.hours_listed, i.sold_units, i.sold_prices, i.sold_at_price,
-       COALESCE(c.is_stackable, true)::boolean AS stackable
+       i.sold_sure_units, i.relisted_units, COALESCE(c.is_stackable, true)::boolean AS stackable
 FROM derived.item_days i
 LEFT JOIN catalog.items c ON c.id = i.item_id
 WHERE i.house_key = $1
-  AND i.day > (SELECT max(d.day) FROM derived.house_days d WHERE d.house_key = $1) - $2::integer
+  AND i.day BETWEEN $2::date AND $3::date
 `
 
 type MarketDaysParams struct {
 	HouseKey int16
-	Days     int32
+	FirstDay pgtype.Date
+	LastDay  pgtype.Date
 }
 
 type MarketDaysRow struct {
-	Day         pgtype.Date
-	ItemID      int32
-	VariantKey  string
-	Low         *int64
-	HoursListed int16
-	SoldUnits   *int64
-	SoldPrices  []int64
-	SoldAtPrice []int64
-	Stackable   bool
+	Day           pgtype.Date
+	ItemID        int32
+	VariantKey    string
+	Low           *int64
+	HoursListed   int16
+	SoldUnits     *int64
+	SoldPrices    []int64
+	SoldAtPrice   []int64
+	SoldSureUnits *int64
+	RelistedUnits *int64
+	Stackable     bool
 }
 
-// A house's items on its last finished days. An item the catalog doesn't have yet
+// A house's items on the days from one to another. An item the catalog doesn't have yet
 // counts as stackable, which asks for more days with sales.
 func (q *Queries) MarketDays(ctx context.Context, arg MarketDaysParams) ([]MarketDaysRow, error) {
-	rows, err := q.db.Query(ctx, marketDays, arg.HouseKey, arg.Days)
+	rows, err := q.db.Query(ctx, marketDays, arg.HouseKey, arg.FirstDay, arg.LastDay)
 	if err != nil {
 		return nil, err
 	}
@@ -362,6 +365,8 @@ func (q *Queries) MarketDays(ctx context.Context, arg MarketDaysParams) ([]Marke
 			&i.SoldUnits,
 			&i.SoldPrices,
 			&i.SoldAtPrice,
+			&i.SoldSureUnits,
+			&i.RelistedUnits,
 			&i.Stackable,
 		); err != nil {
 			return nil, err

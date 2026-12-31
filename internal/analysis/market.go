@@ -11,6 +11,8 @@ type MarketDay struct {
 	Listed    bool
 	SalesDone bool   // whether sales were worked out; days analyzed by version 1 have none
 	Sold      []Step // units sold at each price
+	Sure      int64  // units sold for sure: a commodity listing shrank
+	Relisted  int64  // of the units sold, those that may be relists
 }
 
 // MarketValue sums up an item's last MarketDays days.

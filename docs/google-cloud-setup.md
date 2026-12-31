@@ -262,6 +262,15 @@ gcloud beta run domain-mappings describe --domain auctions.juiceboxapps.com \
   `gcloud run jobs execute analyzer --region "$REGION" --args=-reprocess-from=2027-01-01,-house=114 --wait`.
   It only marks the days. The hourly runs do the work, and log `hours_left` and
   `days_left`. If it fails with "another run is in progress", try again later.
+- **Backtest [sales a day](design/analyzer.md#backtest):** start it 5 to 15 minutes after the
+  scraper, so it's done before the next scrape. If it's still running when the hourly
+  analyzer starts, that run is skipped and the next one catches up.
+
+  ```sh
+  gcloud run jobs execute analyzer --region "$REGION" --args=-backtest,-house=114 --wait
+  gcloud logging read 'resource.labels.job_name="analyzer" AND jsonPayload.backtest:*' \
+    --limit 1 --format='json(jsonPayload.backtest)'
+  ```
 - **Change infrastructure:** open a pull request that edits
   `deploy/terraform/prod`, read the plan on the run's summary page, merge,
   approve. Never run `terraform apply` on `prod` by hand.

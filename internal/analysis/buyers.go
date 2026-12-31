@@ -13,8 +13,8 @@ const (
 	mediumPercent = 60
 )
 
-// minSalesDays is how many days it takes to say what sells on most of them.
-const minSalesDays = 7
+// MinSalesDays is how many days it takes to say what sells on most of them.
+const MinSalesDays = 7
 
 // Buyers is how many units were bought for a price or more. Whoever paid that
 // much would have bought a listing at that price first.
@@ -39,24 +39,31 @@ type Demand struct {
 // Demand returns what one seller can expect to sell in a day at SalePrice. False
 // means there are too few days of sales to say.
 func (p Product) Demand() (Demand, bool) {
-	if p.SalesDays < minSalesDays {
+	if p.SalesDays < MinSalesDays {
 		return Demand{}, false
 	}
-	d := Demand{OutOf: p.SalesDays}
+	b := p.buyers()
+	d := Demand{Units: b.Units, SoldDays: b.Days, OutOf: p.SalesDays}
+	if d.Units > 0 {
+		d.Units = max(1, d.Units*sellerShare/100)
+	}
+	return d, true
+}
+
+// buyers returns everyone who buys at SalePrice, or none if it's an asking price.
+func (p Product) buyers() Buyers {
+	var out Buyers
 	price, asking, ok := p.SalePrice()
 	if asking || !ok {
-		return d, true
+		return out
 	}
 	for _, b := range p.Buyers { // the last one at the price or more has the most units
 		if b.Price < price {
 			break
 		}
-		d.Units, d.SoldDays = b.Units, b.Days
+		out = b
 	}
-	if d.Units > 0 {
-		d.Units = max(1, d.Units*sellerShare/100)
-	}
-	return d, true
+	return out
 }
 
 // buyersOf returns an item's buyers at worth and at lower prices, highest price
@@ -64,14 +71,10 @@ func (p Product) Demand() (Demand, bool) {
 // can be up to a tenth too low, never too high. salesDays counts the house's days,
 // also those without this item. Nil if they're too few.
 func buyersOf(days []MarketDay, worth int64, salesDays int, stackable bool) []Buyers {
-	if salesDays < minSalesDays {
+	if salesDays < MinSalesDays {
 		return nil
 	}
-	percent := mediumPercent
-	if stackable {
-		percent = highPercent
-	}
-	enough := int(divUp(int64(salesDays*percent), 100))
+	enough := enoughDays(salesDays, stackable)
 
 	byPrice := map[int64]map[int]int64{} // units by price and day
 	for i, d := range days {
@@ -95,6 +98,15 @@ func buyersOf(days []MarketDay, worth int64, salesDays int, stackable bool) []Bu
 		}
 	}
 	return out
+}
+
+// enoughDays is how many of the days must reach a number of units to count on it.
+func enoughDays(salesDays int, stackable bool) int {
+	percent := mediumPercent
+	if stackable {
+		percent = highPercent
+	}
+	return int(divUp(int64(salesDays*percent), 100))
 }
 
 func buyersAt(price int64, sold []int64, enough int) Buyers {

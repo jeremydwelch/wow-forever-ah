@@ -3,6 +3,9 @@ package analyzer
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
+	"time"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/analysis"
 )
@@ -15,7 +18,12 @@ func (r *run) marketValues(ctx context.Context, houses []int16) error {
 		return fmt.Errorf("finding old market values: %w", err)
 	}
 	return r.eachHouse(ctx, stale, func(ctx context.Context, key int16) error {
-		market, err := r.derived.MarketDays(ctx, key)
+		built, err := r.derived.BuiltDays(ctx, key)
+		if err != nil {
+			return fmt.Errorf("finding built days: %w", err)
+		}
+		last := slices.MaxFunc(slices.Collect(maps.Keys(built)), time.Time.Compare) // a stale house has one
+		market, err := r.derived.MarketDays(ctx, key, last, analysis.MarketDays)
 		if err != nil {
 			return fmt.Errorf("reading days for market values: %w", err)
 		}

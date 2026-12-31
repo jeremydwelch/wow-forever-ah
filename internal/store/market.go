@@ -17,16 +17,16 @@ func (d *Derived) StaleMarketValues(ctx context.Context, houseKeys []int16) ([]i
 	return d.q.StaleMarketValues(ctx, houseKeys)
 }
 
-// Market is one house's last analysis.MarketDays finished days.
+// Market is some days of one house.
 type Market struct {
 	Days      map[analysis.Key][]analysis.MarketDay // days an item has no row for are left out
 	Stackable map[int32]bool                        // by item
 	SalesDays int                                   // days with sales worked out
 }
 
-// MarketDays returns what every item did on a house's last finished days.
-func (d *Derived) MarketDays(ctx context.Context, houseKey int16) (*Market, error) {
-	rows, err := d.q.MarketDays(ctx, db.MarketDaysParams{HouseKey: houseKey, Days: analysis.MarketDays})
+// MarketDays returns what every item did in a house on a number of days, up to last.
+func (d *Derived) MarketDays(ctx context.Context, houseKey int16, last time.Time, days int) (*Market, error) {
+	rows, err := d.q.MarketDays(ctx, db.MarketDaysParams{HouseKey: houseKey, FirstDay: dateOf(last.AddDate(0, 0, 1-days)), LastDay: dateOf(last)})
 	if err != nil {
 		return nil, err
 	}
@@ -35,6 +35,12 @@ func (d *Derived) MarketDays(ctx context.Context, houseKey int16) (*Market, erro
 	for _, r := range rows {
 		k := analysis.Key{ItemID: r.ItemID, Variant: r.VariantKey}
 		day := analysis.MarketDay{Low: r.Low, Listed: r.HoursListed > 0, SalesDone: r.SoldUnits != nil}
+		if r.SoldSureUnits != nil {
+			day.Sure = *r.SoldSureUnits
+		}
+		if r.RelistedUnits != nil {
+			day.Relisted = *r.RelistedUnits
+		}
 		for i, price := range r.SoldPrices { // the table checks that both arrays are as long
 			day.Sold = append(day.Sold, analysis.Step{Price: price, Units: r.SoldAtPrice[i]})
 		}

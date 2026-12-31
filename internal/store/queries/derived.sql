@@ -90,14 +90,14 @@ HAVING m.computed_at IS NULL OR m.computed_at < max(d.built_at)
 ORDER BY d.house_key;
 
 -- name: MarketDays :many
--- A house's items on its last finished days. An item the catalog doesn't have yet
+-- A house's items on the days from one to another. An item the catalog doesn't have yet
 -- counts as stackable, which asks for more days with sales.
 SELECT i.day, i.item_id, i.variant_key, i.low, i.hours_listed, i.sold_units, i.sold_prices, i.sold_at_price,
-       COALESCE(c.is_stackable, true)::boolean AS stackable
+       i.sold_sure_units, i.relisted_units, COALESCE(c.is_stackable, true)::boolean AS stackable
 FROM derived.item_days i
 LEFT JOIN catalog.items c ON c.id = i.item_id
 WHERE i.house_key = @house_key
-  AND i.day > (SELECT max(d.day) FROM derived.house_days d WHERE d.house_key = @house_key) - @days::integer;
+  AND i.day BETWEEN @first_day::date AND @last_day::date;
 
 -- name: DeleteMarketValues :exec
 DELETE FROM derived.market_values WHERE house_key = $1;

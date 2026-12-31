@@ -18,7 +18,7 @@ Do first. [Brief](docs/briefs.md#crafting-profit), which the last task in this f
 
 [Brief](docs/briefs.md#sell-odds).
 
-- backtest: how often the promised units sold, and one seller's share, about 2027-01-20
+- analysis: set one seller's share from the backtest, and correct for relists if they're common (after the owner runs it)
 
 ### Depth pricing
 
