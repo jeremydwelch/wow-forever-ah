@@ -66,12 +66,14 @@ type ItemSummary struct {
 // ItemDetail is everything on an item's page.
 type ItemDetail struct {
 	ItemBase
-	ItemClass     string    `json:"itemClass"`
-	ItemLevel     int16     `json:"itemLevel"`
-	RequiredLevel int16     `json:"requiredLevel"`
-	UpdatedAt     time.Time `json:"updatedAt"`
-	HistoryStep   string    `json:"historyStep"` // "hour" for commodities, "day" for gear
-	Variants      []Variant `json:"variants"`    // cheapest first
+	ItemClass     string     `json:"itemClass"`
+	ItemLevel     int16      `json:"itemLevel"`
+	RequiredLevel int16      `json:"requiredLevel"`
+	VendorPays    int64      `json:"vendorPays"` // for one; 0 if vendors don't buy it
+	UsedIn        []ItemBase `json:"usedIn"`     // what recipes make from it; only for weapons and armor
+	UpdatedAt     time.Time  `json:"updatedAt"`
+	HistoryStep   string     `json:"historyStep"` // "hour" for commodities, "day" for gear
+	Variants      []Variant  `json:"variants"`    // cheapest first
 }
 
 // Variant is an item with one set of bonus stats.
@@ -227,6 +229,10 @@ func (s *Site) Item(ctx context.Context, houseID, itemID int32) (*ItemDetail, er
 	if err != nil {
 		return nil, notFound(err)
 	}
+	usedIn, err := s.usedIn(ctx, itemID)
+	if err != nil {
+		return nil, err
+	}
 	now, err := s.q.ItemVariantsNow(ctx, db.ItemVariantsNowParams{ItemID: itemID, HouseKey: house})
 	if err != nil {
 		return nil, err
@@ -250,8 +256,19 @@ func (s *Site) Item(ctx context.Context, houseID, itemID int32) (*ItemDetail, er
 	return &ItemDetail{
 		ItemBase:  ItemBase{ID: item.ID, Name: item.Name, Quality: item.Quality, IconURL: item.IconUrl},
 		ItemClass: item.ItemClass, ItemLevel: item.ItemLevel, RequiredLevel: item.RequiredLevel,
+		VendorPays: item.VendorPays, UsedIn: usedIn,
 		UpdatedAt: updated, HistoryStep: step, Variants: variants(now, history, worth, sales),
 	}, nil
+}
+
+// usedIn returns what recipes make from an item, if it's a weapon or armor.
+func (s *Site) usedIn(ctx context.Context, itemID int32) ([]ItemBase, error) {
+	rows, err := s.q.GearUsedIn(ctx, itemID)
+	out := make([]ItemBase, len(rows))
+	for i, r := range rows {
+		out[i] = ItemBase{ID: r.ID, Name: r.Name, Quality: r.Quality, IconURL: r.IconUrl}
+	}
+	return out, err
 }
 
 // Tooltip returns an item's tooltip.

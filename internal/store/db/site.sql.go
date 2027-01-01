@@ -117,6 +117,50 @@ func (q *Queries) FlipCandidates(ctx context.Context, houseKey int16) ([]FlipCan
 	return items, nil
 }
 
+const gearUsedIn = `-- name: GearUsedIn :many
+SELECT DISTINCT p.id, p.name, p.quality, p.icon_url
+FROM catalog.items i
+JOIN catalog.recipe_reagents g ON g.item_id = i.id
+JOIN catalog.recipes r ON r.id = g.recipe_id
+JOIN catalog.items p ON p.id = r.crafted_item_id
+WHERE i.id = $1 AND i.item_class_id IN (2, 4)
+ORDER BY p.name, p.id
+`
+
+type GearUsedInRow struct {
+	ID      int32
+	Name    string
+	Quality string
+	IconUrl *string
+}
+
+// What recipes make from a weapon or armor (classes 2 and 4). Nothing for other
+// items: cloth is in hundreds of recipes, and its page doesn't list them this way.
+func (q *Queries) GearUsedIn(ctx context.Context, itemID int32) ([]GearUsedInRow, error) {
+	rows, err := q.db.Query(ctx, gearUsedIn, itemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GearUsedInRow
+	for rows.Next() {
+		var i GearUsedInRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Quality,
+			&i.IconUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const houseFaction = `-- name: HouseFaction :one
 SELECT COALESCE(faction, '')::text AS faction FROM raw.houses WHERE house_key = $1
 `
@@ -800,7 +844,7 @@ func (q *Queries) SiteHouses(ctx context.Context, region string) ([]SiteHousesRo
 }
 
 const siteItem = `-- name: SiteItem :one
-SELECT id, name, quality, icon_url, item_class, item_level, required_level
+SELECT id, name, quality, icon_url, item_class, item_level, required_level, vendor_pays
 FROM catalog.items WHERE id = $1
 `
 
@@ -812,6 +856,7 @@ type SiteItemRow struct {
 	ItemClass     string
 	ItemLevel     int16
 	RequiredLevel int16
+	VendorPays    int64
 }
 
 func (q *Queries) SiteItem(ctx context.Context, id int32) (SiteItemRow, error) {
@@ -825,6 +870,7 @@ func (q *Queries) SiteItem(ctx context.Context, id int32) (SiteItemRow, error) {
 		&i.ItemClass,
 		&i.ItemLevel,
 		&i.RequiredLevel,
+		&i.VendorPays,
 	)
 	return i, err
 }

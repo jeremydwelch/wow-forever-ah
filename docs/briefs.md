@@ -17,7 +17,7 @@ Written 2027-01-01, from the owner's requests.
 
 - **Why:** every item gets the same page, so gear shows advice it doesn't need and hides
   what matters.
-- **Templates:** [built](design/web.md), but all three still show the same. What each is to become:
+- **Templates:** [built](design/web.md), and gear shows no "What should I do with this item?". What each is to become:
 
   | Template | Items | What's special |
   |---|---|---|
@@ -25,8 +25,6 @@ Written 2027-01-01, from the owner's requests.
   | Recipe | patterns, plans, formulas | what it makes, where to get it |
   | Material (the default) | everything else | keeps "What should I do with this item?" |
 
-- **Gear, prices:** `vendor_pays` isn't among the page's prices today, so add it when the section
-  goes. If a recipe uses the gear as a reagent, show one "Used in" line.
 - **Gear, how to get it:**
   - Crafted: profession, skill, reagents, trainers, and a link to the item that teaches it, with
     what drops that item. Also list recipes with a reagent that isn't for sale, without a total;

@@ -12,7 +12,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 Item pages by type, in this order ([brief](docs/briefs.md#item-pages-by-type)):
 
-- site: gear pages drop "What should I do with this item?" and show what a vendor pays
 - catalog: rank what drops an item by rate and confidence together
 - catalog: record which item teaches each recipe
 - site: gear's "How do I get it?" shows only crafting, with a link to the recipe's item and what drops it, and drops
