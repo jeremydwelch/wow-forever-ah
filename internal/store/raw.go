@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -353,9 +352,6 @@ func saveSnapshot(ctx context.Context, q *db.Queries, s SnapshotWrite) (int64, e
 	}
 	if _, err := q.InsertListingVersions(ctx, versionRows(s, id)); err != nil {
 		return 0, fmt.Errorf("copying listing versions: %w", err)
-	}
-	if err := q.NotifySnapshotIngested(ctx, strconv.FormatInt(id, 10)); err != nil {
-		return 0, fmt.Errorf("notify: %w", err)
 	}
 	return id, nil
 }

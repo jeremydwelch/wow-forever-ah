@@ -114,7 +114,3 @@ SET valid_to_snapshot = @snapshot_id::bigint, observed_to = @observed_at::timest
 WHERE house_key = @house_key AND kind = @kind
   AND listing_id = ANY(@listing_ids::bigint[])
   AND valid_to_snapshot IS NULL;
-
--- name: NotifySnapshotIngested :exec
--- Delivered when the transaction commits.
-SELECT pg_notify('snapshot_ingested', @payload::text);
