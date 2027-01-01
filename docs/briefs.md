@@ -4,15 +4,6 @@ Context for tasks in [TASKS.md](../TASKS.md) that need more than one line. The P
 that finishes a task deletes its brief. Written 2026-12-24, and from Crafting profit
 down 2026-12-30: check against the code before you start.
 
-## Directory rules
-
-- **Why:** CLAUDE.md loads on every prompt, even rules for areas not being touched.
-- **Do:** move those to a `CLAUDE.md` in `internal/store`, `deploy/terraform`
-  (`web` has one). Keep safety, API terms and workflow at the top. Add what "done"
-  means, and when to stop and ask: production, spending, retention, new
-  dependencies.
-- **Done when:** the top file is shorter and no rule was lost.
-
 ## Cold-start test
 
 - **Why:** trying it is the only way to know the docs work.
@@ -97,7 +88,7 @@ Written 2026-12-30.
 | What vendors sell, with limited stock | reagent costs ([the list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | EG Link (built, for the 55 reagents sold all year in unlimited stock); the addon to check it |
 | What nodes, chests, containers and fishing give | the item page ([built](discovery.md#what-drops-an-item-2026-12-31)); what a clam or lockbox is worth ([built](discovery.md#what-a-container-gives-2026-12-31), with a worth for 5 containers and no lockbox) | EG Link, which is thin on fishing and containers; the owner's own loot |
 | What disenchanting gives | [price bounds](#price-bounds) | the addon, which records each item the owner disenchants (built): [54 groups](discovery.md#game-data-sources-2026-12-31) to fill |
-| Deposits | [flip deals](discovery.md#other) | the addon, whenever the owner posts |
+| Deposits | [flips](discovery.md#other) | known, except at Blackwater and for some gear; the owner notes those by hand for now |
 | Which mobs drop reagents, cloth, meat and gray items | the item page ([built](discovery.md#what-drops-an-item-2026-12-31), for 3,846 items), farming | EG Link's loot, and the owner's own loot over time; rates stay rough |
 | Names of bonuses ("of the Bear"); binding, stack size, item level | item variants; leaving out crafts that can't be sold | the game client's tables |
 

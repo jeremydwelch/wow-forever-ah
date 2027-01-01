@@ -55,6 +55,12 @@ This covers replies, docs, PRs, comments and code.
 - The owner is comfortable with Go, Postgres and Kubernetes but new to frontend:
   explain frontend choices (React, Vite, TS tooling) more than backend ones.
 
+**Done** means: the change does what was asked, `make verify` passes (and `make verify-web`
+for `web/`), the docs and `TASKS.md` match it, and the PR says what wasn't checked.
+
+**Stop and ask the owner** before anything that touches production, raises the Google Cloud
+bill, changes how long data is kept, or adds a dependency.
+
 ## Tracking work
 
 `TASKS.md` lists what to do next: **Tasks** (one PR each) and **Plans**
@@ -69,22 +75,13 @@ their PC. When you're blocked on one, add a line there, under where it can be do
 
 ## Code conventions
 
-- **SQL goes through sqlc** (`internal/store/queries` -> `internal/store/db`,
-  one store file per schema). Don't hand-write pgx query code. Run `make sqlc`
-  after changing queries; CI fails if generated code is stale.
-- **Migrations: goose**, embedded SQL in `migrations/`. `cmd/migrate` also sets
-  role passwords. Don't propose switching migration tools.
-- **PostgreSQL 17, no extensions.** Plain Postgres so any host works.
-- Raw layer (scraper-owned, append-only) stays strictly separate from derived
-  data (analyzer-owned, rebuildable from raw). Each layer has its own schema
-  and role.
+- **SQL and migrations:** read `internal/store/CLAUDE.md` first, wherever the change is.
+  Never hand-write query code: it goes through sqlc.
 - Logs via `slog`. Metrics, for long-running services only, via
   `prometheus/client_golang`.
 - Pinned versions, bump only in their own PR: Go 1.26.12 (go.mod), sqlc
   v1.31.1 and golangci-lint v2.16.0 (Makefile), Terraform 1.17.3 (terraform.yml).
-- **Terraform:** `bootstrap` is applied by hand, `prod` only by the Terraform
-  workflow after approval (`docs/google-cloud-setup.md`). Plans are public:
-  pass secrets only through ephemeral values and `_wo` arguments.
+- **Terraform:** read `deploy/terraform/CLAUDE.md` first. Never apply `prod` by hand.
 
 ## Domain facts (don't re-derive)
 

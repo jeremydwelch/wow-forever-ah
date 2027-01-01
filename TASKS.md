@@ -10,7 +10,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 ### Cleanups
 
-- claude: move area rules into per-directory CLAUDE.md files ([brief](docs/briefs.md#directory-rules))
 - claude: try a cold start and fix what it trips on ([brief](docs/briefs.md#cold-start-test))
 - probe: delete discover, static and watch ([brief](docs/briefs.md#trim-cmdprobe))
 - probe: simplify find and reagents ([brief](docs/briefs.md#simplify-probe-find-and-reagents))
@@ -18,12 +17,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 - store: remove the `snapshot_ingested` notification, which nothing listens to
 - go: share the duplicated `sleep` and integer-narrowing helpers
 - site: use the professions chosen on the item page on the crafting page too ([brief](docs/briefs.md#crafting-profit)); until then, picking one profession is enough
-
-### Game data the API doesn't have
-
-[Brief](docs/briefs.md#game-data-the-api-doesnt-have). What EG Link has is built; the rest waits for the addon's first harvest (below).
-
-- addon: the deposit of each auction the owner posts
 
 ### Waiting
 
