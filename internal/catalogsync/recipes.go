@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
+	"github.com/jeremydwelch/wow-forever-ah/internal/narrow"
 )
 
 // syncRecipesFor walks the recipes unless build had a complete walk within
@@ -128,7 +129,7 @@ func (s *Syncer) syncRecipe(ctx context.Context, tierID int32, category string, 
 // skip decides what a failed fetch or conversion means for the walk: a 404
 // or bad document is logged and skipped (nil), anything else stops it.
 func (s *Syncer) skip(err error, what string, id int64) error {
-	if blizzard.IsNotFound(err) || errors.Is(err, errOutOfRange) {
+	if blizzard.IsNotFound(err) || errors.Is(err, narrow.ErrOutOfRange) {
 		s.log.Warn("skipping", "what", what, "id", id, "err", err)
 		s.sum.RecipesSkipped++
 		return nil

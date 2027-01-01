@@ -13,7 +13,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 - claude: try a cold start and fix what it trips on ([brief](docs/briefs.md#cold-start-test))
 - probe: simplify find and reagents ([brief](docs/briefs.md#simplify-probe-find-and-reagents))
 - scraper: store every ruleset's name and status ([brief](docs/briefs.md#ruleset-names))
-- go: share the duplicated `sleep` and integer-narrowing helpers
 - site: use the professions chosen on the item page on the crafting page too ([brief](docs/briefs.md#crafting-profit)); until then, picking one profession is enough
 
 ### Waiting

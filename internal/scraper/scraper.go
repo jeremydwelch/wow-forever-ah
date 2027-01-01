@@ -12,6 +12,7 @@ import (
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
+	"github.com/jeremydwelch/wow-forever-ah/internal/job"
 	"github.com/jeremydwelch/wow-forever-ah/internal/store"
 )
 
@@ -73,7 +74,7 @@ type Scraper struct {
 // New returns a scraper.
 func New(api API, st Store, cfg Config, log *slog.Logger) *Scraper {
 	cfg = cfg.withDefaults()
-	return &Scraper{api: api, store: st, cfg: cfg, log: log, now: time.Now, sleep: sleep,
+	return &Scraper{api: api, store: st, cfg: cfg, log: log, now: time.Now, sleep: job.Sleep,
 		sem: make(chan struct{}, cfg.Concurrency)}
 }
 
@@ -235,20 +236,4 @@ func (s *Scraper) prunePayloads() error {
 		s.log.Info("pruned payload files", "files", n)
 	}
 	return err
-}
-
-// sleep waits for d (returning at once if d <= 0) and reports whether ctx is
-// still live.
-func sleep(ctx context.Context, d time.Duration) bool {
-	if d <= 0 {
-		return ctx.Err() == nil
-	}
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-t.C:
-		return true
-	case <-ctx.Done():
-		return false
-	}
 }

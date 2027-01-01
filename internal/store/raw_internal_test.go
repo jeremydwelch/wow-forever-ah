@@ -51,24 +51,6 @@ func TestListingFromRow(t *testing.T) {
 	}
 }
 
-func TestToInt16AndToInt32(t *testing.T) {
-	if v, err := toInt16(math.MaxInt16, "x"); err != nil || v != math.MaxInt16 {
-		t.Errorf("toInt16(max) = %d, %v", v, err)
-	}
-	if _, err := toInt16(math.MaxInt16+1, "x"); err == nil {
-		t.Error("toInt16 overflow: want error")
-	}
-	if _, err := toInt16(math.MinInt16-1, "x"); err == nil {
-		t.Error("toInt16 underflow: want error")
-	}
-	if v, err := toInt32(math.MinInt32, "x"); err != nil || v != math.MinInt32 {
-		t.Errorf("toInt32(min) = %d, %v", v, err)
-	}
-	if _, err := toInt32(math.MaxInt32+1, "x"); err == nil {
-		t.Error("toInt32 overflow: want error")
-	}
-}
-
 func TestNilIfEmptyAndNilIfZero(t *testing.T) {
 	if nilIfEmpty("") != nil || *nilIfEmpty("a") != "a" {
 		t.Error("nilIfEmpty")

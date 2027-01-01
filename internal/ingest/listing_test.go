@@ -86,19 +86,6 @@ func TestTimeLeftCode(t *testing.T) {
 	}
 }
 
-func TestToInt32(t *testing.T) {
-	for _, v := range []int64{0, -5, math.MaxInt32, math.MinInt32} {
-		if got, err := toInt32(v, "x"); err != nil || int64(got) != v {
-			t.Errorf("toInt32(%d) = %d, %v", v, got, err)
-		}
-	}
-	for _, v := range []int64{math.MaxInt32 + 1, math.MinInt32 - 1} {
-		if _, err := toInt32(v, "x"); err == nil {
-			t.Errorf("toInt32(%d): want error", v)
-		}
-	}
-}
-
 func TestToInt32sKeepsNilAndEmptyApart(t *testing.T) {
 	if got, _ := toInt32s(nil, "x"); got != nil {
 		t.Errorf("nil -> %v", got)

@@ -9,6 +9,7 @@ import (
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 	"github.com/jeremydwelch/wow-forever-ah/internal/catalog"
+	"github.com/jeremydwelch/wow-forever-ah/internal/narrow"
 )
 
 func TestToItem(t *testing.T) {
@@ -37,7 +38,7 @@ func TestToItemOutOfRange(t *testing.T) {
 	d.Level = math.MaxInt16 + 1
 	d.PurchaseQuantity = math.MaxInt32 + 1
 	_, err := toItem(d, forever, "")
-	if !errors.Is(err, errOutOfRange) {
+	if !errors.Is(err, narrow.ErrOutOfRange) {
 		t.Fatalf("err = %v, want out of range", err)
 	}
 	if err.Error() != "level 32768: out of range" {
@@ -55,7 +56,7 @@ func TestToProfessionAndSkillTier(t *testing.T) {
 	if err != nil || st != (catalog.SkillTier{ID: 2942, ProfessionID: 129, Name: "First Aid", MinSkill: 1, MaxSkill: 75, Build: build1}) {
 		t.Errorf("skill tier = %+v, %v", st, err)
 	}
-	if _, err := toSkillTier(&blizzard.SkillTierDoc{MaximumSkillLevel: 1 << 20}, 1); !errors.Is(err, errOutOfRange) {
+	if _, err := toSkillTier(&blizzard.SkillTierDoc{MaximumSkillLevel: 1 << 20}, 1); !errors.Is(err, narrow.ErrOutOfRange) {
 		t.Errorf("err = %v, want out of range", err)
 	}
 }
@@ -99,7 +100,7 @@ func TestCraftedOutOfRange(t *testing.T) {
 	for _, v := range []float64{1e30, 40000} {
 		var c conv
 		crafted(&c, &blizzard.RecipeDoc{CraftedItem: &blizzard.Ref{ID: 7}, CraftedQuantity: blizzard.CraftedQuantity{Value: v}})
-		if !errors.Is(c.err, errOutOfRange) {
+		if !errors.Is(c.err, narrow.ErrOutOfRange) {
 			t.Errorf("value %v: err = %v, want out of range", v, c.err)
 		}
 	}
@@ -118,7 +119,7 @@ func TestReagentsMergesRepeats(t *testing.T) {
 		t.Errorf("got %+v, %v; want %+v", got, c.err, want)
 	}
 	reagents(&c, []blizzard.RecipeReagent{{Reagent: blizzard.Ref{ID: 1}, Quantity: math.MaxInt16}, {Reagent: blizzard.Ref{ID: 1}, Quantity: 1}})
-	if !errors.Is(c.err, errOutOfRange) {
+	if !errors.Is(c.err, narrow.ErrOutOfRange) {
 		t.Errorf("sum past int16: err = %v", c.err)
 	}
 }

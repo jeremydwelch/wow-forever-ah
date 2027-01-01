@@ -2,44 +2,36 @@ package catalogsync
 
 import (
 	"encoding/json"
-	"errors"
-	"fmt"
 	"math"
 	"strings"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 	"github.com/jeremydwelch/wow-forever-ah/internal/catalog"
+	"github.com/jeremydwelch/wow-forever-ah/internal/narrow"
 )
 
 // Conversions from API documents to catalog types. They are pure, and fail
 // only when a number doesn't fit its column.
 
-// errOutOfRange means a document has a number too big for its column: a
-// bad document, skipped rather than retried.
-var errOutOfRange = errors.New("out of range")
-
-// conv narrows API numbers to column types, keeping the first error.
+// conv narrows API numbers to column types, keeping the first error. An error is
+// a bad document (narrow.ErrOutOfRange), skipped rather than retried.
 type conv struct{ err error }
 
 func (c *conv) i16(v int64, field string) int16 {
-	if v < math.MinInt16 || v > math.MaxInt16 {
-		c.fail(field, v)
-		return 0
-	}
-	return int16(v)
+	n, err := narrow.Int16(v, field)
+	c.keep(err)
+	return n
 }
 
 func (c *conv) i32(v int64, field string) int32 {
-	if v < math.MinInt32 || v > math.MaxInt32 {
-		c.fail(field, v)
-		return 0
-	}
-	return int32(v)
+	n, err := narrow.Int32(v, field)
+	c.keep(err)
+	return n
 }
 
-func (c *conv) fail(field string, v int64) {
+func (c *conv) keep(err error) {
 	if c.err == nil {
-		c.err = fmt.Errorf("%s %d: %w", field, v, errOutOfRange)
+		c.err = err
 	}
 }
 
