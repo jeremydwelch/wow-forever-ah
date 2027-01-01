@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strconv"
 	"testing"
 	"time"
 
@@ -166,30 +165,6 @@ func TestSnapshotListingsSkipsOldDays(t *testing.T) {
 	assertSnapshot(t, "30 h", rebuild(t, owner, key, in), []auction.Listing{old, recent})
 	assertSnapshot(t, "31 h", rebuild(t, owner, key, past), []auction.Listing{recent})
 	assertSnapshot(t, "newest", rebuild(t, owner, key, newest), []auction.Listing{old, recent}) // reads what's open, whatever its age
-}
-
-func TestSaveSnapshotNotifiesOnCommit(t *testing.T) {
-	raw, owner, base := newRaw(t)
-	key := houseKey(t, raw, 114, base)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	conn, err := owner.Acquire(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer conn.Release()
-	if _, err := conn.Exec(ctx, "LISTEN snapshot_ingested"); err != nil {
-		t.Fatal(err)
-	}
-	id := ingestSnapshot(t, raw, key, base, []auction.Listing{{ID: 1, ItemID: 2, Quantity: 1, TimeLeft: 1}})
-	n, err := conn.Conn().WaitForNotification(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if n.Payload != strconv.FormatInt(id, 10) {
-		t.Errorf("payload %q, want snapshot id %d", n.Payload, id)
-	}
 }
 
 func TestSaveSnapshotIsAtomic(t *testing.T) {

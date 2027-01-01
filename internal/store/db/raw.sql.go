@@ -325,16 +325,6 @@ func (q *Queries) NewestSnapshotID(ctx context.Context, arg NewestSnapshotIDPara
 	return id, err
 }
 
-const notifySnapshotIngested = `-- name: NotifySnapshotIngested :exec
-SELECT pg_notify('snapshot_ingested', $1::text)
-`
-
-// Delivered when the transaction commits.
-func (q *Queries) NotifySnapshotIngested(ctx context.Context, payload string) error {
-	_, err := q.db.Exec(ctx, notifySnapshotIngested, payload)
-	return err
-}
-
 const openListings = `-- name: OpenListings :many
 SELECT listing_id, item_id, bonus_lists, quantity, unit_price, buyout, bid, time_left, extra
 FROM raw.listing_versions
