@@ -66,7 +66,7 @@ wow-forever-ah/
     analyzer/    # the analyzer job: current prices, hours, days, worth, craft profits (cmd/analyzer)
     httpapi/     # REST handlers, password, the built site
     job/         # startup shared by every command
-    harvest/     # reads the addon's saved file; nothing uses it yet
+    harvest/     # reads the addon's saved file; catalog adds its loot to the drop counts
     money/   config/
     markettest/  # made-up market, for tests only
   migrations/    # goose SQL migrations (embedded; applied by cmd/migrate)

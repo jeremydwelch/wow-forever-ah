@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2027-01-01 | The owner's loot is added to the drop counts when the program starts, not written into `item_drops.json` | The addon's file is a running total, so adding it to a file again at each harvest would count it twice. This way a harvest is one file to commit |
 | 2027-01-01 | The item page has three templates: gear, recipe and material (owner) | Gear can only be sold or disenchanted, so advice on what to do with it says little. Where it comes from matters more ([pages](design/web.md)) |
 | 2027-01-01 | What drops an item is ranked by the rate we can be 99.9% confident it is at least; under 20 loots it still shows counts (owner) | More loots should count for more. A percentage from a few loots looks surer than it is |
 | 2027-01-01 | Materials list gathering and mobs separately (owner). Chests and containers are a third list | They are different ways to farm, and a vein always beats a mob that drops ore now and then |

@@ -137,6 +137,9 @@ Checked 2026-12-30, on every recipe.
 - **Each item keeps its 5 best mobs** (corpses, pick pocket, bosses) **and its 5 best other sources** (nodes, chests, containers, fishing, skinning, mining), in one list. `more` counts the 8,936 left out.
 - **Gathering, mobs or other** is worked out in `internal/catalog/itemdrops.go`. EG Link doesn't say which objects are herbs, so they're a list there: add any new ones.
 - **To make the file again:** in each build's `loot.json`, add up each source's `windows` and its items' `drops`, and its `rolls` for bosses. Count a source's windows even where the item is missing, or rates read too high. Names are from `creature_details.enUS` and `object_details.enUS`, and the client's `DungeonEncounter`, `ItemSparse`, `UiMap` and `Map`. Positions are in `loot.json` and `creatures.json`, whose `combatLog` has those inside dungeons. `encounters.json` says which NPCs are a boss.
+- **The owner's loot** is added when the file is read, from [our addon's file](../addon/README.md): each source an item already lists gets the owner's loots too (`internal/catalog/ownloot.go`). `item_drops.json` stays as made from EG Link, so a new harvest only replaces the addon's file.
+  - A source an item doesn't list stays out. It may be one of those left out, whose counts we don't have.
+  - The order isn't worked out again, and a node with several IDs matches only by the one listed. Neither matters while the owner's loots are few.
 - **Left out:** quest items; loot under a Legacy talent (Bountiful Harvest, Luremaster), which changes what drops; NPCs opened with a spell other than skinning, mining or pick pocket; 26 sources with no English name.
 - **Fishing** has 18 zones, so it says little yet about where to fish.
 
