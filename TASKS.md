@@ -44,7 +44,7 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 
 One [brief](docs/briefs.md#game-data-the-api-doesnt-have) covers all of these. EG Link first, then the addon for what it lacks.
 
-- addon: what each disenchant gives
+- catalog: what each disenchant group gives, from the addon's file (after a harvest with disenchants)
 - addon: the deposit of each auction the owner posts
 - catalog: trainer skills from the addon's file, for the recipes EG Link lacks (after the owner's first harvest)
 - catalog: check EG Link's vendor list against the addon's file (after the owner's first harvest)

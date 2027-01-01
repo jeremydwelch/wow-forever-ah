@@ -26,8 +26,9 @@ By hand, or on Windows without bash: copy the `addon/ForeverHarvest` folder into
 
 - Open a vendor or a profession trainer. That records everything they list, and
   replaces what was recorded for them before.
-- Loot as usual: corpses, skinning, mining, herbs, chests, clams and other containers, and
-  fishing. Each loot adds to a count for that mob, node, container or fishing map.
+- Loot as usual: corpses, skinning, mining, herbs, chests, clams and other containers,
+  disenchanting and fishing. Each loot adds to a count for that mob, node, container,
+  disenchanted item or fishing map.
 - Type `/harvest` to see how many vendors, trainers and kinds of loot are recorded.
 - At a trainer it turns on all three filters (available, unavailable, already known), so
   every recipe is listed.
@@ -58,7 +59,8 @@ character stood in, the client build, the character's faction and how the NPC re
 For loot, by where it came from: how many times it was looted, the coins, and for each
 item how often it was there and how many in all. A corpse has its name; all have the zone
 and map of the last loot. The keys are [EG Link's](../docs/discovery.md#game-data-sources-2026-12-31),
-such as `npc:3099` for a corpse and `npc:3099|spell:8613` for skinning it.
+such as `npc:3099` for a corpse and `npc:3099|spell:8613` for skinning it. Disenchanting
+an item is `item:<its number>|spell:13262`.
 
 Each loot also counts the spot where the character stood, as `map:x:y` with x and y in
 hundredths of the map: next to the corpse, node or fishing water. Containers have no

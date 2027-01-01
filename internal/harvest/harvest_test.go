@@ -91,6 +91,17 @@ func TestAddonLoot(t *testing.T) {
 		position = { 0.4231, 0.3178 }
 		loot(item(5503, clam, 1), item(5498, clam, 1))
 		loot(item(5503, "Item-4444-0-4000000000000000", 1))
+		-- Disenchanting a dagger, and a clam opened right after: the spell was for
+		-- the dagger only. Then another clam, right after a skinning and in a
+		-- group: neither changes what a clam is.
+		fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-4", 13262)
+		loot(item(10940, "Item-4444-0-4000000012345679", 2))
+		loot(item(5503, "Item-4444-0-4000000012345681", 1))
+		fire("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-5", 8613)
+		group = true
+		loot(item(5503, "Item-4444-0-4000000012345680", 1))
+		group = false
+		now = now + 60
 		-- Two catches off one bobber.
 		fishing = true
 		loot(item(6303, vein, 1))
@@ -123,10 +134,11 @@ func TestAddonLoot(t *testing.T) {
 		}}),
 		"npc:3099|spell:8613": at(Source{Name: "Dire Mottled Boar", Opened: 1, Spots: start(1), Items: map[int32]Found{2318: {Seen: 1, Units: 2}}}),
 		// In the dungeon there is no position, and a clam opens anywhere.
-		"npc:3099|group": at(Source{Opened: 1, Items: map[int32]Found{769: {Seen: 1, Units: 1}}}),
-		"object:1731":    at(Source{Opened: 1, Spots: map[Spot]int{{Map: 1454, X: 5, Y: 99}: 1}, Items: map[int32]Found{2770: {Seen: 1, Units: 3}}}),
-		"item:5523":      at(Source{Opened: 1, Items: map[int32]Found{5503: {Seen: 1, Units: 1}, 5498: {Seen: 1, Units: 1}}}),
-		"fishing:1454":   at(Source{Opened: 2, Spots: start(2), Items: map[int32]Found{6303: {Seen: 2, Units: 2}, 6358: {Seen: 1, Units: 1}}}),
+		"npc:3099|group":        at(Source{Opened: 1, Items: map[int32]Found{769: {Seen: 1, Units: 1}}}),
+		"object:1731":           at(Source{Opened: 1, Spots: map[Spot]int{{Map: 1454, X: 5, Y: 99}: 1}, Items: map[int32]Found{2770: {Seen: 1, Units: 3}}}),
+		"item:5523":             at(Source{Opened: 3, Items: map[int32]Found{5503: {Seen: 3, Units: 3}, 5498: {Seen: 1, Units: 1}}}),
+		"item:2140|spell:13262": at(Source{Opened: 1, Items: map[int32]Found{10940: {Seen: 1, Units: 2}}}),
+		"fishing:1454":          at(Source{Opened: 2, Spots: start(2), Items: map[int32]Found{6303: {Seen: 2, Units: 2}, 6358: {Seen: 1, Units: 1}}}),
 	}
 	if !reflect.DeepEqual(got.Loot, want) {
 		for key, source := range got.Loot {
