@@ -20,6 +20,8 @@ Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
 - **House names and choices** are up to the site (`web/src/lib/house.ts`). The API gives the
   ID, faction and ruleset number.
 - **Search** returns up to 25 items this house has or had, the most listed first.
+- **An item's `sales`** add up the finished days with data, of the last 7: units `sold`, `unknown` (left, and
+  may have sold) and `added` (newly listed). The site divides them by `days`.
 - **Crafts:** profits are the analyzer's (`craft_profits`). The API works out what each reagent costs for
   one craft, with the same code, from current prices. How many
   sell in a day is [explained here](analyzer.md#sales-a-day). Cooldowns come from

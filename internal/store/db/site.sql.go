@@ -185,6 +185,71 @@ func (q *Queries) ItemPreview(ctx context.Context, id int32) (ItemPreviewRow, er
 	return i, err
 }
 
+const itemSales = `-- name: ItemSales :many
+WITH d AS (
+    SELECT h.day FROM derived.house_days h
+    WHERE h.house_key = $1 AND h.day >= $3 AND h.analysis_version <> 1
+      AND CASE WHEN $4::boolean THEN h.commodity_hours ELSE h.regular_hours END > 0
+)
+SELECT i.variant_key, (SELECT count(*) FROM d) AS days,
+       COALESCE(sum(i.sold_units), 0)::bigint AS sold,
+       COALESCE(sum(i.unknown_units), 0)::bigint AS unknown,
+       sum(i.units_new)::bigint AS added
+FROM derived.item_days i
+JOIN d ON d.day = i.day
+WHERE i.house_key = $1 AND i.item_id = $2 AND i.day >= $3
+GROUP BY i.variant_key
+`
+
+type ItemSalesParams struct {
+	HouseKey  int16
+	ItemID    int32
+	Since     pgtype.Date
+	Commodity bool
+}
+
+type ItemSalesRow struct {
+	VariantKey string
+	Days       int64
+	Sold       int64
+	Unknown    int64
+	Added      int64
+}
+
+// What sold and was newly listed since a day, by variant, and how many finished days
+// that covers. A day counts if the house has data for the item's kind of listings,
+// whether or not the item was listed. analysis_version 1 had no sales.
+func (q *Queries) ItemSales(ctx context.Context, arg ItemSalesParams) ([]ItemSalesRow, error) {
+	rows, err := q.db.Query(ctx, itemSales,
+		arg.HouseKey,
+		arg.ItemID,
+		arg.Since,
+		arg.Commodity,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ItemSalesRow
+	for rows.Next() {
+		var i ItemSalesRow
+		if err := rows.Scan(
+			&i.VariantKey,
+			&i.Days,
+			&i.Sold,
+			&i.Unknown,
+			&i.Added,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const itemVariantsNow = `-- name: ItemVariantsNow :many
 SELECT variant_key, observed_at, low, median, units, listings, ladder_price, ladder_units
 FROM derived.item_now WHERE item_id = $1 AND house_key = $2

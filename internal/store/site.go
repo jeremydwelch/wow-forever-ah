@@ -19,6 +19,7 @@ import (
 
 const (
 	siteHistoryDays = 30 // how far back the site's graphs go
+	salesDays       = 7  // how far back to count what sells in a day
 	maxSearchItems  = 25
 )
 
@@ -79,6 +80,7 @@ type Variant struct {
 	Low      *int64         `json:"low"`
 	Median   *int64         `json:"median"`
 	Worth    *Worth         `json:"worth"` // null if not worked out yet
+	Sales    *Sales         `json:"sales"` // null if it wasn't listed on those days
 	Units    int64          `json:"units"`
 	Listings int32          `json:"listings"`
 	Ladder   []LadderStep   `json:"ladder"`  // cheapest first
@@ -90,6 +92,14 @@ type Variant struct {
 type Worth struct {
 	Price *int64 `json:"price"` // median per unit sold; null if nothing sold
 	Sold  int64  `json:"sold"`  // units
+}
+
+// Sales counts an item's units over the finished days with data, of the last 7.
+type Sales struct {
+	Days    int64 `json:"days"`
+	Sold    int64 `json:"sold"`
+	Unknown int64 `json:"unknown"` // left, and may have sold
+	Added   int64 `json:"added"`   // newly listed
 }
 
 // LadderStep is how many units are for sale at one price.
@@ -233,10 +243,14 @@ func (s *Site) Item(ctx context.Context, houseID, itemID int32) (*ItemDetail, er
 	if err != nil {
 		return nil, err
 	}
+	sales, err := s.sales(ctx, house, itemID, step == "hour")
+	if err != nil {
+		return nil, err
+	}
 	return &ItemDetail{
 		ItemBase:  ItemBase{ID: item.ID, Name: item.Name, Quality: item.Quality, IconURL: item.IconUrl},
 		ItemClass: item.ItemClass, ItemLevel: item.ItemLevel, RequiredLevel: item.RequiredLevel,
-		UpdatedAt: updated, HistoryStep: step, Variants: variants(now, history, worth),
+		UpdatedAt: updated, HistoryStep: step, Variants: variants(now, history, worth, sales),
 	}, nil
 }
 
@@ -261,6 +275,18 @@ func (s *Site) worth(ctx context.Context, house int16, itemID int32) (map[string
 		if r.UnitsSold != nil {
 			out[r.VariantKey] = &Worth{Price: r.SaleMedian, Sold: *r.UnitsSold}
 		}
+	}
+	return out, err
+}
+
+// sales returns what an item sold lately, by variant.
+func (s *Site) sales(ctx context.Context, house int16, itemID int32, commodity bool) (map[string]*Sales, error) {
+	rows, err := s.q.ItemSales(ctx, db.ItemSalesParams{
+		HouseKey: house, ItemID: itemID, Commodity: commodity, Since: dateOf(time.Now().AddDate(0, 0, -salesDays)),
+	})
+	out := make(map[string]*Sales, len(rows))
+	for _, r := range rows {
+		out[r.VariantKey] = &Sales{Days: r.Days, Sold: r.Sold, Unknown: r.Unknown, Added: r.Added}
 	}
 	return out, err
 }
@@ -326,19 +352,19 @@ func dayPoints(days []db.SiteDaysRow, rows []db.ItemDaysRow) map[string][]Histor
 
 // variants joins what's listed now with the history and what it's worth. A
 // variant may be only listed or only have history.
-func variants(now []db.ItemVariantsNowRow, history map[string][]HistoryPoint, worth map[string]*Worth) []Variant {
+func variants(now []db.ItemVariantsNowRow, history map[string][]HistoryPoint, worth map[string]*Worth, sales map[string]*Sales) []Variant {
 	out := []Variant{}
 	listed := map[string]bool{}
 	for _, n := range now {
 		listed[n.VariantKey] = true
 		out = append(out, Variant{
-			Key: n.VariantKey, Low: n.Low, Median: n.Median, Worth: worth[n.VariantKey], Units: n.Units, Listings: n.Listings,
+			Key: n.VariantKey, Low: n.Low, Median: n.Median, Worth: worth[n.VariantKey], Sales: sales[n.VariantKey], Units: n.Units, Listings: n.Listings,
 			Ladder: ladderSteps(n.LadderPrice, n.LadderUnits), History: orEmpty(history[n.VariantKey]),
 		})
 	}
 	for key, points := range history {
 		if !listed[key] {
-			out = append(out, Variant{Key: key, Worth: worth[key], Ladder: []LadderStep{}, History: orEmpty(points)})
+			out = append(out, Variant{Key: key, Worth: worth[key], Sales: sales[key], Ladder: []LadderStep{}, History: orEmpty(points)})
 		}
 	}
 	slices.SortFunc(out, func(a, b Variant) int {

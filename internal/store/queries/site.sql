@@ -77,6 +77,24 @@ SELECT observed_at FROM derived.house_hours WHERE house_key = $1 ORDER BY observ
 SELECT variant_key, sale_median, units_sold
 FROM derived.market_values WHERE item_id = @item_id AND house_key = @house_key;
 
+-- name: ItemSales :many
+-- What sold and was newly listed since a day, by variant, and how many finished days
+-- that covers. A day counts if the house has data for the item's kind of listings,
+-- whether or not the item was listed. analysis_version 1 had no sales.
+WITH d AS (
+    SELECT h.day FROM derived.house_days h
+    WHERE h.house_key = @house_key AND h.day >= @since AND h.analysis_version <> 1
+      AND CASE WHEN @commodity::boolean THEN h.commodity_hours ELSE h.regular_hours END > 0
+)
+SELECT i.variant_key, (SELECT count(*) FROM d) AS days,
+       COALESCE(sum(i.sold_units), 0)::bigint AS sold,
+       COALESCE(sum(i.unknown_units), 0)::bigint AS unknown,
+       sum(i.units_new)::bigint AS added
+FROM derived.item_days i
+JOIN d ON d.day = i.day
+WHERE i.house_key = @house_key AND i.item_id = @item_id AND i.day >= @since
+GROUP BY i.variant_key;
+
 -- name: VendorDeals :many
 -- What this house lists for at least min_profit copper per unit less than a
 -- vendor pays, with the most to gain first. units and cost cover only the units

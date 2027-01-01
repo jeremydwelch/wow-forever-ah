@@ -26,6 +26,14 @@ export interface Worth {
   sold: number // units
 }
 
+// Units over the finished days with data, of the last 7.
+export interface Sales {
+  days: number
+  sold: number
+  unknown: number // left, and may have sold
+  added: number // newly listed
+}
+
 export interface LadderStep {
   price: number
   units: number
@@ -42,6 +50,7 @@ export interface Variant {
   low: number | null // now
   median: number | null
   worth: Worth | null // null = not worked out yet
+  sales: Sales | null // null = not listed on those days
   units: number
   listings: number
   ladder: LadderStep[] // cheapest first

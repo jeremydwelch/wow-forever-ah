@@ -143,19 +143,6 @@ Written 2026-12-30.
   the item still being in the bags while its loot is open, as it is for a container.
 - **Done when:** the vendor list and trainer skills come from what was recorded.
 
-## Depth pricing
-
-- **Why:** the lowest price is true for one unit. What matters is the price at the amount
-  you trade. Booty Bay Broker uses the lowest price only.
-- **Calculator (built, `web/src/lib/depth.ts`):** on the item page, the cost of buying N, the
-  lowest price left afterwards, and the units priced below a price you'd list at. It knows
-  the 50 cheapest price steps.
-- **Sold a day:** a range over the last 7 finished days, divided by the days that have
-  data. Low is `sold_units`; high adds `unknown_units`.
-- **Days of supply:** units listed ÷ sold a day, beside the units newly listed a day. A
-  market refilled as fast as it sells isn't running out. Hidden when the low end is 0.
-- **Done when:** both are on the item page.
-
 ## Sell odds
 
 - **Why:** no site we found says whether a listing will sell. Items that hardly sell also
@@ -176,7 +163,8 @@ Written 2026-12-30.
 
 ## Real size
 
-- **Why:** the rest of [depth pricing](#depth-pricing). It's the easiest idea to copy.
+- **Why:** the item page already says what buying N costs; this is the rest of pricing by
+  depth. It's the easiest idea to copy.
 - **Do:** "buy everything under X": what it costs and the new lowest price. Flag one
   price step that holds most of the units. Size deals and crafts by a share of daily
   sales that shrinks as sellers crowd the lowest price.
