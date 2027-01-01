@@ -21,8 +21,25 @@ Merge only if the owner gives permission for that PR.
    - **Why:** the problem it solves.
    - **Tested:** what was run, and what wasn't. A new test should fail without the
      change.
-6. **After opening:** watch CI. If Terraform changed, read the plan in the log of the
-   `plan` check. Tell the owner when it's safe to merge, or what's wrong.
+6. **After opening:** see it through without asking the owner whether to. Watch CI, mark the
+   PR ready when it passes, and answer the one review. If Terraform
+   changed, read the plan in the log of the `plan` check. Tell the owner when it's safe to merge, or what's wrong.
+
+## In a cloud session
+
+`gh pr` is refused there. Use `gh api`, with the PR's number for `N`:
+
+```sh
+R=repos/jeremydwelch/wow-forever-ah
+gh api $R/pulls -f title="..." -f head=<branch> -f base=main -F draft=true -F body=@<file>
+gh api $R/commits/<branch>/check-runs --jq '.check_runs[] | "\(.name) \(.status) \(.conclusion)"'
+gh api -X POST $R/pulls/N/ccr/ready_for_review
+gh api $R/issues/N/comments --jq '.[].body'  # the review, or "No problems found"
+gh api $R/pulls/N/comments                   # its inline comments
+```
+
+Call `subscribe_pr_activity` after opening it: CI results and the review then wake the
+session, so don't poll.
 
 ## After a merge
 

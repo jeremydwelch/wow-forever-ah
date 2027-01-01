@@ -1,9 +1,12 @@
 # CLAUDE.md
 
 Guidance for Claude Code sessions in this repo, on the laptop or in the cloud
-(claude.ai/code, the mobile app). PLAN.md has the overall design
-and says which file in `docs/` to read before changing a component. Decisions and
-their reasons are in docs/decisions.md: add a row when you make one.
+(claude.ai/code, the mobile app). Decisions and their reasons are in
+docs/decisions.md: add a row when you make one.
+
+**Read only what the task touches.** The table at the top of PLAN.md (`head -18 PLAN.md`)
+says which file in `docs/` covers each component. The rest of PLAN.md is the goal, phases
+and risks: read it when planning, not for every task.
 
 ## What this is
 
@@ -40,12 +43,16 @@ This covers replies, docs, PRs, comments and code.
   with the owner's permission.
 - **Open every PR as a draft** (`gh pr create --draft`). Mark it ready
   (`gh pr ready`) once the work is finished, its description is current and CI passes.
+  `gh pr` doesn't work in cloud sessions: the `open-pr` skill has the commands that do.
 - **Then expect one review.** Marking a PR ready starts the `Claude review` workflow,
   which comments within 30 minutes. Wait for it, then answer every inline comment in
   its thread: fix it and name the commit, or say why not. Check each finding first,
   as the reviewer can be wrong. Later pushes aren't reviewed again, and don't ask for
   another review unless the owner wants one. What it looks for is in
   `.github/review-instructions.md`.
+- **See your PR through without asking.** Opening it isn't the end: watch CI, mark it ready,
+  answer the review, then tell the owner it's safe to merge. In a cloud session, subscribe
+  to the PR's activity instead of asking whether to watch it.
 - **One job per service.** E.g. the catalog is split from the scraper. The scraper,
   catalog and analyzer are run-once jobs (`make scrape`, `make catalog`,
   `make analyze`), not services: no metrics, no healthz, they log a summary. All start
@@ -65,8 +72,9 @@ bill, changes how long data is kept, or adds a dependency.
 
 `TASKS.md` lists what to do next: **Tasks** (one PR each) and **Plans**
 (features and ideas). Keep every entry to one line. If a task needs context, link
-to a short section in `docs/briefs.md` (why, where, done when) and read it before
-starting. A PR that finishes a task deletes its line and its brief. When asked to
+to a short section in `docs/briefs.md` (why, where, done when) and read that section before
+starting. A task without a link has no brief. If **Next** is empty, ask the owner which plan
+to start. A PR that finishes a task deletes its line and its brief. When asked to
 plan a feature, add its tasks there, in order. Edit only the lines you mean to,
 to keep merges clean.
 
