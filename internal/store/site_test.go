@@ -32,6 +32,12 @@ func newSite(t *testing.T) (site *store.Site, first, last string) {
 			is_stackable, sell_price, purchase_price, purchase_quantity, source_namespace, static_build, fetched_at)
 		SELECT id, name, 'COMMON', 1, 'Thing', 1, '', 5, 0, true, 1, 1, 1, '', '', now()
 		FROM (VALUES (10, 'Linen Cloth'), (11, 'Bracers of 100% Cloth'), (12, 'Old Sword'), (13, 'Cloth never seen here')) v (id, name)`)
+	// The sword is made into the bracers, and so is the cloth, which isn't gear.
+	exec(`UPDATE catalog.items SET item_class_id = 2, sell_price = 25 WHERE id = 12`)
+	exec(`INSERT INTO catalog.professions VALUES (1, 'Tailoring', 'PRIMARY', 'b', now())`)
+	exec(`INSERT INTO catalog.skill_tiers VALUES (1, 1, 'Tailoring', 1, 300, 'b', now())`)
+	exec(`INSERT INTO catalog.recipes VALUES (1, 1, '', 'Bracers', 11, 1, 1, 'b', now()), (2, 1, '', 'Bracers again', 11, 1, 1, 'b', now())`)
+	exec(`INSERT INTO catalog.recipe_reagents VALUES (1, 12, 1), (1, 10, 1), (2, 12, 2)`)
 	exec(`INSERT INTO derived.item_now (observed_at, low, p10, p25, median, units, units_near_low, ladder_price, ladder_units, item_id, listings, house_key, variant_key)
 		VALUES ('2027-01-05 10:00Z', 50, 50, 50, 60, 30, 20, '{50,60}', '{20,10}', 10, 9, 1, ''),
 		       ('2027-01-05 10:00Z', 900, 900, 900, 900, 1, 1, '{900}', '{1}', 11, 1, 1, '7'),
@@ -95,19 +101,19 @@ func TestSite(t *testing.T) {
 		want string
 	}{
 		{"commodity by hour, 0 units in an hour without listings", 10,
-			`{"id":10,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"itemClass":"Thing","itemLevel":5,"requiredLevel":0,` +
+			`{"id":10,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"itemClass":"Thing","itemLevel":5,"requiredLevel":0,"vendorPays":1,"usedIn":[],` +
 				`"updatedAt":"2027-01-05T10:00:00Z","historyStep":"hour","variants":[{"key":"","low":50,"median":60,"worth":{"price":45,"sold":120},"sales":{"days":1,"sold":20,"unknown":5,"added":30},"units":30,"listings":9,` +
 				`"ladder":[{"price":50,"units":20},{"price":60,"units":10}],` +
 				`"history":[{"at":"` + first + `T10:00:00Z","low":40,"units":5},{"at":"` + first + `T11:00:00Z","low":null,"units":0}]}]}`},
 		{"gear by day, no price last", 11,
-			`{"id":11,"name":"Bracers of 100% Cloth","quality":"COMMON","iconUrl":null,"itemClass":"Thing","itemLevel":5,"requiredLevel":0,` +
+			`{"id":11,"name":"Bracers of 100% Cloth","quality":"COMMON","iconUrl":null,"itemClass":"Thing","itemLevel":5,"requiredLevel":0,"vendorPays":1,"usedIn":[],` +
 				`"updatedAt":"2027-01-05T10:00:00Z","historyStep":"day","variants":[` +
 				`{"key":"7","low":900,"median":900,"worth":{"price":null,"sold":0},"sales":{"days":2,"sold":20,"unknown":5,"added":30},"units":1,"listings":1,"ladder":[{"price":900,"units":1}],` +
 				`"history":[{"at":"` + first + `","low":800,"units":5},{"at":"` + last + `","low":null,"units":0}]},` +
 				`{"key":"8","low":null,"median":null,"worth":null,"sales":{"days":2,"sold":20,"unknown":5,"added":30},"units":1,"listings":1,"ladder":[],` +
 				`"history":[{"at":"` + first + `","low":700,"units":5},{"at":"` + last + `","low":null,"units":0}]}]}`},
 		{"not listed now", 12,
-			`{"id":12,"name":"Old Sword","quality":"COMMON","iconUrl":null,"itemClass":"Thing","itemLevel":5,"requiredLevel":0,` +
+			`{"id":12,"name":"Old Sword","quality":"COMMON","iconUrl":null,"itemClass":"Thing","itemLevel":5,"requiredLevel":0,"vendorPays":25,"usedIn":[{"id":11,"name":"Bracers of 100% Cloth","quality":"COMMON","iconUrl":null}],` +
 				`"updatedAt":"` + first + `T11:00:00Z","historyStep":"day","variants":[{"key":"","low":null,"median":null,"worth":{"price":250,"sold":3},"sales":{"days":2,"sold":0,"unknown":0,"added":0},"units":0,"listings":0,"ladder":[],` +
 				`"history":[{"at":"` + first + `","low":300,"units":5},{"at":"` + last + `","low":null,"units":0}]}]}`},
 	} {

@@ -43,8 +43,19 @@ GROUP BY item_id, day
 HAVING min(low) IS NOT NULL;
 
 -- name: SiteItem :one
-SELECT id, name, quality, icon_url, item_class, item_level, required_level
+SELECT id, name, quality, icon_url, item_class, item_level, required_level, vendor_pays
 FROM catalog.items WHERE id = $1;
+
+-- name: GearUsedIn :many
+-- What recipes make from a weapon or armor (classes 2 and 4). Nothing for other
+-- items: cloth is in hundreds of recipes, and its page doesn't list them this way.
+SELECT DISTINCT p.id, p.name, p.quality, p.icon_url
+FROM catalog.items i
+JOIN catalog.recipe_reagents g ON g.item_id = i.id
+JOIN catalog.recipes r ON r.id = g.recipe_id
+JOIN catalog.items p ON p.id = r.crafted_item_id
+WHERE i.id = @item_id AND i.item_class_id IN (2, 4)
+ORDER BY p.name, p.id;
 
 -- name: ItemVariantsNow :many
 SELECT variant_key, observed_at, low, median, units, listings, ladder_price, ladder_units

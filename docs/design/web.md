@@ -25,8 +25,9 @@ The header has two rows of buttons, faction and ruleset, which together pick the
 - **The item page has three templates:** gear (weapons and armor), recipe, and material for
   everything else, picked by the item's class (`src/lib/template.ts`). Each is a component in
   `src/components/ItemTemplates.tsx` that fills in `ItemMarket`, the prices, history and details they
-  share. All three show the same for now ([plan](../briefs.md#item-pages-by-type)).
-- **"What should I do with this item?"** on the item page recommends the option that earns
+  share. Gear shows what a vendor pays and what recipes need it, if any, instead of "What should I do with
+  this item?". Recipe and material show the same for now ([plan](../briefs.md#item-pages-by-type)).
+- **"What should I do with this item?"** on the item page, for all but gear, recommends the option that earns
   the most for each one, of what sells in a day, and lists the rest (`src/components/WhatToDo.tsx`). The ticked
   reagents are in the address (`?have=`), so Back keeps them. Professions you turn off are
   kept in localStorage, for every item. The crafting page lists the rest first, and opens on the first of them.

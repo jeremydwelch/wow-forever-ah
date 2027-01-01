@@ -13,16 +13,17 @@ import { WeekdayChart } from './WeekdayChart'
 interface MarketProps {
   item: ItemDetail
   variant: Variant
+  facts?: ReactNode // after the auction prices
   uses: ReactNode // first in the left column
   sources: ReactNode // first in the right column
 }
 
 // The prices, history and details every item page has, around what its template adds.
-export function ItemMarket({ item, variant, uses, sources }: MarketProps) {
+export function ItemMarket({ item, variant, facts, uses, sources }: MarketProps) {
   const { houseId } = useParams()
   return (
     <>
-      <NowPrices item={item} variant={variant} />
+      <NowPrices item={item} variant={variant} facts={facts} />
       <div className="columns">
         <div>
           {uses}
@@ -42,7 +43,7 @@ export function ItemMarket({ item, variant, uses, sources }: MarketProps) {
   )
 }
 
-function NowPrices({ item, variant }: { item: ItemDetail; variant: Variant }) {
+function NowPrices({ item, variant, facts }: Pick<MarketProps, 'item' | 'variant' | 'facts'>) {
   const [now] = useState(Date.now) // when the page opened
   return (
     <dl className="now">
@@ -55,6 +56,7 @@ function NowPrices({ item, variant }: { item: ItemDetail; variant: Variant }) {
         <dt>Median asking price</dt>
         <dd>{variant.median === null ? '–' : formatMoney(variant.median)}</dd>
       </div>
+      {facts}
       <div>
         <dt>For sale</dt>
         <dd>

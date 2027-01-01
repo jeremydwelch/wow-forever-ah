@@ -61,6 +61,8 @@ export interface ItemDetail extends ItemBase {
   itemClass: string
   itemLevel: number
   requiredLevel: number
+  vendorPays: number // for one; 0 = vendors don't buy it
+  usedIn: ItemBase[] // what recipes make from it; only for weapons and armor
   updatedAt: string
   historyStep: 'hour' | 'day' // commodities are hourly, gear is daily
   variants: Variant[] // cheapest first
