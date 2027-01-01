@@ -111,18 +111,18 @@ Checked 2026-12-30, on every recipe.
 - **The file:** `internal/catalog/recipe_sources.json` lists the ways to learn each recipe, for 1,289 of the 2,310 that make an item, and who or what to go to. A recipe that's missing is not known, which isn't the same as found nowhere.
 - **How it's made**, from [EG Link](#game-data-sources-2026-12-31) and the client's tables. For each recipe's spell and the items that teach it ([found as for the skill](#recipe-skill-and-cooldowns)):
   - `profession` (31): `SkillLineAbility.AcquireMethod` is 1, so it's known as soon as the profession is learned.
-  - `trainer` (372): a profession trainer lists the spell.
+  - `trainer` (372): a profession trainer lists the spell. Three trainers are from [our own addon](#first-harvest-2027-01-01).
   - `vendor` (591): a vendor sells a teaching item. `limited` (3) if every vendor has it in limited stock.
   - `quest` (115): a quest's reward or choice is a teaching item, or its reward spell teaches the recipe.
   - `drop` (236): a teaching item was looted from a corpse, a chest or a container, or a dungeon boss's went to a roll.
 - **Many recipes aren't sold for money.** For 350 of the 591, every vendor asks for something else, kept as `cost`: Merchant's Favor, a currency (264), Malleable Essence of Nature (72), Carved Centaur Totem (10), Deadwood Tribal Beads (3) or Darkmoon Prize Ticket (1).
 - **Faction** is set only when EG Link knows the side of every vendor seen selling the item and it's the same: Horde 154, Alliance 61. It means "seen there". The other side's vendor may just not be recorded: EG Link knows the side of 501 of its 665 vendors.
-- **Places:** each trainer, vendor, quest and drop source lists who or what to go to, 752 in all, with a zone and a side where known.
+- **Places:** each trainer, vendor, quest and drop source lists who or what to go to, 755 in all, with a zone and a side where known.
   - **Names** are English: NPCs from EG Link's `creature_details.enUS`, bosses from the client's `DungeonEncounter`. Its other datasets keep the name in the uploader's language.
   - **Zone** is the map most of its recorded positions are on, named by the client's `UiMap`, or `Map` for a dungeon. Every trainer and vendor has one.
-  - **Mobs and bosses:** all 82 bosses have a dungeon. A mob's zone comes from where it was looted or fought; 516 of the 520 NPCs have one. A container, such as a lockbox, has none.
+  - **Mobs and bosses:** all 82 bosses have a dungeon. A mob's zone comes from where it was looted or fought; 519 of the 523 NPCs have one. A container, such as a lockbox, has none.
   - **Quests:** the zone is where the NPC who gives the quest stands, or else who takes it, or else the quest's own zone. 93 of the 139 have one; most of the rest are Camping and profession quests.
-  - **Side** is the NPC's, or the quest giver's. EG Link knows it for 252 of the 520 NPCs and 42 of the 139 quests. The site leaves out the other side's places, so one with no side shows for both.
+  - **Side** is the NPC's, or the quest giver's. We know it for 255 of the 523 NPCs and 42 of the 139 quests. The site leaves out the other side's places, so one with no side shows for both.
 - **Not in it:** coordinates, and drops that only Forever Drop Tables has. How often a recipe drops is [with the item](#what-drops-an-item-2026-12-31).
 
 ## What drops an item (2026-12-31)
@@ -221,10 +221,12 @@ Blizzard's API has no trainers, vendors, drops or disenchant results. What else 
 **Decided:** EG Link, credited, and our own addon for what it lacks ([why](decisions.md)). Forever Drop Tables waits for the owner. Everloot and forever-db were left unchecked.
 
 ## First harvest (2027-01-01)
-What [our addon](../addon/README.md) recorded in its first session, in Hillsbrad Foothills and Orgrimmar: 14 vendors, 3 trainers, 2 corpses, 4 fishing catches and 1 disenchant. Checked against the files made from [EG Link](#game-data-sources-2026-12-31) and the client's tables:
-- **Trainers** (Magar and Snang for Tailoring, Zamja for Cooking): each lists exactly the recipes we have for them. All 57 recipes ask the skill in `trainer_skills.json`. None is new.
-- **Vendors:** they sell 162 items, 43 of the 55 on the vendor list, all in unlimited stock. No other reagent of our recipes was sold in unlimited stock. All 21 times one sold an item that teaches a recipe, we had that vendor for it.
-- **Prices** are the client's `BuyPrice` at the nine in Orgrimmar and 5% less, rounded, at the five in Hillsbrad. `UnitReaction` says 5 for all 14, so it doesn't tell which discount applies.
+What [our addon](../addon/README.md) recorded on its first day, in Hillsbrad Foothills, Orgrimmar and Thunder Bluff: 33 vendors, 12 trainers, 2 corpses, 4 fishing catches and 1 disenchant. Checked against the files made from [EG Link](#game-data-sources-2026-12-31) and the client's tables:
+- **Three trainers are new:** Thrag Stonehoof (Blacksmithing), Vhan (Tailoring) and Mot Dawnstrider (Enchanting), all in Thunder Bluff. They're in `recipe_sources.json`, for 49 recipes.
+- **The other nine** list exactly the recipes we have for them. All 152 recipes the 12 teach ask the skill in `trainer_skills.json`. No recipe is new.
+- **A trainer lists recipes to a character without the profession**, and above its rank: one character saw those of eight professions, up to skill 300.
+- **Vendors:** they sell 318 items, 47 of the 55 on the vendor list, all in unlimited stock. No other reagent of our recipes was sold in unlimited stock. All 37 times one sold an item that teaches a recipe, we had that vendor for it.
+- **Prices** are the client's `BuyPrice` at the 9 vendors in Orgrimmar, 5% less at the 5 in Hillsbrad and 10% less at the 19 in Thunder Bluff. `UnitReaction` says 5, 5 and 6, so at 5 it doesn't tell which discount applies. Trainers give the same discount.
 - **Loot:** each fishing catch counts once. Disenchanting item 727 is `item:727|spell:13262`, as planned. It gave one Lesser Magic Essence. Item 727 isn't in the client's `ItemSparse` for `wowf`, so its disenchant group has to come from somewhere else.
 - **Not checked:** skinning, mining, herbs, chests, clams and coins.
 

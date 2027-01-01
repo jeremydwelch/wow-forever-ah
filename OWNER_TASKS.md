@@ -25,7 +25,7 @@ is in [TASKS.md](TASKS.md).
 
 ## In game
 
-- Keep [our addon](addon/README.md) on while you play, and tell Claude when to harvest. Most useful: trainers of [high-level recipes](docs/briefs.md#game-data-the-api-doesnt-have), and disenchanting. Not tried yet: skin a mob you looted first, gather something, loot coins, open a clam, and open a trainer of a profession you don't have, to see whether it lists recipes.
+- Keep [our addon](addon/README.md) on while you play, and tell Claude when to harvest. Most useful: trainers of [high-level recipes](docs/briefs.md#game-data-the-api-doesnt-have), and disenchanting. Not tried yet: skin a mob you looted first, gather something, loot coins, and open a clam.
 - Check three recipes of your professions on the crafting page against prices in game (house 114), one with a vendor reagent, and tell Claude what differs.
 - If you have gear whose tooltip price differs from the API's `sell_price` (such as Centaur Hoofwarmers: 40s 82c and 71s 10c), note its deposit. It tells us [which price](docs/discovery.md#other) gear uses.
 - If you're ever at Blackwater, note one deposit there, with the duration, vendor price and quantity. We haven't checked [its rates](docs/discovery.md#other).
