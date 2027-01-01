@@ -8,8 +8,9 @@ What only the owner can do is in [OWNER_TASKS.md](OWNER_TASKS.md).
 
 One PR each. The PR that finishes a task deletes its line, and its brief.
 
-### Cleanups
+### Next
 
+- terraform + scraper: email the owner when auction houses stop updating ([brief](docs/briefs.md#stale-houses-alert))
 - claude: try a cold start and fix what it trips on ([brief](docs/briefs.md#cold-start-test))
 
 ### Waiting
@@ -33,7 +34,6 @@ Features and ideas. When one is ready, break it into tasks above.
 - Name item variants ("of the Bear"): the API gives only bonus numbers
 - Go public (Phase 5): Firebase Hosting in front, a tested backup restore, uptime check, rate limiting, privacy policy ([brief](docs/briefs.md#privacy-policy)), then drop the password
 - Nightly Blizzard API smoke test in Actions, with its own API client
-- Alert when houses stop updating: runs still succeed, so nothing is sent today
 - Backtest flip signals (Phase 6)
 - Price check on the item page: the chance to sell at any price within 2, 8 and 24 hours ([brief](docs/briefs.md#sell-odds))
 - Real size: what buying N does to the price, large blocks at one price, gold a day at a size you can trade ([brief](docs/briefs.md#real-size))

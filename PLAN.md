@@ -100,7 +100,7 @@ Where each stands on 2026-12-31. The next steps are in [TASKS.md](TASKS.md).
 
 ## Risks
 
-- **Unofficial, launch-day-documented API:** routes, namespaces and limits may change. Keep API access behind an interface. Failed and missing scrapes send an alert; a house that stops updating doesn't yet ([plans](TASKS.md#plans)).
+- **Unofficial, launch-day-documented API:** routes, namespaces and limits may change. Keep API access behind an interface. Failed and missing scrapes send an alert; a house that stops updating doesn't yet ([brief](docs/briefs.md#stale-houses-alert)).
 - **API terms:** [read](docs/discovery.md#blizzard-developer-api-terms-read-2026-12-15). The 30-day TTL (§2(r)) caps scraped data. We keep daily price stats longer as our own analysis ([decision](docs/decisions.md)); Blizzard hasn't confirmed that's allowed. Blizzard can revoke access at any time and require deletion of all data (§11.1), so the site must degrade gracefully and never be the only copy of anything the owner cares about.
 - **Vendor-sold reagents aren't identifiable from the API** (`purchase_price` is set on non-vendor items too). Mitigation: a vendor item list made from what EG Link's players saw vendors sell ([how](docs/discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)). A reagent nobody has seen at a vendor is priced from the AH.
 - **Sell-through is inferred only** (no own-sales calibration now). Always show confidence; the backtest is the check.
