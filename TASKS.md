@@ -11,7 +11,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 ### Cleanups
 
 - claude: try a cold start and fix what it trips on ([brief](docs/briefs.md#cold-start-test))
-- probe: delete discover, static and watch ([brief](docs/briefs.md#trim-cmdprobe))
 - probe: simplify find and reagents ([brief](docs/briefs.md#simplify-probe-find-and-reagents))
 - scraper: store every ruleset's name and status ([brief](docs/briefs.md#ruleset-names))
 - store: remove the `snapshot_ingested` notification, which nothing listens to

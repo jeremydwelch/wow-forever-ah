@@ -1,11 +1,8 @@
-// Command probe is the Phase 0 discovery tool: it checks what Blizzard's Game
-// Data API actually serves for WoW Forever and writes reports under data/probe.
+// Command probe answers questions about the auction houses and the game's data by
+// hand, straight from Blizzard's API or from saved payloads.
 //
 // Usage:
 //
-//	probe discover   list rulesets and houses, fetch every house once, report sizes/shapes
-//	probe static     check which static-data endpoints (items, media, professions, recipes) exist
-//	probe watch      poll houses for hours to learn the Last-Modified update cadence
 //	probe find       show one item's listings in every house, to identify your own house
 //	probe reagents   list every recipe reagent and check the vendor item list against the API
 //	probe lifetimes  measure how long listings last, from saved payload files (no API calls)
@@ -40,12 +37,6 @@ func main() {
 
 	var err error
 	switch cmd, args := os.Args[1], os.Args[2:]; cmd {
-	case "discover":
-		err = runDiscover(ctx, args)
-	case "static":
-		err = runStatic(ctx, args)
-	case "watch":
-		err = runWatch(ctx, args)
 	case "find":
 		err = runFind(ctx, args)
 	case "reagents":
@@ -70,9 +61,6 @@ func usage() {
 	fmt.Fprint(os.Stderr, `Usage: probe <command> [flags]
 
 Commands:
-  discover   list rulesets and houses, fetch every house once, report sizes and shapes
-  static     check static-data endpoints (items, media, professions, recipes)
-  watch      poll houses for hours to learn the Last-Modified update cadence
   find       show one item's listings in every house, to identify your own house
   reagents   list every recipe reagent and check the vendor item list against the API
   lifetimes  measure how long listings last, from saved payload files (no API calls)
@@ -138,16 +126,4 @@ func writeJSON(path string, v any) error {
 		return err
 	}
 	return os.WriteFile(path, append(b, '\n'), 0o644)
-}
-
-// writeRaw writes an API response body as-is, pretty-printed when it's JSON.
-func writeRaw(path string, body []byte) error {
-	var v any
-	if json.Unmarshal(body, &v) == nil {
-		return writeJSON(path, v)
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(path, body, 0o644)
 }

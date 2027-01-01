@@ -11,15 +11,6 @@ down 2026-12-30: check against the code before you start.
   asked, got wrong or read for nothing.
 - **Done when:** the docs that caused each problem are fixed. Repeat before Phase 3.
 
-## Trim cmd/probe
-
-- **Why:** 1,478 lines, mostly finished with. The findings are in
-  `docs/discovery.md`.
-- **Do:** delete `discover`, `static` and `watch`, and code only they use. Update the
-  README.
-- **Keep:** `find` (which house is which ruleset) and `reagents` (checks the vendor
-  list after a game update).
-
 ## Simplify probe find and reagents
 
 - **Why:** they hold the most complex functions we're keeping:

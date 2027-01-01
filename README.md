@@ -35,10 +35,7 @@ make analyze   # prices, history, worth and crafting profit
 Run from the repo root. Reports go to `data/probe/` (git-ignored).
 
 ```sh
-go run ./cmd/probe discover            # rulesets, houses, sizes, listing shapes (+ 25-listing samples)
-go run ./cmd/probe static              # which item/media/profession/recipe endpoints exist
 go run ./cmd/probe find -item 2589     # one item's listings in every house: find your own house
-go run ./cmd/probe watch               # poll for 24h to learn the update cadence (Ctrl-C prints a summary)
 go run ./cmd/probe reagents            # every recipe reagent, with vendor-list checks
 go run ./cmd/probe lifetimes -dir DIR  # how long listings last, from one house's saved payload files
 ```

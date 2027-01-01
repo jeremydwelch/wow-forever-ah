@@ -26,10 +26,9 @@ func auctionsPath(h house, k auction.Kind) string {
 
 // discoverHouses reads the ruleset index (unless rulesets are given) and each
 // ruleset's auctions index. Problems with individual rulesets are warnings.
-func discoverHouses(ctx context.Context, c *blizzard.Client, only []int64) ([]blizzard.Entry, []house, error) {
-	rulesets := listRulesets(ctx, c, only)
+func discoverHouses(ctx context.Context, c *blizzard.Client, only []int64) ([]house, error) {
 	var houses []house
-	for _, rs := range rulesets {
+	for _, rs := range listRulesets(ctx, c, only) {
 		hs, err := c.AuctionHouses(ctx, rs)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "warning: ruleset %d auctions index: %v\n", rs.ID, err)
@@ -38,9 +37,9 @@ func discoverHouses(ctx context.Context, c *blizzard.Client, only []int64) ([]bl
 		houses = append(houses, hs...)
 	}
 	if len(houses) == 0 {
-		return rulesets, nil, fmt.Errorf("no auction houses found")
+		return nil, fmt.Errorf("no auction houses found")
 	}
-	return rulesets, houses, nil
+	return houses, nil
 }
 
 // listRulesets returns the given rulesets, else the ruleset index, else
