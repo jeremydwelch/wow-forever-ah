@@ -1,6 +1,7 @@
 # API findings
 
 How Blizzard's Game Data API behaves for Forever, measured with `cmd/probe`.
+Its `discover`, `static` and `watch` commands have done their job and are deleted.
 Reports land in `data/probe/` (git-ignored); copy the useful bits here.
 
 ## Calling the API

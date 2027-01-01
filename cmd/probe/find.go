@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -36,14 +37,15 @@ func runFind(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	_, houses, err := discoverHouses(ctx, c, only)
+	houses, err := discoverHouses(ctx, c, only)
 	if err != nil {
 		return err
 	}
 
 	if res, err := c.Get(ctx, fmt.Sprintf("/data/wow/item/%d", *itemID), c.StaticNamespace(), time.Time{}); err == nil {
-		if name := jsonString(field(asMap(res), "name")); name != "" {
-			fmt.Printf("Item %d: %s\n\n", *itemID, name)
+		var item struct{ Name string }
+		if res.OK() && json.Unmarshal(res.Body, &item) == nil && item.Name != "" {
+			fmt.Printf("Item %d: %s\n\n", *itemID, item.Name)
 		}
 	}
 
@@ -133,4 +135,12 @@ func priceLabel(a blizzard.Auction) string {
 		return "bid only (" + money.Format(*a.Bid) + ")"
 	}
 	return "bid only"
+}
+
+func truncate(s string, n int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if len(s) > n {
+		return s[:n] + "…"
+	}
+	return s
 }
