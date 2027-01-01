@@ -54,7 +54,7 @@ Written 2026-12-30.
 - **Not in it:** auction prices, which the API has, and the owner's own trades, recipes or
   characters.
 - **Limits, accepted:** only the owner's faction. In dungeons the game hides which mob was
-  killed. A trainer may not list recipes above the character's profession rank.
+  killed.
 - **Functions**, all in the [interface code](https://github.com/Gethe/wow-ui-source/tree/forever)
   of client 1.60.1.71619. Trainers, vendors, corpses, fishing and disenchanting
   [work in game](discovery.md#first-harvest-2027-01-01):
@@ -66,8 +66,7 @@ Written 2026-12-30.
     addon does; `C_Item.GetItemIDByGUID` for a container; `IsFishingLoot`;
     `C_Map.GetPlayerMapPosition` for the spot
   - recipe sources, not used yet: `C_TradeSkillUI.GetRecipeSourceText`
-- **Still to check:** whether a trainer shows recipes to a character without that profession,
-  or above its rank. For loot: that coins add up (we take a coin slot's count to be copper)
+- **Still to check**, for loot: that coins add up (we take a coin slot's count to be copper)
   and that a clam counts as `item:<its number>`. Skin a mob that was looted first: if the
   game reports the skinning spell only after the loot window, the file has no `|spell:` key
   for it.

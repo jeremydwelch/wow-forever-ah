@@ -17,7 +17,7 @@ Nothing now. Ask the owner which [plan](#plans) to start.
 Skip these until what they wait for is done. The owner's part is in [OWNER_TASKS.md](OWNER_TASKS.md).
 
 - After more harvests ([brief](docs/briefs.md#game-data-the-api-doesnt-have)):
-  - catalog: trainer skills from the addon's file, for the recipes EG Link lacks (needs trainers of high-level recipes: the first harvest had none of these)
+  - catalog: trainer skills from the addon's file, for the recipes EG Link lacks (needs trainers of high-level recipes: the first harvest's 12 trainers had none of these)
   - catalog: add the owner's loot to what containers give (needs containers in the harvest)
   - catalog: what each disenchant group gives (needs many disenchants: there is 1)
 - After the backtest, about 2027-01-20: analysis: set one seller's share from it, and correct for relists if they're common ([brief](docs/briefs.md#sell-odds))
