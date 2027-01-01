@@ -131,7 +131,7 @@ Prices come first because they need no guessing. Waiting costs little: raw data 
 - **PR #58** makes hourly rows for gear, a table of single sales and progress tables in
   `app`, which the [tables](data-model.md#derived-layer-rebuildable) no longer have.
   `migrations/00008_analyzer.sql` replaces it.
-- Flips have no thresholds yet.
+- Flips have [rules](analyzer.md), but no smallest profit yet (question 6).
 
 ## Questions for the owner
 

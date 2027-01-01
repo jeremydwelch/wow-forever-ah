@@ -23,7 +23,12 @@ A run-once job, started by Cloud Scheduler every hour, 20 minutes after the scra
 Each house's now, hour or day is one transaction, so a stopped run resumes cleanly and the site never shows half of one. The job also creates and drops the partitions.
 
 - **Sales inference:** compare each `ok` snapshot with the previous `ok` one and guess whether missing listings sold. Rules, examples and limits: [sales inference](../sales-inference.md).
-- **Flips:** buy price below market value after **AH cut + deposit × (1 − sell probability)**. Output expected profit, ROI, estimated days to sell, and capital needed. Guard against outliers, thin markets and price manipulation. Rank by risk-adjusted profit.
+- **Flips** (`analysis.FlipOf`; nothing runs it yet): buy an item's cheapest units and sell them again for more.
+  - **Buy** every unit below the price you'll sell for, because any left would sell first. Of all the prices to stop at, it takes the one that earns the most.
+  - **Sell** for worth, or for the lowest listing left if that's less. Only as many units as [one seller sells in a day](#sales-a-day) at that price.
+  - **Profit** = sales after the cut − what the units cost − lost deposits. A day's units sell on 80% of days (60% for what doesn't stack), so each sale comes with 0.25 (0.67) failed 24-hour listings, and those lose their deposit.
+  - **Guards:** worth is a median of real sales, so a few odd prices don't move it, and it takes 7 days of sales. If the price has dropped for good, there are usually too many cheap units to sell in a day. A slow drop in a thin market can still look like a flip.
+  - **Limits:** it assumes a stack can be bought in part, and it knows the 50 cheapest price steps.
 - **Craft profit:** reagent cost = the units listed below the vendor price, then the rest from the vendor. Vendor price applies only to items in the **vendor item list** (`internal/catalog/vendor_items.json`, compiled in; the analyzer will read a replacement from `VENDOR_ITEMS_FILE` without a rebuild, planned) and is `purchase_price / purchase_quantity` from the API (vials are priced per 5, arrows per 200). Output value = the lower of worth and the lowest listing, after the cut; selling the product to a vendor comes with [price bounds](../briefs.md#price-bounds). Profit a day is capped by the recipe's cooldown (`internal/catalog/cooldowns.json`, compiled in), for one character. Profit per craft, with confidence. Rank per profession per house.
 - Economics (cut %, deposit rules, Blackwater differences) live in `settings`.
 

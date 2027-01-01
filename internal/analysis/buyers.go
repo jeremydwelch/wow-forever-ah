@@ -102,11 +102,15 @@ func buyersOf(days []MarketDay, worth int64, salesDays int, stackable bool) []Bu
 
 // enoughDays is how many of the days must reach a number of units to count on it.
 func enoughDays(salesDays int, stackable bool) int {
-	percent := mediumPercent
+	return int(divUp(int64(salesDays)*sellPercent(stackable), 100))
+}
+
+// sellPercent is on how many percent of days the units we count on should sell.
+func sellPercent(stackable bool) int64 {
 	if stackable {
-		percent = highPercent
+		return highPercent
 	}
-	return int(divUp(int64(salesDays*percent), 100))
+	return mediumPercent
 }
 
 func buyersAt(price int64, sold []int64, enough int) Buyers {

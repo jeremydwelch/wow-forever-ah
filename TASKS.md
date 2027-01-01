@@ -12,7 +12,7 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
-- analysis: flip deals, with the [deposit](docs/discovery.md#other)
+- api + site: list a house's [flips](docs/design/analyzer.md), most profit first, with what they cost (`analysis.FlipOf` works them out)
 
 ### After Analyzer v1
 
