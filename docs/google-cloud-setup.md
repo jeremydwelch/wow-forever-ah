@@ -249,7 +249,8 @@ gcloud beta run domain-mappings describe --domain auctions.juiceboxapps.com \
   workflow, because a running site keeps the old one. Everyone has to sign in again.
 - **Dashboard:** <https://console.cloud.google.com/monitoring/dashboards>, named
   "WoW Forever AH". Alerts are emailed when a job fails, when no scrape has
-  succeeded for 2.5 hours, and when the database disk nears its limit.
+  succeeded for 2.5 hours, when a house hasn't updated for 12 hours, and when the
+  database disk nears its limit.
 - **Release:** merging a change to Terraform, the Go code or migrations starts
   the Release workflow. It applies Terraform, then deploys, asking for your
   approval before each and skipping what hasn't changed. If Terraform fails or

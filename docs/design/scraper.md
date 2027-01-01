@@ -12,7 +12,7 @@ Polls every auction house once and exits. API routes and quirks:
 - Validation: flag a snapshot as `suspect` if its row count drops sharply vs that house's recent median. The analyzer ignores suspect snapshots. The median covers the last 7 snapshots, suspect ones included, so a drop that lasts is normal after 4 hours.
 - Backoff on 429/5xx with jitter, for token requests too. `Retry-After` is followed up to 30 seconds. Bounded concurrency (e.g. 3 houses at once).
 - Cadence (measured, see [discovery](../discovery.md#update-cadence-probe-watch-24h)): every house updates exactly hourly, all within ~30 s. Within a run, a house that answers 304 is retried every 1–2 min; after ~15 min the run logs a warning for it and exits. The minute has drifted (:30 → :32 → :15). Keep logging `Last-Modified` deltas so a cadence change is noticed.
-- Health: the job's exit status and structured logs (per house: changed, 304, rows, errors). Cloud Monitoring alerts on a failed run and on stale data (`/status`).
+- Health: the job's exit status and structured logs (per house: changed, 304, rows, errors). Cloud Monitoring emails the owner when a run fails, when none has succeeded for 2.5 hours, and when a house the API lists hasn't updated for 12 hours (`stale` in the run's summary; at most one email a day). A house that the API stops listing isn't polled, so nothing is sent for it.
 
 ## Moving the start time
 

@@ -11,6 +11,7 @@ const (
 	dueEarly   = 10 * time.Minute // count the next update as due this long before the hour is up
 	retryLate  = time.Minute      // while an update is late
 	retryError = 5 * time.Minute  // after a failed attempt (the client has already retried briefly)
+	staleAfter = 12 * time.Hour   // email the owner once a house is this old (deploy/terraform/prod/monitoring.tf)
 )
 
 // updateDue reports whether a house last updated at lastModified should have

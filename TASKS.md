@@ -10,7 +10,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 ### Next
 
-- terraform + scraper: email the owner when auction houses stop updating ([brief](docs/briefs.md#stale-houses-alert))
 - claude: try a cold start and fix what it trips on ([brief](docs/briefs.md#cold-start-test))
 
 ### Waiting
