@@ -114,7 +114,7 @@ func TestReagentsReport(t *testing.T) {
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("reagents:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	wantProblems := `2589: API name is "Linen Cloth"; 3371: not a reagent in any recipe; 4291: item not found in static-forever-us`
+	wantProblems := `2589: API name is "Linen Cloth"; 3371: not a reagent in any recipe; 4291: item not found`
 	if p := problems(rep); p != wantProblems {
 		t.Errorf("problems = %s\nwant %s", p, wantProblems)
 	}
@@ -133,7 +133,7 @@ func TestReagentsReportCountsFailures(t *testing.T) {
 	}
 	// 2320 failed (not "not found"), and "not a reagent" is skipped for 3371
 	// because a recipe failed.
-	wantProblems := `2320: item request failed; rerun to check this entry; 2589: API name is "Linen Cloth"; 4291: item not found in static-forever-us`
+	wantProblems := `2320: item request failed; rerun to check this entry; 2589: API name is "Linen Cloth"; 4291: item not found`
 	if p := problems(rep); p != wantProblems {
 		t.Errorf("problems = %s\nwant %s", p, wantProblems)
 	}
@@ -153,5 +153,17 @@ func TestReagentsReportCancelled(t *testing.T) {
 	cancel()
 	if _, err := buildReagentsReport(ctx, fakeStatic(t, nil), testVendorList(t), 2); err == nil {
 		t.Error("cancelled context should return an error, not a partial report")
+	}
+}
+
+func TestCheckVendorListNoPrice(t *testing.T) {
+	items := map[int64]itemInfo{2320: {status: 200, name: "Coarse Thread"}}
+	vendor, err := catalog.ParseVendorItems([]byte(`{"source":"test","items":[{"id":2320,"name":"Coarse Thread"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := checkVendorList(vendor, items, nil, true)
+	if len(got) != 1 || got[0].Problem != "no purchase_price" {
+		t.Errorf("got %+v, want no purchase_price", got)
 	}
 }

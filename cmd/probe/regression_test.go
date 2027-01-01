@@ -1,11 +1,15 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 )
 
@@ -52,5 +56,30 @@ func TestSortByUnitPriceAndLabels(t *testing.T) {
 	}
 	if got := priceLabel(listings[3]); got != "bid only" {
 		t.Errorf("no-price label = %q", got)
+	}
+}
+
+func TestPrintFound(t *testing.T) {
+	p := func(v int64) *int64 { return &v }
+	all := []blizzard.Auction{
+		{ID: 1, Item: blizzard.AuctionItem{ID: 2589}, Quantity: 2, Buyout: p(1000), TimeLeft: "LONG"},
+		{ID: 2, Item: blizzard.AuctionItem{ID: 2592}, Quantity: 1, Buyout: p(1), TimeLeft: "LONG"}, // another item
+		{ID: 3, Item: blizzard.AuctionItem{ID: 2589}, Quantity: 10, UnitPrice: p(120), TimeLeft: "SHORT"},
+	}
+	h := func(id int64) house { return house{RulesetID: 2, HouseID: id, HouseName: "H"} }
+	rows := []foundRow{
+		{h: h(113), kind: auction.KindRegular, listings: listingsOf(all, 2589)},
+		{h: h(114), kind: auction.KindRegular}, // doesn't have it
+		{h: h(115), kind: auction.KindRegular, err: errors.New("HTTP 500")},
+	}
+	var out strings.Builder
+	printFound(&out, rows, 1)
+	var got []string
+	for _, line := range strings.Split(out.String(), "\n")[1:3] {
+		got = append(got, strings.Join(strings.Fields(line), " "))
+	}
+	want := []string{"2 113 H regular 2 12 1s 20c x10 SHORT", "2 115 H regular - - error: HTTP 500"}
+	if !slices.Equal(got, want) || strings.Contains(out.String(), "114") {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

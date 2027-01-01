@@ -11,13 +11,6 @@ down 2026-12-30: check against the code before you start.
   asked, got wrong or read for nothing.
 - **Done when:** the docs that caused each problem are fixed. Repeat before Phase 3.
 
-## Simplify probe find and reagents
-
-- **Why:** they hold the most complex functions we're keeping:
-  `buildReagentsReport` (42), `runFind` (31), `allRecipes` (27).
-- **Done when:** fetching, deciding and printing are separate, the deciding is
-  tested, and the complexity limit (`.golangci.yml`) covers `cmd/probe`.
-
 ## Ruleset names
 
 - **Why:** the site needs ruleset names, but we store only ruleset 2, with no name.
