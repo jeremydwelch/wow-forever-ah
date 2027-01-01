@@ -22,6 +22,10 @@ The header has two rows of buttons, faction and ruleset, which together pick the
   are part of `ItemName`, so every item's name shows its tooltip on hover and keyboard focus.
   The item page also shows it in full, as phones have no hover.
   Random bonus stats aren't in the data, so the tooltip says when they are missing.
+- **The item page has three templates:** gear (weapons and armor), recipe, and material for
+  everything else, picked by the item's class (`src/lib/template.ts`). Each is a component in
+  `src/components/ItemTemplates.tsx` that fills in `ItemMarket`, the prices, history and details they
+  share. All three show the same for now ([plan](../briefs.md#item-pages-by-type)).
 - **"What should I do with this item?"** on the item page recommends the option that earns
   the most for each one, of what sells in a day, and lists the rest (`src/components/WhatToDo.tsx`). The ticked
   reagents are in the address (`?have=`), so Back keeps them. Professions you turn off are
