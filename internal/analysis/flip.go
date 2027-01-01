@@ -17,6 +17,7 @@ type Resale struct {
 // for all the units together, in copper.
 type Flip struct {
 	Units     int64
+	Dearest   int64 // the most any of them costs
 	Cost      int64
 	SalePrice int64 // for one, before the cut
 	Deposits  int64 // what listings that don't sell can be expected to lose
@@ -31,6 +32,7 @@ func FlipOf(r Resale, faction string) (Flip, bool) {
 	var best, f Flip
 	for i, step := range r.Ladder {
 		f.Units += step.Units
+		f.Dearest = step.Price
 		f.Cost += step.Units * step.Price
 		next, known := r.after(i)
 		if !known {

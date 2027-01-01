@@ -112,6 +112,16 @@ WHERE n.house_key = @house_key AND n.low <= i.vendor_pays - @min_profit::bigint
 ORDER BY d.units * i.vendor_pays - d.cost DESC, i.name, n.variant_key
 LIMIT @max_deals;
 
+-- name: FlipCandidates :many
+-- What a house lists for less than it's worth, with what analysis.FlipOf needs.
+SELECT i.id, i.name, i.quality, i.icon_url, i.sell_price, i.is_stackable, n.variant_key, n.observed_at,
+       n.ladder_price, n.ladder_units, m.sale_median, m.sales_days, m.buyer_prices, m.buyer_units, m.buyer_days
+FROM derived.item_now n
+JOIN derived.market_values m USING (item_id, house_key, variant_key)
+JOIN catalog.items i ON i.id = n.item_id
+WHERE n.house_key = @house_key AND m.house_key = @house_key
+  AND n.low < m.sale_median AND m.buyer_prices IS NOT NULL;
+
 -- name: ItemPreview :one
 -- What the tooltip is made from, and whether any listing has bonus stats,
 -- which the preview doesn't include.

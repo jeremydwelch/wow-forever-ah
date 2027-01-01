@@ -28,6 +28,13 @@ export default function ItemPage() {
 function BackToSearch() {
   const { houseId } = useParams()
   const { state } = useLocation()
+  if (state?.from === 'flips') {
+    return (
+      <Link className="back" to={`/houses/${houseId}/flips`}>
+        ← Back to flips
+      </Link>
+    )
+  }
   if (state?.from === 'vendor') {
     return (
       <Link className="back" to={`/houses/${houseId}/vendor`}>

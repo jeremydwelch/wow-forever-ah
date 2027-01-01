@@ -80,7 +80,7 @@ func itemMarkets(ctx context.Context, q *db.Queries, houseKey int16, items []int
 	}
 	for _, w := range worth {
 		m := out[w.ItemID]
-		m.Worth, m.Buyers = w.SaleMedian, buyers(w)
+		m.Worth, m.Buyers = w.SaleMedian, buyers(w.BuyerPrices, w.BuyerUnits, w.BuyerDays)
 		if w.SalesDays != nil {
 			m.SalesDays = int(*w.SalesDays)
 		}
@@ -90,10 +90,10 @@ func itemMarkets(ctx context.Context, q *db.Queries, houseKey int16, items []int
 }
 
 // buyers joins market_values' three buyer columns, which the table checks are as long.
-func buyers(w db.PlainWorthRow) []analysis.Buyers {
-	out := make([]analysis.Buyers, len(w.BuyerPrices))
-	for i, price := range w.BuyerPrices {
-		out[i] = analysis.Buyers{Price: price, Units: w.BuyerUnits[i], Days: int(w.BuyerDays[i])}
+func buyers(prices, units []int64, days []int16) []analysis.Buyers {
+	out := make([]analysis.Buyers, len(prices))
+	for i, price := range prices {
+		out[i] = analysis.Buyers{Price: price, Units: units[i], Days: int(days[i])}
 	}
 	return out
 }

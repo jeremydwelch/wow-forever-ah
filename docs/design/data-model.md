@@ -153,7 +153,6 @@ are commodities hasn't been counted.
   - `sells` is how many units [one seller sells in a day](analyzer.md#sales-a-day); `sold_days` of `sales_days` had
     any sold for `sale_price` or more. All three and `per_day` are NULL under 7 `sales_days`.
   - `asking` means nothing sold: `sale_price` is only the lowest listing.
-- `derived.flip_deals` comes with that feature.
 
 Catalog and app:
 - `catalog.items` (id, name, quality, class, subclass, icon_url, sell_price, vendor_pays, purchase_price, purchase_quantity, is_commodity, preview, source_namespace, static_build, fetched_at), `catalog.professions`, `catalog.skill_tiers`, `catalog.recipes` (id, name, profession, skill tier, crafted_item_id, crafted_quantity), `catalog.recipe_reagents` (recipe_id, item_id, quantity); all tagged with the `static_build` they came from

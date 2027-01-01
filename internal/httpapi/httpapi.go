@@ -28,6 +28,7 @@ type Data interface {
 	Sources(ctx context.Context, houseID, itemID int32) (*store.Sources, error)
 	Options(ctx context.Context, houseID, itemID int32, have, without []int32) (*store.Options, error)
 	VendorDeals(ctx context.Context, houseID int32) (*store.VendorDeals, error)
+	Flips(ctx context.Context, houseID int32) (*store.Flips, error)
 	Tooltip(ctx context.Context, itemID int32) (*store.Tooltip, error)
 	Professions(ctx context.Context) ([]store.Profession, error)
 	Crafts(ctx context.Context, houseID, professionID int32) (*store.Crafts, error)
@@ -78,13 +79,8 @@ func New(data Data, log *slog.Logger) http.Handler {
 		}
 		return data.Options(r.Context(), house, item, have, without)
 	})
-	handle("GET /api/houses/{house}/vendor-deals", func(r *http.Request) (any, error) {
-		house, err := pathID(r, "house")
-		if err != nil {
-			return nil, err
-		}
-		return data.VendorDeals(r.Context(), house)
-	})
+	handle("GET /api/houses/{house}/vendor-deals", forHouse(data.VendorDeals))
+	handle("GET /api/houses/{house}/flips", forHouse(data.Flips))
 	handle("GET /api/items/{item}/tooltip", func(r *http.Request) (any, error) {
 		item, err := pathID(r, "item")
 		if err != nil {
@@ -105,6 +101,17 @@ func pathID(r *http.Request, name string) (int32, error) {
 		return 0, errBadRequest(name + " must be a positive number")
 	}
 	return int32(id), nil
+}
+
+// forHouse answers with what get finds for the house in the address.
+func forHouse[T any](get func(ctx context.Context, house int32) (T, error)) func(r *http.Request) (any, error) {
+	return func(r *http.Request) (any, error) {
+		house, err := pathID(r, "house")
+		if err != nil {
+			return nil, err
+		}
+		return get(r.Context(), house)
+	}
 }
 
 // inHouse answers with what get finds for the house and one more ID in the address.

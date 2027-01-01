@@ -42,6 +42,10 @@ func (fake) VendorDeals(context.Context, int32) (*store.VendorDeals, error) {
 	return &store.VendorDeals{}, nil
 }
 
+func (fake) Flips(context.Context, int32) (*store.Flips, error) {
+	return &store.Flips{}, nil
+}
+
 func (fake) Tooltip(context.Context, int32) (*store.Tooltip, error) {
 	return &store.Tooltip{}, nil
 }
@@ -79,6 +83,8 @@ func TestAPI(t *testing.T) {
 		{"/api/houses/114/items/1/options?have=2320,", http.StatusBadRequest, "have must be"},
 		{"/api/houses/114/items/1/options?have=1" + strings.Repeat(",1", 500), http.StatusBadRequest, "at most 500"},
 		{"/api/houses/114/vendor-deals", http.StatusOK, `"deals"`},
+		{"/api/houses/114/flips", http.StatusOK, `"flips"`},
+		{"/api/houses/x/flips", http.StatusBadRequest, "house must be"},
 		{"/api/items/1/tooltip", http.StatusOK, `"lines"`},
 		{"/api/items/x/tooltip", http.StatusBadRequest, "item must be"},
 		{"/api/professions", http.StatusOK, `"name":"Alchemy"`},

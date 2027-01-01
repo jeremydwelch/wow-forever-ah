@@ -5,6 +5,7 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-31 | The flips list shows 10 silver of profit or more (owner) | Less isn't worth the trouble |
 | 2026-12-31 | A flip is only as many units as one seller can expect to sell in a day, and buys everything cheaper than it sells for | The same rule as crafts and the item page. Cheaper units left behind would sell first. It leaves out slow items that may earn more, which are also where worth is least sure |
 | 2026-12-31 | Reagents vendors sell only during Winter Veil are never priced from a vendor, even during the event | They're on sale a few weeks a year. A price that's too high for those weeks is safer than one nobody can get for the other eleven months, and it needs no event dates |
 | 2026-12-31 | The addon records a disenchant as loot of that item, not of the item's quality and level group | It needs no new code path, and the group can be worked out later from the item, even if we learn the groups are cut differently than the client's table says |

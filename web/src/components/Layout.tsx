@@ -15,6 +15,7 @@ export function Layout() {
             <NavLink to={`/houses/${house}`} end>
               Search
             </NavLink>
+            <NavLink to={`/houses/${house}/flips`}>Flips</NavLink>
             <NavLink to={`/houses/${house}/vendor`}>Vendor deals</NavLink>
             <NavLink to={`/houses/${house}/crafting`}>Crafting</NavLink>
           </nav>

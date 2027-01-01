@@ -13,6 +13,7 @@ Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
 | `GET /api/houses/{id}/items/{itemId}/sources` | How to get an item besides auction: a vendor's price, recipes with the cost of each reagent, and `drops`: up to 5 places it's looted from, with how often, from `item_drops.json` |
 | `GET /api/houses/{id}/items/{itemId}/options?have=&without=` | What to do with the item, most earned first, and what may not sell in a day last: vendor, auction or craft. `have` lists reagents that cost nothing, `without` professions to leave out. `inside` is what opening it gives, or null |
 | `GET /api/houses/{id}/vendor-deals` | Items listed for at least 5 copper less than a vendor pays |
+| `GET /api/houses/{id}/flips` | What to buy and sell there again for 10 silver or more, at most 100 |
 | `GET /api/professions` | Professions that make items |
 | `GET /api/houses/{id}/professions/{professionId}/crafts` | What a profession's recipes earn, and where to buy each reagent |
 | `GET /api/items/{itemId}/tooltip` | The game's tooltip, as lines, from `catalog.items.preview` |
@@ -31,6 +32,8 @@ Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
 - **Sources:** each recipe's `learnFrom` lists the ways to learn it, from
   `recipe_sources.json`, and is empty when nobody has recorded one. Each way lists its `places`:
   the trainers, vendors, quests or mobs, with a zone and a side where known. Crafts leave it out.
+- **Flips** are worked out on each request by `analysis.FlipOf` ([rules](analyzer.md)), from current prices and
+  worth. That took 0.12 seconds for a house with 12,000 made-up items, so there's no table for them.
 - **Options** are worked out on each request by `analysis.Market.Options`, from the house's
   current prices and what its items were worth. There's one for each thing that
   can be made from the item, however many steps it takes, up to 100. The `reagents` in the answer are the ones a visitor might have already,
