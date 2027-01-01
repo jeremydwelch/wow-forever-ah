@@ -1,4 +1,4 @@
-// What the API returns. The same shapes are in internal/store (site.go, deals.go, sitecrafts.go, sitesources.go). Prices are copper per unit. A price is null when
+// What the API returns. The same shapes are in internal/store (site.go, deals.go, flips.go, sitecrafts.go, sitesources.go). Prices are copper per unit. A price is null when
 // nothing for sale has a buyout.
 
 export interface House {
@@ -79,6 +79,23 @@ export interface VendorDeal extends ItemBase {
   units: number // cheap enough to gain from
   cost: number // to buy all of those
   profit: number
+}
+
+export interface Flips {
+  updatedAt: string | null // null if there are no flips
+  flips: Flip[] // most profit first, at most 100
+}
+
+// An item's cheapest units, to buy and sell at auction again.
+export interface Flip extends ItemBase {
+  variant: string // '' for no bonus stats
+  units: number // all of them sell in a day, we expect
+  low: number // what the cheapest of them costs
+  dearest: number // and the dearest
+  cost: number // of all of them
+  salePrice: number // for one, before the cut
+  deposits: number // expected to be lost on listings that don't sell
+  profit: number // after the cut and those deposits
 }
 
 export interface Profession {

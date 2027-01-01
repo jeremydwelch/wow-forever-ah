@@ -131,7 +131,6 @@ Prices come first because they need no guessing. Waiting costs little: raw data 
 - **PR #58** makes hourly rows for gear, a table of single sales and progress tables in
   `app`, which the [tables](data-model.md#derived-layer-rebuildable) no longer have.
   `migrations/00008_analyzer.sql` replaces it.
-- Flips have [rules](analyzer.md), but no smallest profit yet (question 6).
 
 ## Questions for the owner
 
@@ -143,8 +142,7 @@ Answer in any order; 1 matters most.
 3. ~~How fine should history be?~~ Hourly for commodities, daily for gear.
 4. ~~Postgres or BigQuery?~~ Postgres only.
 5. ~~Is "Sword of the Bear" a different item from "Sword of the Monkey"?~~ Yes.
-6. What makes a flip worth it: smallest profit, how fast it sells, how much gold it ties
-   up?
+6. ~~What makes a flip worth it?~~ 10 silver of profit or more, on what sells in a day.
 7. Should uncertain sales be shown with a label, or hidden?
 
 ## Answers so far

@@ -1,5 +1,5 @@
 // Every request the site makes.
-import type { Crafts, House, ItemDetail, ItemSummary, Options, Profession, Sources, Tooltip, VendorDeals } from './types'
+import type { Crafts, Flips, House, ItemDetail, ItemSummary, Options, Profession, Sources, Tooltip, VendorDeals } from './types'
 
 // The visitor hasn't given the site's password, or it has changed.
 export class PasswordNeeded extends Error {}
@@ -42,6 +42,10 @@ export function getOptions(houseId: string, itemId: number, choice: OptionsChoic
 
 export function getVendorDeals(houseId: string, signal: AbortSignal): Promise<VendorDeals | null> {
   return get(`/api/houses/${houseId}/vendor-deals`, signal)
+}
+
+export function getFlips(houseId: string, signal: AbortSignal): Promise<Flips | null> {
+  return get(`/api/houses/${houseId}/flips`, signal)
 }
 
 export function getTooltip(itemId: number, signal: AbortSignal): Promise<Tooltip | null> {

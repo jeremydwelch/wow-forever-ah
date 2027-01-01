@@ -2,7 +2,7 @@
 
 Unofficial auction house analyzer for WoW Forever: scrapes Blizzard's Game Data API, keeps price history, and shows prices, what items are worth and crafting profit for every auction house.
 
-Status: running on Google Cloud, with new prices every hour. The website is behind a password until launch. It has item search, price history, worth, tooltips, crafting profit, and items listed below vendor price. Flip deals come later. Design: [PLAN.md](PLAN.md). What's next: [TASKS.md](TASKS.md).
+Status: running on Google Cloud, with new prices every hour. The website is behind a password until launch. It has item search, price history, worth, tooltips, crafting profit, flips (buy and sell again), and items listed below vendor price. Design: [PLAN.md](PLAN.md). What's next: [TASKS.md](TASKS.md).
 
 Not affiliated with or endorsed by Blizzard Entertainment.
 

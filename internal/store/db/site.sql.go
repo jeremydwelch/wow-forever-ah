@@ -52,6 +52,71 @@ func (q *Queries) DailyLows(ctx context.Context, arg DailyLowsParams) ([]DailyLo
 	return items, nil
 }
 
+const flipCandidates = `-- name: FlipCandidates :many
+SELECT i.id, i.name, i.quality, i.icon_url, i.sell_price, i.is_stackable, n.variant_key, n.observed_at,
+       n.ladder_price, n.ladder_units, m.sale_median, m.sales_days, m.buyer_prices, m.buyer_units, m.buyer_days
+FROM derived.item_now n
+JOIN derived.market_values m USING (item_id, house_key, variant_key)
+JOIN catalog.items i ON i.id = n.item_id
+WHERE n.house_key = $1 AND m.house_key = $1
+  AND n.low < m.sale_median AND m.buyer_prices IS NOT NULL
+`
+
+type FlipCandidatesRow struct {
+	ID          int32
+	Name        string
+	Quality     string
+	IconUrl     *string
+	SellPrice   int64
+	IsStackable bool
+	VariantKey  string
+	ObservedAt  time.Time
+	LadderPrice []int64
+	LadderUnits []int64
+	SaleMedian  *int64
+	SalesDays   *int16
+	BuyerPrices []int64
+	BuyerUnits  []int64
+	BuyerDays   []int16
+}
+
+// What a house lists for less than it's worth, with what analysis.FlipOf needs.
+func (q *Queries) FlipCandidates(ctx context.Context, houseKey int16) ([]FlipCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, flipCandidates, houseKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FlipCandidatesRow
+	for rows.Next() {
+		var i FlipCandidatesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Quality,
+			&i.IconUrl,
+			&i.SellPrice,
+			&i.IsStackable,
+			&i.VariantKey,
+			&i.ObservedAt,
+			&i.LadderPrice,
+			&i.LadderUnits,
+			&i.SaleMedian,
+			&i.SalesDays,
+			&i.BuyerPrices,
+			&i.BuyerUnits,
+			&i.BuyerDays,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const houseFaction = `-- name: HouseFaction :one
 SELECT COALESCE(faction, '')::text AS faction FROM raw.houses WHERE house_key = $1
 `
