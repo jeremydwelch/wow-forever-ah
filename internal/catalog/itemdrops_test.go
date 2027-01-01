@@ -41,9 +41,17 @@ func TestDropsOf(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Drop{Place: Place{Name: "Fishing", Zone: "Stranglethorn Vale"}, Seen: 80, Looted: 275}
-	if len(fish.From) != 5 || fish.From[0] != want || fish.More != 4 {
-		t.Errorf("a fish: got %+v, want 5 places with %+v first and 4 more", fish, want)
+	want := Drop{Place: Place{Name: "Fishing", Zone: "Stranglethorn Vale"}, Seen: 80, Looted: 328}
+	if len(fish.From) != 5 || fish.From[1] != want || fish.More != 4 {
+		t.Errorf("a fish: got %+v, want 5 places with %+v second and 4 more", fish, want)
+	}
+	// Copper Ore: 297 of 298 is surer than 70 of 70.
+	copper, err := DropsOf(2770)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(copper.From) < 2 || copper.From[0].Name != "Copper Vein" || copper.From[1].Name != "Poor Copper Vein" {
+		t.Errorf("copper: got %+v, want the vein with the most loots first", copper.From)
 	}
 	// Light Leather is skinned.
 	if leather, _ := DropsOf(2318); len(leather.From) == 0 || leather.From[0].How != "skinning" {

@@ -31,16 +31,12 @@ Written 2027-01-01, from the owner's requests.
     `Site.sources` leaves them out today.
   - Dropped: the mobs, with how often.
   - Not vendors: we only know the 55 reagents they sell.
-- **Ranking drops:** by the low end of the 95% Wilson interval of `seen` / `looted`, so more loots
-  count for more. Copper Vein (297 of 298) then beats Poor Copper Vein (70 of 70).
-  `item_drops.json` keeps 5 sources per item, picked the old way, so
-  [make it again](discovery.md#what-drops-an-item-2026-12-31) from EG Link. Under 20 loots, still show counts.
-- **Gathering and mobs apart:** keep the best few of each in the file, or one can crowd out the
-  other. Do it in the same rebuild as the ranking.
+- **Gathering and mobs apart:** `item_drops.json` already has the 5 best of each, in one
+  [list](discovery.md#what-drops-an-item-2026-12-31). The key in `at`, which the API leaves out, and `how` tell them apart.
 - **Which item teaches a recipe:** join the client's tables
   [as for the skill](discovery.md#recipe-skill-and-cooldowns). Tried 2027-01-01 on build 1.60.1.71619: all 1,680
   recipes that an item teaches get one, and 31 get several, so keep a list. 235 of them have
-  drops in `item_drops.json`, but only 35 have a source with 20 loots or more.
+  drops in `item_drops.json`, but only 100 have a source with 20 loots or more.
 - **Recipe pages:** `HowToGet` is only drawn when the item has been listed, and an item missing
   from `catalog.items` is a 404. Check how many teaching items are missing before linking to them.
 - **Done when:** each template shows the above, and `docs/design/web.md` describes them.

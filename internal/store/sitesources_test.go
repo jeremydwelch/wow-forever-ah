@@ -58,9 +58,9 @@ func TestSources(t *testing.T) {
 			t.Errorf("ale in house %d: got %+v, %v, want a vendor price: %v", house, ale, err, sold)
 		}
 	}
-	// Linen Cloth drops from many mobs: the file keeps the best five.
-	if cloth, err := site.Sources(t.Context(), 114, 2589); err != nil || len(cloth.Drops.From) != 5 || cloth.Drops.More == 0 {
-		t.Errorf("drops of cloth: got %+v, %v, want five and more", cloth, err)
+	// Linen Cloth drops from many mobs: the file keeps the best five, and four chests.
+	if cloth, err := site.Sources(t.Context(), 114, 2589); err != nil || len(cloth.Drops.From) != 9 || cloth.Drops.More == 0 {
+		t.Errorf("drops of cloth: got %+v, %v, want nine and more", cloth, err)
 	}
 	for _, id := range [][2]int32{{999, 500}, {114, 999}} {
 		if _, err := site.Sources(t.Context(), id[0], id[1]); !errors.Is(err, store.ErrNotFound) {

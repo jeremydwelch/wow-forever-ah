@@ -173,7 +173,7 @@ export interface Sources {
   vendorPrice: number | null // for one; null = vendors don't sell it
   recipes: Source[] // cheapest per unit first
   unpriced: number // more recipes, with a reagent that can't be bought now
-  drops: { from: Drop[]; more: number } // what it's looted from, the best first; more = places left out
+  drops: { from: Drop[]; more: number } // what it's looted from, the best and surest first; more = places left out
 }
 
 // Something an item was looted from, as players recorded it: a mob, a boss, a node, a chest, a container or fishing in a zone.
