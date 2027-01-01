@@ -137,13 +137,25 @@ func (s *Scraper) saveRulesets(ctx context.Context) error {
 	for _, e := range entries {
 		rs, err := s.api.Ruleset(ctx, e.ID)
 		if err == nil {
-			err = s.store.UpsertRuleset(ctx, rs.ID, rs.Name, rs.Status, s.now())
+			err = s.saveRuleset(ctx, rs)
 		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("ruleset %d: %w", e.ID, err))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// saveRuleset stores what it can, and fails if a part is missing, which means we
+// misread the document.
+func (s *Scraper) saveRuleset(ctx context.Context, rs blizzard.Ruleset) error {
+	if err := s.store.UpsertRuleset(ctx, rs.ID, rs.Name, rs.Status, s.now()); err != nil {
+		return err
+	}
+	if rs.Name == "" || rs.Status == "" {
+		return fmt.Errorf("no name or status in the document: %+v", rs)
+	}
+	return nil
 }
 
 // updateAll updates every target, waiting for late ones until deadline.

@@ -228,6 +228,9 @@ func TestUpsertRuleset(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := raw.UpsertRuleset(ctx, 2, "", "", base); err != nil {
+		t.Fatal(err)
+	}
 	var name, status string
 	if err := owner.QueryRow(ctx, `SELECT name, status FROM raw.rulesets WHERE ruleset_id = 2`).Scan(&name, &status); err != nil {
 		t.Fatal(err)

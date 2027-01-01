@@ -47,7 +47,8 @@ type SnapshotWrite struct {
 	Changes      auction.Changes
 }
 
-// UpsertRuleset records a ruleset's name and status.
+// UpsertRuleset records a ruleset's name and status. An empty one keeps the last
+// one stored.
 func (r *Raw) UpsertRuleset(ctx context.Context, rulesetID int64, name, status string, at time.Time) error {
 	id, err := narrow.Int16(rulesetID, "ruleset id")
 	if err != nil {
