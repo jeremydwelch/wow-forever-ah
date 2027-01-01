@@ -2,7 +2,7 @@
 
 Context for tasks in [TASKS.md](../TASKS.md) that need more than one line. The PR
 that finishes a task deletes its brief. Written 2026-12-24 to
-2026-12-30: check against the code before you start.
+2027-01-01: check against the code before you start.
 
 ## Cold-start test
 
@@ -10,6 +10,43 @@ that finishes a task deletes its brief. Written 2026-12-24 to
 - **Do:** start a new session with only "do the next task in TASKS.md". Note what it
   asked, got wrong or read for nothing.
 - **Done when:** the docs that caused each problem are fixed. Repeat before Phase 3.
+
+## Item pages by type
+
+Written 2027-01-01, from the owner's requests.
+
+- **Why:** every item gets the same page, so gear shows advice it doesn't need and hides
+  what matters.
+- **Templates:** picked by the item's class from the API, one component each. They share
+  the title, prices and history.
+
+  | Template | Items | What's special |
+  |---|---|---|
+  | Gear | weapons, armor | no "What should I do with this item?", a short "How do I get it?" |
+  | Recipe | patterns, plans, formulas | what it makes, where to get it |
+  | Material (the default) | everything else | keeps "What should I do with this item?" |
+
+- **Gear, prices:** `vendor_pays` isn't among the page's prices today, so add it when the section
+  goes. If a recipe uses the gear as a reagent, show one "Used in" line.
+- **Gear, how to get it:**
+  - Crafted: profession, skill, reagents, trainers, and a link to the item that teaches it, with
+    what drops that item. Also list recipes with a reagent that isn't for sale, without a total;
+    `Site.sources` leaves them out today.
+  - Dropped: the mobs, with how often.
+  - Not vendors: we only know the 55 reagents they sell.
+- **Ranking drops:** by the low end of the 95% Wilson interval of `seen` / `looted`, so more loots
+  count for more. Copper Vein (297 of 298) then beats Poor Copper Vein (70 of 70).
+  `item_drops.json` keeps 5 sources per item, picked the old way, so
+  [make it again](discovery.md#what-drops-an-item-2026-12-31) from EG Link. Under 20 loots, still show counts.
+- **Gathering and mobs apart:** keep the best few of each in the file, or one can crowd out the
+  other. Do it in the same rebuild as the ranking.
+- **Which item teaches a recipe:** join the client's tables
+  [as for the skill](discovery.md#recipe-skill-and-cooldowns). Tried 2027-01-01 on build 1.60.1.71619: all 1,680
+  recipes that an item teaches get one, and 31 get several, so keep a list. 235 of them have
+  drops in `item_drops.json`, but only 35 have a source with 20 loots or more.
+- **Recipe pages:** `HowToGet` is only drawn when the item has been listed, and an item missing
+  from `catalog.items` is a 404. Check how many teaching items are missing before linking to them.
+- **Done when:** each template shows the above, and `docs/design/web.md` describes them.
 
 ## Privacy policy
 
