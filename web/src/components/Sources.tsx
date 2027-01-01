@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { getSources } from '../api/client'
-import type { ItemBase, RecipeItem, Source, Sources } from '../api/types'
+import type { CraftBuy, ItemBase, RecipeItem, Source, Sources } from '../api/types'
 import { describeChance, describeDrop } from '../lib/drops'
 import { formatCount, formatEvery, formatMoney } from '../lib/format'
 import { describeLearnFrom, withoutDrops } from '../lib/learn'
@@ -43,18 +43,22 @@ export function Recipe({ recipe }: { recipe: Source }) {
         </div>
         {hasPrice(recipe) && <span>{formatMoney(costOfOne(recipe))}</span>}
       </div>
-      {recipe.reagents.map((reagent) => (
-        <Line key={reagent.id} price={reagent.soldOut ? null : reagent.cost}>
-          {formatCount(reagent.units)} × <ItemLink item={reagent} />
-          {!reagent.soldOut && <span className="note">{whereToBuy(reagent)}</span>}
-        </Line>
-      ))}
+      <Reagents reagents={recipe.reagents} />
       {recipe.taughtBy.map((item) => (
         <TaughtBy key={item.id} item={item} />
       ))}
       <LearnFrom sources={known ? withoutDrops(recipe.learnFrom) : recipe.learnFrom} />
     </>
   )
+}
+
+export function Reagents({ reagents }: { reagents: CraftBuy[] }) {
+  return reagents.map((reagent) => (
+    <Line key={reagent.id} price={reagent.soldOut ? null : reagent.cost}>
+      {formatCount(reagent.units)} × <ItemLink item={reagent} />
+      {!reagent.soldOut && <span className="note">{whereToBuy(reagent)}</span>}
+    </Line>
+  ))
 }
 
 // The item that teaches a recipe, and what drops that item.
@@ -72,7 +76,7 @@ function TaughtBy({ item }: { item: RecipeItem }) {
   )
 }
 
-function ItemLink({ item }: { item: ItemBase }) {
+export function ItemLink({ item }: { item: ItemBase }) {
   const { houseId } = useParams()
   const { state } = useLocation() // kept, for the way back to the list
   return (
@@ -111,7 +115,7 @@ function DropList({ drops }: { drops: Sources['drops'] }) {
   )
 }
 
-function describeRecipe({ profession, skill, learnFrom, cooldown, makes, varies }: Source): string {
+export function describeRecipe({ profession, skill, learnFrom, cooldown, makes, varies }: Source): string {
   const parts = [profession]
   if (skill) parts.push(describeSkill(skill).toLowerCase())
   if (learnFrom.length) parts.push(describeLearnFrom(learnFrom))

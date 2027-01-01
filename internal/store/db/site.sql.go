@@ -645,6 +645,62 @@ func (q *Queries) RecipesMaking(ctx context.Context, itemID int32) ([]RecipesMak
 	return items, nil
 }
 
+const recipesTaught = `-- name: RecipesTaught :many
+SELECT r.id, p.name AS profession, COALESCE((r.crafted_min + r.crafted_max) / 2, 1)::bigint AS makes,
+       COALESCE(r.crafted_min <> r.crafted_max, false)::boolean AS makes_varies, r.name,
+       i.id AS product_id, COALESCE(i.name, '')::text AS product_name, COALESCE(i.quality, '')::text AS quality, i.icon_url
+FROM catalog.recipes r
+JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
+JOIN catalog.professions p ON p.id = t.profession_id
+LEFT JOIN catalog.items i ON i.id = r.crafted_item_id
+WHERE r.id = ANY($1::integer[])
+ORDER BY r.id
+`
+
+type RecipesTaughtRow struct {
+	ID          int32
+	Profession  string
+	Makes       int64
+	MakesVaries bool
+	Name        string
+	ProductID   *int32
+	ProductName string
+	Quality     string
+	IconUrl     *string
+}
+
+// Some recipes and what they make. product_id is null if the recipe makes no item,
+// as with most enchants, or one the catalog doesn't have. makes is as in SiteCrafts.
+func (q *Queries) RecipesTaught(ctx context.Context, recipeIds []int32) ([]RecipesTaughtRow, error) {
+	rows, err := q.db.Query(ctx, recipesTaught, recipeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RecipesTaughtRow
+	for rows.Next() {
+		var i RecipesTaughtRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Profession,
+			&i.Makes,
+			&i.MakesVaries,
+			&i.Name,
+			&i.ProductID,
+			&i.ProductName,
+			&i.Quality,
+			&i.IconUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const searchItems = `-- name: SearchItems :many
 SELECT i.id, i.name, i.quality, i.icon_url,
        COALESCE(n.low, -1)::bigint AS low, COALESCE(n.units, 0)::bigint AS units

@@ -17,7 +17,7 @@ Written 2027-01-01, from the owner's requests.
 
 - **Why:** every item gets the same page, so gear shows advice it doesn't need and hides
   what matters.
-- **Templates:** [built](design/web.md), and gear is done. What each is to become:
+- **Templates:** [built](design/web.md), and gear and recipe are done. What each is to become:
 
   | Template | Items | What's special |
   |---|---|---|
@@ -27,9 +27,6 @@ Written 2027-01-01, from the owner's requests.
 
 - **Gathering and mobs apart:** `item_drops.json` already has the 5 best of each, in one
   [list](discovery.md#what-drops-an-item-2026-12-31). The key in `at`, which the API leaves out, and `how` tell them apart.
-- **Recipe pages:** `HowToGet` is only drawn when the item has been listed, and an item missing
-  from `catalog.items` is a 404. The catalog job now fetches the
-  items that teach recipes too, but some may be in neither namespace: link only to those stored.
 - **Done when:** each template shows the above, and `docs/design/web.md` describes them.
 
 ## Privacy policy

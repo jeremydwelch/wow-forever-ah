@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"slices"
 )
 
 //go:embed recipe_items.json
@@ -19,4 +20,20 @@ func RecipeItems() (map[int32][]int32, error) {
 		return nil, fmt.Errorf("parsing recipe items: %w", err)
 	}
 	return file.Items, nil
+}
+
+// RecipesTaughtBy returns the recipes an item teaches, by ID. Nearly always one or none.
+func RecipesTaughtBy(itemID int32) ([]int32, error) {
+	items, err := RecipeItems()
+	if err != nil {
+		return nil, err
+	}
+	var recipes []int32
+	for recipe, teaching := range items {
+		if slices.Contains(teaching, itemID) {
+			recipes = append(recipes, recipe)
+		}
+	}
+	slices.Sort(recipes)
+	return recipes, nil
 }

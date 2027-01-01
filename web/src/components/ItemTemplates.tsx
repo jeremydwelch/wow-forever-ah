@@ -4,13 +4,14 @@ import { formatMoney } from '../lib/format'
 import { HowToGet, HowToGetGear } from './HowToGet'
 import { ItemMarket } from './ItemMarket'
 import { ItemName } from './ItemName'
+import { HowToGetRecipe, WhatItMakes } from './RecipePage'
 import { WhatToDo } from './WhatToDo'
 
 // One component for each kind of item page. lib/template.ts says which item gets which.
 
 interface Props {
   item: ItemDetail
-  variant: Variant
+  variant?: Variant // none if it was never listed in this house
 }
 
 // Gear can only be sold, so its prices say all there is to do with it.
@@ -55,8 +56,17 @@ function UsedIn({ products }: { products: ItemBase[] }) {
   )
 }
 
+// A recipe can only be learned or sold, so it shows what it makes instead of what to do with it.
 export function RecipeItem({ item, variant }: Props) {
-  return <ItemMarket item={item} variant={variant} uses={<Uses item={item} variant={variant} />} sources={<HowToGet item={item} />} />
+  return (
+    <ItemMarket
+      item={item}
+      variant={variant}
+      facts={<VendorPays price={item.vendorPays} />}
+      uses={<WhatItMakes item={item} />}
+      sources={<HowToGetRecipe item={item} />}
+    />
+  )
 }
 
 export function MaterialItem({ item, variant }: Props) {
@@ -67,7 +77,7 @@ function Uses({ item, variant }: Props) {
   const { houseId } = useParams()
   return (
     <>
-      {variant.key && <p className="note">What to do with it is worked out for one without bonus stats.</p>}
+      {variant?.key && <p className="note">What to do with it is worked out for one without bonus stats.</p>}
       <WhatToDo key={`${houseId}-${item.id}`} item={item} />
     </>
   )

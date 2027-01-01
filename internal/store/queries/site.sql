@@ -193,6 +193,19 @@ WHERE r.crafted_item_id = @item_id::integer
   AND NOT EXISTS (SELECT FROM catalog.recipe_reagents g WHERE g.recipe_id = r.id AND g.item_id = r.crafted_item_id)
 ORDER BY r.id;
 
+-- name: RecipesTaught :many
+-- Some recipes and what they make. product_id is null if the recipe makes no item,
+-- as with most enchants, or one the catalog doesn't have. makes is as in SiteCrafts.
+SELECT r.id, p.name AS profession, COALESCE((r.crafted_min + r.crafted_max) / 2, 1)::bigint AS makes,
+       COALESCE(r.crafted_min <> r.crafted_max, false)::boolean AS makes_varies, r.name,
+       i.id AS product_id, COALESCE(i.name, '')::text AS product_name, COALESCE(i.quality, '')::text AS quality, i.icon_url
+FROM catalog.recipes r
+JOIN catalog.skill_tiers t ON t.id = r.skill_tier_id
+JOIN catalog.professions p ON p.id = t.profession_id
+LEFT JOIN catalog.items i ON i.id = r.crafted_item_id
+WHERE r.id = ANY(@recipe_ids::integer[])
+ORDER BY r.id;
+
 -- name: ItemBases :many
 -- What every view of an item shows, for some items.
 SELECT id, name, quality, icon_url FROM catalog.items WHERE id = ANY(@item_ids::integer[]) ORDER BY id;
