@@ -69,8 +69,8 @@ type NPC[Row any] struct {
 	Build string `json:"build"`
 	// Side is the character's: "Horde" or "Alliance".
 	Side string `json:"side"`
-	// Reaction is how the NPC sees the character: 4 is neutral, 8 exalted.
-	// Vendors charge less from 5 up.
+	// Reaction is how the NPC sees the character: 4 is neutral, 8 exalted. It
+	// doesn't tell a discount: at 5, some vendors charge full price and others 5% less.
 	Reaction int   `json:"reaction"`
 	Rows     []Row `json:"rows"`
 }
@@ -78,7 +78,7 @@ type NPC[Row any] struct {
 // Sold is one item a vendor sells.
 type Sold struct {
 	ID int32 `json:"id"`
-	// Price is in copper, for Count units.
+	// Price is in copper, for Count units, after any discount for standing.
 	Price int64 `json:"price"`
 	Count int   `json:"count"`
 	// Stock is how many were left, or -1 when it never runs out.

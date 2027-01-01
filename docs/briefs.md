@@ -24,7 +24,7 @@ Written 2026-12-30.
 |---|---|---|
 | Skill to learn trainer recipes | the [skill filter](discovery.md#recipe-skill-and-cooldowns), which estimates it | EG Link (343 of 630, built); the addon for the rest |
 | Where a recipe comes from: trainer, vendor, drop or quest | the item page | EG Link's trainers, vendors, quests and loot ([built](discovery.md#where-recipes-come-from-2026-12-31), for 1,289 of 2,310, with names and zones) |
-| What vendors sell, with limited stock | reagent costs ([the list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | EG Link (built, for the 55 reagents sold all year in unlimited stock); the addon to check it |
+| What vendors sell, with limited stock | reagent costs ([the list](discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15)) | EG Link (built, for the 55 reagents sold all year in unlimited stock), [checked](discovery.md#first-harvest-2027-01-01) with the addon |
 | What nodes, chests, containers and fishing give | the item page ([built](discovery.md#what-drops-an-item-2026-12-31)); what a clam or lockbox is worth ([built](discovery.md#what-a-container-gives-2026-12-31), with a worth for 5 containers and no lockbox) | EG Link, which is thin on fishing and containers; the owner's own loot |
 | What disenchanting gives | [price bounds](#price-bounds) | the addon, which records each item the owner disenchants (built): [54 groups](discovery.md#game-data-sources-2026-12-31) to fill |
 | Deposits | [flips](discovery.md#other) | known, except at Blackwater and for some gear; the owner notes those by hand for now |
@@ -55,7 +55,8 @@ Written 2026-12-30.
 - **Limits, accepted:** only the owner's faction. In dungeons the game hides which mob was
   killed. A trainer may not list recipes above the character's profession rank.
 - **Functions**, all in the [interface code](https://github.com/Gethe/wow-ui-source/tree/forever)
-  of client 1.60.1.71619 but not yet tried in game:
+  of client 1.60.1.71619. Trainers, vendors, corpses, fishing and disenchanting
+  [work in game](discovery.md#first-harvest-2027-01-01):
   - trainers: `GetTrainerServiceInfo`, `GetTrainerServiceSkillReq`, `GetTrainerServiceCost`,
     and `C_TooltipInfo.GetTrainerService` for the spell; `SetTrainerServiceTypeFilter` shows
     unavailable and known recipes too
@@ -64,14 +65,15 @@ Written 2026-12-30.
     addon does; `C_Item.GetItemIDByGUID` for a container; `IsFishingLoot`;
     `C_Map.GetPlayerMapPosition` for the spot
   - recipe sources, not used yet: `C_TradeSkillUI.GetRecipeSourceText`
-- **Check early:** that the file has rows at all, and whether a trainer shows recipes to a
-  character without that profession, or above its rank. For loot: that coins add up
-  (we take a coin slot's count to be copper), that a clam counts as `item:<its number>`, and
-  what one fishing catch looks like. Skin a mob that was looted first: if the game reports
-  the skinning spell only after the loot window, the file has no `|spell:` key for it.
-  Disenchant an item: it should appear as `item:<its number>|spell:13262`. That relies on
-  the item still being in the bags while its loot is open, as it is for a container.
-- **Done when:** the vendor list and trainer skills come from what was recorded.
+- **Still to check:** whether a trainer shows recipes to a character without that profession,
+  or above its rank. For loot: that coins add up (we take a coin slot's count to be copper)
+  and that a clam counts as `item:<its number>`. Skin a mob that was looted first: if the
+  game reports the skinning spell only after the loot window, the file has no `|spell:` key
+  for it.
+- **Trainers to visit:** the 287 recipes whose skill is still an estimate are mostly high:
+  Leatherworking 68, Blacksmithing 59, Tailoring 48, Engineering 45, Enchanting 27,
+  Alchemy 24, others 16. 220 of them look like 200 or more.
+- **Done when:** trainer skills come from what was recorded, for the recipes EG Link lacks.
 
 ## Sell odds
 
