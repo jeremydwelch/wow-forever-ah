@@ -2,8 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { getSources } from '../api/client'
-import type { CraftBuy, ItemBase, RecipeItem, Source, Sources } from '../api/types'
-import { describeChance, describeDrop } from '../lib/drops'
+import type { CraftBuy, Drop, DropKind, ItemBase, RecipeItem, Source, Sources } from '../api/types'
+import { describeChance, describeDrop, groupDrops } from '../lib/drops'
 import { formatCount, formatEvery, formatMoney } from '../lib/format'
 import { describeLearnFrom, withoutDrops } from '../lib/learn'
 import { describeSkill } from '../lib/skill'
@@ -90,29 +90,60 @@ export function ItemLink({ item }: { item: ItemBase }) {
 export function Drops({ drops }: { drops: Sources['drops'] }) {
   return (
     <>
-      <div className="line">
-        <div>
-          <strong>Loot it</strong>
-          <span className="note">How often each had it, as players recorded. The best first, where more loots count as surer</span>
-        </div>
-      </div>
+      <DropHeading title="Loot it" explain />
       <DropList drops={drops} />
     </>
+  )
+}
+
+const KIND_TITLES: Record<DropKind, string> = { gather: 'Gather it', mob: 'Kill mobs', other: 'Open or find it' }
+
+// The same with a list for each way to farm it, as items of a list.
+export function DropsByKind({ drops }: { drops: Sources['drops'] }) {
+  const groups = groupDrops(drops.from)
+  return groups.map((group, i) => (
+    <li key={group.kind}>
+      <DropHeading title={KIND_TITLES[group.kind]} explain={i === 0} />
+      <DropLines drops={group.drops} />
+      {i === groups.length - 1 && <MoreDrops more={drops.more} />}
+    </li>
+  ))
+}
+
+function DropHeading({ title, explain }: { title: string; explain: boolean }) {
+  return (
+    <div className="line">
+      <div>
+        <strong>{title}</strong>
+        {explain && (
+          <span className="note">How often each had it, as players recorded. The best first, where more loots count as surer</span>
+        )}
+      </div>
+    </div>
   )
 }
 
 function DropList({ drops }: { drops: Sources['drops'] }) {
   return (
     <>
-      {drops.from.map((drop) => (
-        <div key={describeDrop(drop)} className="line">
-          <div>{describeDrop(drop)}</div>
-          <span>{describeChance(drop)}</span>
-        </div>
-      ))}
-      {drops.more > 0 && <p className="note">{formatCount(drops.more)} more {drops.more === 1 ? 'place is' : 'places are'} left out.</p>}
+      <DropLines drops={drops.from} />
+      <MoreDrops more={drops.more} />
     </>
   )
+}
+
+function DropLines({ drops }: { drops: Drop[] }) {
+  return drops.map((drop) => (
+    <div key={describeDrop(drop)} className="line">
+      <div>{describeDrop(drop)}</div>
+      <span>{describeChance(drop)}</span>
+    </div>
+  ))
+}
+
+function MoreDrops({ more }: { more: number }) {
+  if (more === 0) return null
+  return <p className="note">{formatCount(more)} more {more === 1 ? 'place is' : 'places are'} left out.</p>
 }
 
 export function describeRecipe({ profession, skill, learnFrom, cooldown, makes, varies }: Source): string {
