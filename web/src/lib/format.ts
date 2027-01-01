@@ -19,6 +19,14 @@ export function formatMoney(copper: number): string {
   return text.join(' ') || '0c'
 }
 
+// Reads what formatMoney writes, such as "1g 20s" or "1,200g". Null for anything else.
+export function parseMoney(text: string): number | null {
+  const match = /^(?:(\d+)g)?(?:(\d+)s)?(?:(\d+)c)?$/.exec(text.toLowerCase().replace(/[\s,]/g, ''))
+  if (!match?.[0]) return null
+  const [gold, silver, copper] = match.slice(1).map((n) => Number(n ?? 0)) as [number, number, number]
+  return gold * 10_000 + silver * 100 + copper
+}
+
 // A share of a price. Tenths of a copper only show below 1 silver, where they matter.
 export function formatShare(copper: number): string {
   return formatMoney(Math.abs(copper) < 100 ? Math.round(copper * 10) / 10 : Math.round(copper))

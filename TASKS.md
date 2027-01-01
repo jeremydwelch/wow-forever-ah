@@ -12,7 +12,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 [Brief](docs/briefs.md#depth-pricing).
 
-- site: on the item page, work out the cost of buying N, the lowest price left, and the units ahead of a price
 - api + site: sold a day as a range, and days of supply that count restocking
 
 ### Analyzer v1

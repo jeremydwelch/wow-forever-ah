@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { formatAge, formatEvery, formatMoney, formatShare } from './format'
+import { formatAge, formatEvery, formatMoney, formatShare, parseMoney } from './format'
 
 test.each([
   [0, '0c'],
@@ -36,4 +36,16 @@ test.each([
   [156.67, '1s 57c'],
 ])('formatShare(%d) is %s', (copper, want) => {
   expect(formatShare(copper)).toBe(want)
+})
+
+test.each([
+  ['12g 3s 4c', 120_304],
+  ['1,200G', 12_000_000],
+  ['120s', 12_000],
+  ['5c', 5],
+  ['12', null], // gold or copper?
+  ['3c 1g', null],
+  ['', null],
+])('parseMoney(%j) is %s', (text, want) => {
+  expect(parseMoney(text)).toBe(want)
 })
