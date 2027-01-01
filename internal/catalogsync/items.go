@@ -7,6 +7,7 @@ import (
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 	"github.com/jeremydwelch/wow-forever-ah/internal/catalog"
+	"github.com/jeremydwelch/wow-forever-ah/internal/narrow"
 )
 
 // errNotFound means an item is in no static namespace.
@@ -67,7 +68,7 @@ func (s *Syncer) syncItem(ctx context.Context, id int32) error {
 	switch {
 	case errors.Is(err, errNotFound):
 		return s.park(ctx, id, &s.sum.ItemsMissing)
-	case errors.Is(err, errOutOfRange):
+	case errors.Is(err, narrow.ErrOutOfRange):
 		// Parked like a missing item, so it can't block the queue.
 		s.log.Warn("skipping item", "id", id, "err", err)
 		return s.park(ctx, id, &s.sum.ItemsInvalid)

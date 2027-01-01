@@ -11,6 +11,7 @@ import (
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
 	"github.com/jeremydwelch/wow-forever-ah/internal/catalog"
+	"github.com/jeremydwelch/wow-forever-ah/internal/job"
 )
 
 // API is the part of *blizzard.Client the syncer uses.
@@ -80,7 +81,7 @@ type Syncer struct {
 
 // New returns a syncer.
 func New(api API, db Store, cfg Config, log *slog.Logger) *Syncer {
-	return &Syncer{api: api, db: db, cfg: cfg.withDefaults(), log: log, now: time.Now, pause: sleep}
+	return &Syncer{api: api, db: db, cfg: cfg.withDefaults(), log: log, now: time.Now, pause: job.Sleep}
 }
 
 // Sync records the current data build, walks the recipes if this build has had
@@ -104,19 +105,4 @@ func (s *Syncer) sync(ctx context.Context) error {
 		return err
 	}
 	return s.syncItems(ctx)
-}
-
-// sleep waits for d and reports whether ctx is still live.
-func sleep(ctx context.Context, d time.Duration) bool {
-	if d <= 0 {
-		return ctx.Err() == nil
-	}
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-t.C:
-		return true
-	case <-ctx.Done():
-		return false
-	}
 }

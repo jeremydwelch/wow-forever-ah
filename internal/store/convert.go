@@ -1,26 +1,11 @@
 package store
 
 import (
-	"fmt"
 	"math"
 	"time"
 )
 
 // Small conversions between Go values and column types, shared by the stores.
-
-func toInt16(v int64, field string) (int16, error) {
-	if v < math.MinInt16 || v > math.MaxInt16 {
-		return 0, fmt.Errorf("%s %d out of range", field, v)
-	}
-	return int16(v), nil
-}
-
-func toInt32(v int64, field string) (int32, error) {
-	if v < math.MinInt32 || v > math.MaxInt32 {
-		return 0, fmt.Errorf("%s %d out of range", field, v)
-	}
-	return int32(v), nil
-}
 
 // nilIfEmpty maps "" to SQL NULL.
 func nilIfEmpty(s string) *string {

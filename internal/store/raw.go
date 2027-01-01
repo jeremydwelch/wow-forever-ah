@@ -11,6 +11,7 @@ import (
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/analysis"
 	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
+	"github.com/jeremydwelch/wow-forever-ah/internal/narrow"
 	"github.com/jeremydwelch/wow-forever-ah/internal/store/db"
 )
 
@@ -48,7 +49,7 @@ type SnapshotWrite struct {
 
 // UpsertRuleset records a ruleset from the ruleset index.
 func (r *Raw) UpsertRuleset(ctx context.Context, rulesetID int64, name string, at time.Time) error {
-	id, err := toInt16(rulesetID, "ruleset id")
+	id, err := narrow.Int16(rulesetID, "ruleset id")
 	if err != nil {
 		return err
 	}
@@ -59,7 +60,7 @@ func (r *Raw) UpsertRuleset(ctx context.Context, rulesetID int64, name string, a
 
 // UpsertHouse records a house as seen at time at and returns its house_key.
 func (r *Raw) UpsertHouse(ctx context.Context, h auction.House, at time.Time) (int16, error) {
-	id, err := toInt32(h.HouseID, "house id")
+	id, err := narrow.Int32(h.HouseID, "house id")
 	if err != nil {
 		return 0, err
 	}
@@ -124,7 +125,7 @@ func (r *Raw) HouseFactions(ctx context.Context) (map[int16]string, error) {
 
 // HouseKey returns the house_key of Blizzard's house ID, such as 114.
 func (r *Raw) HouseKey(ctx context.Context, houseID int64) (int16, error) {
-	id, err := toInt32(houseID, "house id")
+	id, err := narrow.Int32(houseID, "house id")
 	if err != nil {
 		return 0, err
 	}
@@ -376,7 +377,7 @@ func closeVersions(ctx context.Context, q *db.Queries, s SnapshotWrite, id int64
 
 // snapshotParams converts a SnapshotWrite to the snapshot row.
 func snapshotParams(s SnapshotWrite) (db.InsertSnapshotParams, error) {
-	rows, err := toInt32(int64(s.RowCount), "row count")
+	rows, err := narrow.Int32(int64(s.RowCount), "row count")
 	if err != nil {
 		return db.InsertSnapshotParams{}, err
 	}

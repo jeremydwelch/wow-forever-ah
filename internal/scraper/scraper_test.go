@@ -162,14 +162,3 @@ func TestCleanUp(t *testing.T) {
 		t.Errorf("old payload kept after a retention error: %v", err)
 	}
 }
-
-func TestSleep(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	if !sleep(ctx, 0) || !sleep(ctx, time.Millisecond) {
-		t.Error("live context: want true")
-	}
-	cancel()
-	if sleep(ctx, time.Hour) || sleep(ctx, 0) {
-		t.Error("cancelled context: want false")
-	}
-}

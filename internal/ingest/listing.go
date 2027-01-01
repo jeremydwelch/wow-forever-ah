@@ -5,19 +5,19 @@ package ingest
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 
 	"github.com/jeremydwelch/wow-forever-ah/internal/auction"
 	"github.com/jeremydwelch/wow-forever-ah/internal/blizzard"
+	"github.com/jeremydwelch/wow-forever-ah/internal/narrow"
 )
 
 // FromAuction converts one decoded API listing.
 func FromAuction(a blizzard.Auction) (auction.Listing, error) {
-	itemID, err := toInt32(a.Item.ID, "item id")
+	itemID, err := narrow.Int32(a.Item.ID, "item id")
 	if err != nil {
 		return auction.Listing{}, err
 	}
-	qty, err := toInt32(a.Quantity, "quantity")
+	qty, err := narrow.Int32(a.Quantity, "quantity")
 	if err != nil {
 		return auction.Listing{}, err
 	}
@@ -55,14 +55,6 @@ func TimeLeftCode(s string) (int16, error) {
 	return 0, fmt.Errorf("unknown time_left %q", s)
 }
 
-// toInt32 narrows v, failing if it doesn't fit an integer column.
-func toInt32(v int64, field string) (int32, error) {
-	if v < math.MinInt32 || v > math.MaxInt32 {
-		return 0, fmt.Errorf("%s %d out of range", field, v)
-	}
-	return int32(v), nil
-}
-
 // toInt32s narrows each value. nil stays nil, so "absent" is kept.
 func toInt32s(vs []int64, field string) ([]int32, error) {
 	if vs == nil {
@@ -70,7 +62,7 @@ func toInt32s(vs []int64, field string) ([]int32, error) {
 	}
 	out := make([]int32, len(vs))
 	for i, v := range vs {
-		n, err := toInt32(v, field)
+		n, err := narrow.Int32(v, field)
 		if err != nil {
 			return nil, err
 		}

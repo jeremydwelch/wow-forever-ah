@@ -64,17 +64,6 @@ func TestSyncReturnsSummaryOnError(t *testing.T) {
 	}
 }
 
-func TestSleep(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	if !sleep(ctx, 0) || !sleep(ctx, time.Millisecond) {
-		t.Error("live context: want true")
-	}
-	cancel()
-	if sleep(ctx, time.Hour) || sleep(ctx, 0) {
-		t.Error("cancelled context: want false")
-	}
-}
-
 // Weekly runs with every fourth one missed, against a real database. One
 // recipe leaves the API halfway through.
 func TestCatalogStaysUnder30Days(t *testing.T) {
