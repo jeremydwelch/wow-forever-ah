@@ -8,12 +8,6 @@ What only the owner can do is in [OWNER_TASKS.md](OWNER_TASKS.md).
 
 One PR each. The PR that finishes a task deletes its line, and its brief.
 
-### Sales a day
-
-[Brief](docs/briefs.md#sell-odds).
-
-- analysis: set one seller's share from the backtest, and correct for relists if they're common (after the owner runs it)
-
 ### Depth pricing
 
 [Brief](docs/briefs.md#depth-pricing).
@@ -25,9 +19,7 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).
 
-- analyzer: reprocess 2026-12-23, 12-24 and 12-28 in production by about 2027-01-20, when their raw data starts to go: some houses' days were rebuilt before the release that records depth, undercuts and endings
 - analysis: flip deals, with the [deposit](docs/discovery.md#other)
-- analyzer: sales in hours, once a screen shows them
 
 ### After Analyzer v1
 
@@ -42,13 +34,22 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 
 ### Game data the API doesn't have
 
-One [brief](docs/briefs.md#game-data-the-api-doesnt-have) covers all of these. EG Link first, then the addon for what it lacks.
+[Brief](docs/briefs.md#game-data-the-api-doesnt-have). What EG Link has is built; the rest waits for the addon's first harvest (below).
 
-- catalog: what each disenchant group gives, from the addon's file (after a harvest with disenchants)
+- catalog: stop using a vendor price where no vendor sells the reagent: Winter Veil's three after the event, and the two Alliance-only ones in Horde houses ([list](docs/discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15))
 - addon: the deposit of each auction the owner posts
-- catalog: trainer skills from the addon's file, for the recipes EG Link lacks (after the owner's first harvest)
-- catalog: check EG Link's vendor list against the addon's file (after the owner's first harvest)
-- catalog: add the owner's loot to what drops an item and what containers give (after a harvest with loot)
+
+### Waiting
+
+Skip these until what they wait for is done. The owner's part is in [OWNER_TASKS.md](OWNER_TASKS.md).
+
+- After the owner's first harvest ([brief](docs/briefs.md#game-data-the-api-doesnt-have)):
+  - catalog: trainer skills from the addon's file, for the recipes EG Link lacks
+  - catalog: check EG Link's vendor list against the addon's file
+  - catalog: add the owner's loot to what drops an item and what containers give (needs loot in the harvest)
+  - catalog: what each disenchant group gives (needs disenchants in the harvest)
+- After the backtest, about 2027-01-20: analysis: set one seller's share from it, and correct for relists if they're common ([brief](docs/briefs.md#sell-odds))
+- Once a screen shows them: analyzer: sales in hours
 
 ## Plans
 

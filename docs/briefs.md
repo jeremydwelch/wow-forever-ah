@@ -7,8 +7,8 @@ down 2026-12-30: check against the code before you start.
 ## Directory rules
 
 - **Why:** CLAUDE.md loads on every prompt, even rules for areas not being touched.
-- **Do:** move those to a `CLAUDE.md` in `internal/store`, `deploy/terraform` and
-  later `web`. Keep safety, API terms and workflow at the top. Add what "done"
+- **Do:** move those to a `CLAUDE.md` in `internal/store`, `deploy/terraform`
+  (`web` has one). Keep safety, API terms and workflow at the top. Add what "done"
   means, and when to stop and ask: production, spending, retention, new
   dependencies.
 - **Done when:** the top file is shorter and no rule was lost.
@@ -191,7 +191,8 @@ Written 2026-12-30.
   List items outside their bounds; the vendor page is the first case. Save each recipe's
   margin per day and compare it with its own history. Compare Alliance, Horde and
   Blackwater prices.
-- **Needs:** a hand-kept disenchant table. Not verified: which conversions exist on
+- **Needs:** what each disenchant group gives, from
+  [the addon](#game-data-the-api-doesnt-have). Not verified: which conversions exist on
   Forever.
 - **Risk:** a margin on paper where the product sells once a week.
 

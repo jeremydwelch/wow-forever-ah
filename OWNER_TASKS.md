@@ -15,6 +15,12 @@ is in [TASKS.md](TASKS.md).
 
 ## Google Cloud Shell or your PC
 
+- Soon, and by 2027-01-15, [rebuild](docs/google-cloud-setup.md#from-now-on) 2026-12-23, 12-24 and 12-28 for all houses: some were built before we recorded depth, undercuts and endings. These commands only mark the days. The hourly runs then rebuild them, which may take a day or two, and the raw data for 12-23 goes about 2027-01-21.
+
+  ```sh
+  gcloud run jobs execute analyzer --region "$REGION" --args=-reprocess-from=2026-12-23,-reprocess-to=2026-12-24 --wait
+  gcloud run jobs execute analyzer --region "$REGION" --args=-reprocess-from=2026-12-28,-reprocess-to=2026-12-28 --wait
+  ```
 - About 2027-01-20, run the [backtest](docs/google-cloud-setup.md#from-now-on) and give Claude the result.
 
 ## In game
