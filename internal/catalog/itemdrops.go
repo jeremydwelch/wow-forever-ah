@@ -65,21 +65,33 @@ type ItemDrops struct {
 	More int    `json:"more"` // other places it was seen, left out
 }
 
+// dropFile is item_drops.json.
+type dropFile struct {
+	Places map[string]Place      `json:"places"`
+	Items  map[int32]droppedItem `json:"items"`
+}
+
+type droppedItem struct {
+	From []listedDrop `json:"from"`
+	More int          `json:"more"`
+}
+
+type listedDrop struct {
+	Drop
+	At string `json:"at"` // a key of Places
+}
+
 // The file is large, so it's read once.
 var itemDrops = sync.OnceValues(func() (map[int32]ItemDrops, error) {
-	var file struct {
-		Places map[string]Place `json:"places"`
-		Items  map[int32]struct {
-			From []struct {
-				Drop
-				At string `json:"at"` // a key of Places
-			} `json:"from"`
-			More int `json:"more"`
-		} `json:"items"`
-	}
+	var file dropFile
 	if err := json.Unmarshal(itemDropsFile, &file); err != nil {
 		return nil, fmt.Errorf("parsing item drops: %w", err)
 	}
+	loot, err := ownLoot()
+	if err != nil {
+		return nil, err
+	}
+	file.addLoot(loot)
 	out := make(map[int32]ItemDrops, len(file.Items))
 	for id, item := range file.Items {
 		drops := ItemDrops{From: make([]Drop, len(item.From)), More: item.More}

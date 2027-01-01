@@ -49,7 +49,8 @@ Written 2026-12-30.
   to `addon/harvest/`: addons can't send anything. It only sees what the owner's character sees.
 - **Built:** it records each vendor and profession trainer whose window opens, and adds up
   what the owner loots, by mob, node, container, disenchanted item or fishing map. `internal/harvest` reads the
-  file. A test runs the addon against a stand-in for the game. Nothing uses the file yet.
+  file. A test runs the addon against a stand-in for the game. What drops an item
+  [uses its loot](discovery.md#what-drops-an-item-2026-12-31); nothing uses the rest yet.
 - **Not in it:** auction prices, which the API has, and the owner's own trades, recipes or
   characters.
 - **Limits, accepted:** only the owner's faction. In dungeons the game hides which mob was

@@ -41,9 +41,17 @@ func TestDropsOf(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Drop{Place: Place{Name: "Fishing", Zone: "Stranglethorn Vale"}, Kind: DropGather, Seen: 80, Looted: 328}
-	if len(fish.From) != 5 || fish.From[1] != want || fish.More != 4 {
-		t.Errorf("a fish: got %+v, want 5 places with %+v second and 4 more", fish, want)
+	if len(fish.From) != 5 || fish.More != 4 {
+		t.Fatalf("a fish: got %+v, want 5 places and 4 more", fish)
+	}
+	// The owner's loot adds to the file's 80 of 328.
+	got := fish.From[1]
+	if got.Seen < 80 || got.Looted < 328 {
+		t.Errorf("a fish: got %+v second, want at least 80 of 328", got)
+	}
+	got.Seen, got.Looted = 0, 0
+	if want := (Drop{Place: Place{Name: "Fishing", Zone: "Stranglethorn Vale"}, Kind: DropGather}); got != want {
+		t.Errorf("a fish: got %+v second, want %+v", got, want)
 	}
 	// Copper Ore: 297 of 298 is surer than 70 of 70.
 	copper, err := DropsOf(2770)
