@@ -572,6 +572,14 @@ td {
   padding-right: 0;
   text-align: right;
 }
+.status td,
+.status th {
+  border-bottom: 1px solid var(--rule);
+}
+.status .late {
+  color: var(--link);
+  font-weight: 700;
+}
 .depth label {
   display: flex;
   align-items: center;

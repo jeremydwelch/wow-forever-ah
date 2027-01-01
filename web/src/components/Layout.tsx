@@ -28,7 +28,8 @@ export function Layout() {
       <footer className="page note">
         Data from the Blizzard API. Not affiliated with or endorsed by Blizzard. Trainers, vendors, drops, what's in containers and where recipes come from are adapted from data by{' '}
         <a href="https://efficient.games">Efficient Games</a>, licensed under{' '}
-        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.{' '}
+        <Link to={`/houses/${house}/status`}>How old are the prices?</Link>
       </footer>
     </>
   )

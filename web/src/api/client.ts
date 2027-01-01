@@ -1,5 +1,5 @@
 // Every request the site makes.
-import type { Crafts, Flips, House, ItemDetail, ItemSummary, Options, Profession, Sources, Tooltip, VendorDeals } from './types'
+import type { Crafts, Flips, House, HouseUpdate, ItemDetail, ItemSummary, Options, Profession, Sources, Tooltip, VendorDeals } from './types'
 
 // The visitor hasn't given the site's password, or it has changed.
 export class PasswordNeeded extends Error {}
@@ -15,6 +15,11 @@ async function get<T>(path: string, signal: AbortSignal): Promise<T | null> {
 
 export async function getHouses(signal: AbortSignal): Promise<House[]> {
   return (await get<House[]>('/api/houses', signal)) ?? []
+}
+
+// Houses with nothing listed are left out.
+export async function getStatus(signal: AbortSignal): Promise<HouseUpdate[]> {
+  return (await get<HouseUpdate[]>('/api/status', signal)) ?? []
 }
 
 export async function searchItems(houseId: string, text: string, signal: AbortSignal): Promise<ItemSummary[]> {

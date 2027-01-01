@@ -7,6 +7,11 @@ export interface House {
   rulesetId: number | null // null unless in app.house_rulesets; the picker uses lib/house.ts
 }
 
+export interface HouseUpdate {
+  id: number
+  updatedAt: string
+}
+
 export interface ItemBase {
   id: number
   name: string

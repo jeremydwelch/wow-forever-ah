@@ -19,6 +19,10 @@ func (fake) Houses(context.Context) ([]store.SiteHouse, error) {
 	return nil, errors.New("password is hunter2")
 }
 
+func (fake) Status(context.Context) ([]store.HouseUpdate, error) {
+	return []store.HouseUpdate{{ID: 114}}, nil
+}
+
 func (fake) Search(_ context.Context, _ int32, text string) ([]store.ItemSummary, error) {
 	return []store.ItemSummary{{ItemBase: store.ItemBase{Name: text}}}, nil
 }
@@ -87,6 +91,7 @@ func TestAPI(t *testing.T) {
 		{"/api/houses/x/flips", http.StatusBadRequest, "house must be"},
 		{"/api/items/1/tooltip", http.StatusOK, `"lines"`},
 		{"/api/items/x/tooltip", http.StatusBadRequest, "item must be"},
+		{"/api/status", http.StatusOK, `"id":114`},
 		{"/api/professions", http.StatusOK, `"name":"Alchemy"`},
 		{"/api/houses/114/professions/171/crafts", http.StatusOK, `"recipeId":171`},
 		{"/api/houses/114/professions/x/crafts", http.StatusBadRequest, "profession must be"},

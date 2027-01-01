@@ -8,6 +8,7 @@ import { PasswordGate } from './components/PasswordGate'
 import { CraftingPage } from './pages/CraftingPage'
 import { FlipsPage } from './pages/FlipsPage'
 import { HomeRedirect, NotFound, SearchPage } from './pages/SearchPage'
+import { StatusPage } from './pages/StatusPage'
 import { VendorPage } from './pages/VendorPage'
 import './styles.css'
 
@@ -38,6 +39,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="flips" element={<FlipsPage />} />
                 <Route path="vendor" element={<VendorPage />} />
                 <Route path="crafting" element={<CraftingPage />} />
+                <Route path="status" element={<StatusPage />} />
                 <Route path="items/:itemId" element={<ItemPage />} />
               </Route>
               <Route path="*" element={<NotFound />} />

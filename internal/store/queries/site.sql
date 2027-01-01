@@ -9,6 +9,15 @@ WHERE h.region = @region
   AND EXISTS (SELECT 1 FROM raw.snapshots s WHERE s.house_key = h.house_key AND s.status = 'ok')
 ORDER BY h.house_id;
 
+-- name: HouseUpdates :many
+-- When each house's current prices were seen. A house with nothing listed has no row.
+SELECT h.house_id, max(n.observed_at)::timestamptz AS updated_at
+FROM derived.item_now n
+JOIN raw.houses h USING (house_key)
+WHERE h.region = @region
+GROUP BY h.house_id
+ORDER BY h.house_id;
+
 -- name: SiteHouseKey :one
 SELECT house_key FROM raw.houses WHERE region = @region AND house_id = @house_id;
 

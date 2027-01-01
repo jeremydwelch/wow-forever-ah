@@ -8,6 +8,7 @@ Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
 | Endpoint | For |
 |---|---|
 | `GET /api/houses` | Checking the password; the picker's houses are in the site |
+| `GET /api/status` | When each house's current prices were seen (`item_now.observed_at`, so a stuck scraper or analyzer both show). A house with nothing listed is left out |
 | `GET /api/houses/{id}/items?search=` | Search results with small graphs |
 | `GET /api/houses/{id}/items/{itemId}` | Everything on the item page |
 | `GET /api/houses/{id}/items/{itemId}/sources` | How to get an item besides auction: a vendor's price, recipes with the cost of each reagent and the items that teach them (`taughtBy`), `unpriced` recipes with a sold out reagent, and `drops`: up to 5 mobs and 5 other places it's looted from, the best and surest first, with how often and its `kind` (gather, mob or other), from `item_drops.json`. `teaches` is the recipes the item teaches, with what each makes |
