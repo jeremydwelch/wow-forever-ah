@@ -9,7 +9,7 @@ that finishes a task deletes its brief. Written 2026-12-24 to
 - **Why:** when Blizzard's data stops changing, the scraper logs "update is late" and the
   run still succeeds. Neither alert in `deploy/terraform/prod/monitoring.tf` fires, and the
   site shows old prices without the owner knowing.
-- **Do:** email the owner when any house's commodities or items haven't updated for about 3
+- **Do:** email the owner when any house's commodities or items haven't updated for 12
   hours. One late hour is normal, because the update minute drifts. The run must still
   succeed: a failure would be retried and send the "Job failed" email.
 - **Where:** `giveUp` and the run's summary in `internal/scraper`, and `monitoring.tf`, which
