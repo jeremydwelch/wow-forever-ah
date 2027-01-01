@@ -21,6 +21,7 @@ type lootSource struct{ at, how string }
 
 // parseLootKey splits a key of harvest.Harvest.Loot. It's false for loot that
 // item_drops.json doesn't have, such as a disenchanted item's.
+// Group loots count with solo ones, as they do in item_drops.json.
 func parseLootKey(key string) (lootSource, bool) {
 	at, rest, _ := strings.Cut(key, "|")
 	rest = strings.TrimSuffix(strings.TrimSuffix(rest, "group"), "|")
