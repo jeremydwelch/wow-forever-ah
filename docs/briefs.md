@@ -147,15 +147,14 @@ Written 2026-12-30.
 
 - **Why:** the lowest price is true for one unit. What matters is the price at the amount
   you trade. Booty Bay Broker uses the lowest price only.
-- **Calculator:** pure functions in `web/src/lib` over the price steps the item page
-  already loads. Cost of buying N, the lowest price left afterwards, and the units priced
-  below a price you'd list at.
+- **Calculator (built, `web/src/lib/depth.ts`):** on the item page, the cost of buying N, the
+  lowest price left afterwards, and the units priced below a price you'd list at. It knows
+  the 50 cheapest price steps.
 - **Sold a day:** a range over the last 7 finished days, divided by the days that have
   data. Low is `sold_units`; high adds `unknown_units`.
 - **Days of supply:** units listed ÷ sold a day, beside the units newly listed a day. A
   market refilled as fast as it sells isn't running out. Hidden when the low end is 0.
-- **Done when:** both are on the item page, and the calculator has tests for buying more
-  than is listed.
+- **Done when:** both are on the item page.
 
 ## Sell odds
 

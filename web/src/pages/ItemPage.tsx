@@ -4,6 +4,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { getItem } from '../api/client'
 import type { ItemDetail, LadderStep, Variant, Worth } from '../api/types'
 import { ButtonGroup } from '../components/ButtonGroup'
+import { Depth } from '../components/Depth'
 import { HistoryChart } from '../components/HistoryChart'
 import { HowToGet } from '../components/HowToGet'
 import { ItemIcon } from '../components/ItemIcon'
@@ -142,6 +143,9 @@ function VariantView({ item, variant }: { item: ItemDetail; variant: Variant }) 
           <HowToGet item={item} />
           <ItemDetails item={item} />
           <Ladder steps={variant.ladder} total={variant.units} />
+          {variant.low !== null && (
+            <Depth key={`${houseId}-${item.id}-${variant.key}`} steps={variant.ladder} price={variant.worth?.price ?? variant.low} />
+          )}
         </div>
       </div>
     </>

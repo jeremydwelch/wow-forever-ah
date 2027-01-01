@@ -5,7 +5,7 @@ The screens:
 | Address | Shows |
 |---|---|
 | `/houses/{houseId}?search=` | Matching items with lowest price, units and a small price graph |
-| `/houses/{houseId}/items/{itemId}` | What it's worth, what to do with it (for a container, what's inside and, if players opened 20 or more, what that sells for), whether to buy, make or loot it, current prices, units at each price, price and units over time (hourly for commodities, daily for gear), and the average price by weekday |
+| `/houses/{houseId}/items/{itemId}` | What it's worth, what to do with it (for a container, what's inside and, if players opened 20 or more, what that sells for), whether to buy, make or loot it, current prices, units at each price, what buying several costs and how many are for sale below your price, price and units over time (hourly for commodities, daily for gear), and the average price by weekday |
 | `/houses/{houseId}/crafting?profession=` | A profession's recipes, most profit a day first, and [what may not sell in a day](analyzer.md#sales-a-day) in a group below. Each opens to show what every reagent costs and where to buy it. The item's name links to its page, which is the one place for where to learn a recipe and what drops an item |
 | `/houses/{houseId}/vendor` | Items listed for at least 5 copper less than a vendor pays, most profit first |
 
