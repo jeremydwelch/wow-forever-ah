@@ -25,7 +25,7 @@ The header has two rows of buttons, faction and ruleset, which together pick the
 - **"What should I do with this item?"** on the item page recommends the option that earns
   the most for each one, of what sells in a day, and lists the rest (`src/components/WhatToDo.tsx`). The ticked
   reagents are in the address (`?have=`), so Back keeps them. Professions you turn off are
-  kept in localStorage, for every item.
+  kept in localStorage, for every item. The crafting page lists the rest first, and opens on the first of them.
   - Everything that can be made from the item is listed once, through any number of steps, by
     the way that earns the most.
   - Reagents are listed by how many options need them. Those in no option only show in a
