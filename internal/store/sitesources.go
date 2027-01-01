@@ -15,6 +15,7 @@ type Sources struct {
 	Recipes     []Source          `json:"recipes"`     // cheapest per unit first
 	Unpriced    []Source          `json:"unpriced"`    // more recipes, with a reagent that's sold out; their cost leaves it out
 	Drops       catalog.ItemDrops `json:"drops"`       // what it's looted from, as players recorded it
+	Teaches     []Taught          `json:"teaches"`     // the recipes it teaches; empty for most items
 }
 
 // Source is a recipe that makes the item, and what one craft costs.
@@ -29,6 +30,13 @@ type Source struct {
 	Skill      *catalog.Skill         `json:"skill"`     // null if not known
 	LearnFrom  []catalog.RecipeSource `json:"learnFrom"` // empty if not known
 	TaughtBy   []RecipeItem           `json:"taughtBy"`  // the items that teach it; empty if none do, or the catalog doesn't have them
+}
+
+// Taught is a recipe that the item teaches.
+type Taught struct {
+	Source
+	Name    string    `json:"name"`    // of the recipe
+	Product *ItemBase `json:"product"` // null if it makes no item, such as an enchant, or the catalog doesn't have it
 }
 
 // RecipeItem is an item that teaches a recipe, such as a pattern.
@@ -63,7 +71,43 @@ func (s *Site) Sources(ctx context.Context, houseID, itemID int32) (*Sources, er
 	if err != nil {
 		return nil, err
 	}
-	return &Sources{VendorPrice: nonZero(vendor), Recipes: recipes, Unpriced: unpriced, Drops: drops}, nil
+	teaches, err := s.teaches(ctx, house, itemID)
+	if err != nil {
+		return nil, err
+	}
+	return &Sources{VendorPrice: nonZero(vendor), Recipes: recipes, Unpriced: unpriced, Drops: drops, Teaches: teaches}, nil
+}
+
+// teaches returns the recipes an item teaches, leaving out those the catalog doesn't have.
+func (s *Site) teaches(ctx context.Context, house int16, itemID int32) ([]Taught, error) {
+	ids, err := catalog.RecipesTaughtBy(itemID)
+	if err != nil || len(ids) == 0 {
+		return []Taught{}, err
+	}
+	rows, err := s.q.RecipesTaught(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	recipes := make([]db.RecipesMakingRow, len(rows))
+	for i, r := range rows {
+		recipes[i] = db.RecipesMakingRow{ID: r.ID, Profession: r.Profession, Makes: r.Makes, MakesVaries: r.MakesVaries}
+	}
+	priced, unpriced, err := s.sources(ctx, house, recipes)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[int32]Source, len(rows))
+	for _, source := range slices.Concat(priced, unpriced) {
+		byID[source.RecipeID] = source
+	}
+	out := make([]Taught, len(rows))
+	for i, r := range rows {
+		out[i] = Taught{Source: byID[r.ID], Name: r.Name}
+		if r.ProductID != nil {
+			out[i].Product = &ItemBase{ID: *r.ProductID, Name: r.ProductName, Quality: r.Quality, IconURL: r.IconUrl}
+		}
+	}
+	return out, nil
 }
 
 // sources prices recipes, cheapest per unit first. Those with a reagent that

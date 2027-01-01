@@ -98,7 +98,7 @@ function Item({ item }: { item: ItemDetail }) {
       {item.variants.length > 1 && variant && (
         <VariantPicker variants={item.variants} chosen={variant.key} pick={pickVariant} />
       )}
-      {variant ? <Template item={item} variant={variant} /> : <p>None listed, and no history yet.</p>}
+      <Template item={item} variant={variant} />
     </>
   )
 }

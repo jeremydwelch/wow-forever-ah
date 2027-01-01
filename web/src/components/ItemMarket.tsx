@@ -12,7 +12,7 @@ import { WeekdayChart } from './WeekdayChart'
 
 interface MarketProps {
   item: ItemDetail
-  variant: Variant
+  variant?: Variant // none if it was never listed in this house
   facts?: ReactNode // after the auction prices
   uses: ReactNode // first in the left column
   sources: ReactNode // first in the right column
@@ -23,18 +23,18 @@ export function ItemMarket({ item, variant, facts, uses, sources }: MarketProps)
   const { houseId } = useParams()
   return (
     <>
-      <NowPrices item={item} variant={variant} facts={facts} />
+      {variant ? <NowPrices item={item} variant={variant} facts={facts} /> : <NeverListed facts={facts} />}
       <div className="columns">
         <div>
           {uses}
-          <History step={item.historyStep} variant={variant} />
-          <WeekdayChart history={variant.history} />
+          {variant && <History step={item.historyStep} variant={variant} />}
+          {variant && <WeekdayChart history={variant.history} />}
         </div>
         <div>
           {sources}
           <ItemDetails item={item} />
-          <Ladder steps={variant.ladder} total={variant.units} />
-          {variant.low !== null && (
+          {variant && <Ladder steps={variant.ladder} total={variant.units} />}
+          {variant && variant.low !== null && (
             <Depth key={`${houseId}-${item.id}-${variant.key}`} steps={variant.ladder} price={variant.worth?.price ?? variant.low} />
           )}
         </div>
@@ -43,7 +43,16 @@ export function ItemMarket({ item, variant, facts, uses, sources }: MarketProps)
   )
 }
 
-function NowPrices({ item, variant, facts }: Pick<MarketProps, 'item' | 'variant' | 'facts'>) {
+function NeverListed({ facts }: Pick<MarketProps, 'facts'>) {
+  return (
+    <>
+      <p>None listed, and no history yet.</p>
+      {facts && <dl className="now">{facts}</dl>}
+    </>
+  )
+}
+
+function NowPrices({ item, variant, facts }: Pick<MarketProps, 'item' | 'facts'> & { variant: Variant }) {
   const [now] = useState(Date.now) // when the page opened
   return (
     <dl className="now">

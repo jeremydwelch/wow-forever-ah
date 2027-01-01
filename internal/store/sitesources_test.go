@@ -44,8 +44,8 @@ func TestSources(t *testing.T) {
 			`{"recipeId":1,"profession":"Tailoring","makes":1,"varies":false,"cost":20,"reagents":[` +
 			cloth + `"units":1,"vendorUnits":0,"cost":20}],"cooldown":null,"skill":null,"learnFrom":[],"taughtBy":[]}],"unpriced":[{"recipeId":3,"profession":"Tailoring","makes":1,"varies":false,"cost":0,"reagents":[` +
 			`{"id":999,"name":"Item 999","quality":"COMMON","iconUrl":null,"units":1,"vendorUnits":0,"cost":0,"soldOut":true}],` +
-			`"cooldown":null,"skill":null,"learnFrom":[],"taughtBy":[]}],"drops":{"from":[],"more":0}}`},
-		{"sold by vendors", 2320, `{"vendorPrice":10,"recipes":[],"unpriced":[],"drops":{"from":[],"more":0}}`},
+			`"cooldown":null,"skill":null,"learnFrom":[],"taughtBy":[]}],"drops":{"from":[],"more":0},"teaches":[]}`},
+		{"sold by vendors", 2320, `{"vendorPrice":10,"recipes":[],"unpriced":[],"drops":{"from":[],"more":0},"teaches":[]}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := site.Sources(t.Context(), 114, tt.item)
@@ -95,5 +95,35 @@ func TestSourcesTaughtBy(t *testing.T) {
 	}
 	if by := got.Unpriced[1].TaughtBy; len(by) != 1 || by[0].ID != 7678 {
 		t.Errorf("recipe 5149: got %+v, want item 7678 without 18160, which isn't stored", by)
+	}
+}
+
+// Item 2406 teaches recipe 1359, and 7678 teaches 5149.
+func TestSourcesTeaches(t *testing.T) {
+	pool := storetest.New(t)
+	exec := func(sql string, args ...any) { t.Helper(); mustExec(t, pool, sql, args...) }
+	exec(`INSERT INTO raw.houses (region, house_id, faction, first_seen, last_seen) VALUES ('us', 114, 'Horde', now(), now())`)
+	exec(`INSERT INTO catalog.professions VALUES (1, 'Tailoring', 'PRIMARY', 'b', now())`)
+	exec(`INSERT INTO catalog.skill_tiers VALUES (1, 1, 'Tailoring', 1, 300, 'b', now())`)
+	exec(`INSERT INTO catalog.items (id, name, quality, item_class_id, item_class, item_subclass_id, item_subclass, item_level, required_level,
+			is_stackable, sell_price, purchase_price, purchase_quantity, source_namespace, static_build, fetched_at)
+		SELECT id, 'Item', 'COMMON', 9, '', 0, '', 1, 0, false, 1, 1, 1, 'n', 'b', now() FROM unnest('{600, 2406, 7678}'::integer[]) id`)
+	exec(`INSERT INTO catalog.recipes VALUES (1359, 1, '', 'Robe', 600, 1, 1, 'b', now()), (5149, 1, '', 'Enchant', NULL, NULL, NULL, 'b', now())`)
+	exec(`INSERT INTO catalog.recipe_reagents VALUES (1359, 999, 2)`)
+	site := store.NewSite(storetest.AsRole(t, pool, store.RoleAPI), "us")
+	for item, want := range map[int32]struct {
+		name    string
+		product int32 // 0 for none
+	}{2406: {"Robe", 600}, 7678: {"Enchant", 0}} {
+		got, err := site.Sources(t.Context(), 114, item)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Teaches) != 1 || got.Teaches[0].Name != want.name || got.Teaches[0].Profession != "Tailoring" {
+			t.Fatalf("item %d: got %+v, want it to teach %s", item, got.Teaches, want.name)
+		}
+		if p := got.Teaches[0].Product; (p == nil) != (want.product == 0) || p != nil && p.ID != want.product {
+			t.Errorf("item %d: got product %+v, want %d", item, p, want.product)
+		}
 	}
 }

@@ -175,6 +175,13 @@ export interface Sources {
   recipes: Source[] // cheapest per unit first
   unpriced: Source[] // more recipes, with a reagent that's sold out; their cost leaves it out
   drops: { from: Drop[]; more: number } // what it's looted from, the best and surest first; more = places left out
+  teaches: Taught[] // the recipes it teaches; empty for most items
+}
+
+// A recipe that the item teaches.
+export interface Taught extends Source {
+  name: string // of the recipe
+  product: ItemBase | null // null = it makes no item, such as an enchant, or one the site doesn't know
 }
 
 // Something an item was looted from, as players recorded it: a mob, a boss, a node, a chest, a container or fishing in a zone.
