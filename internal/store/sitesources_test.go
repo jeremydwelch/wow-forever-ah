@@ -40,10 +40,12 @@ func TestSources(t *testing.T) {
 		{"cheapest per unit first", 500, `{"vendorPrice":null,"recipes":[` +
 			`{"recipeId":2,"profession":"Tailoring","makes":3,"varies":true,"cost":50,"reagents":[` +
 			`{"id":2320,"name":"Coarse Thread","quality":"COMMON","iconUrl":null,"units":1,"vendorUnits":1,"cost":10},` +
-			cloth + `"units":2,"vendorUnits":0,"cost":40}],"cooldown":null,"skill":null,"learnFrom":[]},` +
+			cloth + `"units":2,"vendorUnits":0,"cost":40}],"cooldown":null,"skill":null,"learnFrom":[],"taughtBy":[]},` +
 			`{"recipeId":1,"profession":"Tailoring","makes":1,"varies":false,"cost":20,"reagents":[` +
-			cloth + `"units":1,"vendorUnits":0,"cost":20}],"cooldown":null,"skill":null,"learnFrom":[]}],"unpriced":1,"drops":{"from":[],"more":0}}`},
-		{"sold by vendors", 2320, `{"vendorPrice":10,"recipes":[],"unpriced":0,"drops":{"from":[],"more":0}}`},
+			cloth + `"units":1,"vendorUnits":0,"cost":20}],"cooldown":null,"skill":null,"learnFrom":[],"taughtBy":[]}],"unpriced":[{"recipeId":3,"profession":"Tailoring","makes":1,"varies":false,"cost":0,"reagents":[` +
+			`{"id":999,"name":"Item 999","quality":"COMMON","iconUrl":null,"units":1,"vendorUnits":0,"cost":0,"soldOut":true}],` +
+			`"cooldown":null,"skill":null,"learnFrom":[],"taughtBy":[]}],"drops":{"from":[],"more":0}}`},
+		{"sold by vendors", 2320, `{"vendorPrice":10,"recipes":[],"unpriced":[],"drops":{"from":[],"more":0}}`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := site.Sources(t.Context(), 114, tt.item)
@@ -66,5 +68,32 @@ func TestSources(t *testing.T) {
 		if _, err := site.Sources(t.Context(), id[0], id[1]); !errors.Is(err, store.ErrNotFound) {
 			t.Errorf("house %d item %d: got %v, want ErrNotFound", id[0], id[1], err)
 		}
+	}
+}
+
+// Recipe 1359 is taught by item 2406, which drops, and 5149 by 7678 and 18160.
+func TestSourcesTaughtBy(t *testing.T) {
+	pool := storetest.New(t)
+	exec := func(sql string, args ...any) { t.Helper(); mustExec(t, pool, sql, args...) }
+	exec(`INSERT INTO raw.houses (region, house_id, faction, first_seen, last_seen) VALUES ('us', 114, 'Horde', now(), now())`)
+	exec(`INSERT INTO catalog.professions VALUES (1, 'Tailoring', 'PRIMARY', 'b', now())`)
+	exec(`INSERT INTO catalog.skill_tiers VALUES (1, 1, 'Tailoring', 1, 300, 'b', now())`)
+	exec(`INSERT INTO catalog.items (id, name, quality, item_class_id, item_class, item_subclass_id, item_subclass, item_level, required_level,
+			is_stackable, sell_price, purchase_price, purchase_quantity, source_namespace, static_build, fetched_at)
+		SELECT id, 'Item', 'COMMON', 4, '', 0, '', 1, 0, false, 1, 1, 1, 'n', 'b', now() FROM unnest('{600, 2406, 7678}'::integer[]) id`)
+	exec(`INSERT INTO catalog.recipes VALUES (1359, 1, '', 'Dropped', 600, 1, 1, 'b', now()), (5149, 1, '', 'Not stored', 600, 1, 1, 'b', now())`)
+	exec(`INSERT INTO catalog.recipe_reagents VALUES (1359, 999, 1), (5149, 999, 1)`)
+	got, err := store.NewSite(storetest.AsRole(t, pool, store.RoleAPI), "us").Sources(t.Context(), 114, 600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Unpriced) != 2 {
+		t.Fatalf("got %+v, want two recipes with a sold out reagent", got)
+	}
+	if by := got.Unpriced[0].TaughtBy; len(by) != 1 || by[0].ID != 2406 || len(by[0].Drops.From) == 0 {
+		t.Errorf("recipe 1359: got %+v, want item 2406 with its drops", by)
+	}
+	if by := got.Unpriced[1].TaughtBy; len(by) != 1 || by[0].ID != 7678 {
+		t.Errorf("recipe 5149: got %+v, want item 7678 without 18160, which isn't stored", by)
 	}
 }

@@ -1,7 +1,7 @@
 import { Link, useLocation, useParams } from 'react-router'
 import type { ItemBase, ItemDetail, Variant } from '../api/types'
 import { formatMoney } from '../lib/format'
-import { HowToGet } from './HowToGet'
+import { HowToGet, HowToGetGear } from './HowToGet'
 import { ItemMarket } from './ItemMarket'
 import { ItemName } from './ItemName'
 import { WhatToDo } from './WhatToDo'
@@ -21,7 +21,7 @@ export function GearItem({ item, variant }: Props) {
       variant={variant}
       facts={<VendorPays price={item.vendorPays} />}
       uses={<UsedIn products={item.usedIn} />}
-      sources={<HowToGet item={item} />}
+      sources={<HowToGetGear item={item} />}
     />
   )
 }

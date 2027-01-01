@@ -49,8 +49,9 @@ type Craft struct {
 type CraftBuy struct {
 	ItemBase
 	Units       int64 `json:"units"`
-	VendorUnits int64 `json:"vendorUnits"` // how many of the units to buy from a vendor
-	Cost        int64 `json:"cost"`        // of all the units
+	VendorUnits int64 `json:"vendorUnits"`       // how many of the units to buy from a vendor
+	Cost        int64 `json:"cost"`              // of all the units; 0 if sold out
+	SoldOut     bool  `json:"soldOut,omitempty"` // can't be bought now
 }
 
 // Professions lists the professions that make items.
@@ -94,7 +95,7 @@ func (s *Site) Crafts(ctx context.Context, houseID, professionID int32) (*Crafts
 		// The analyzer saves prices just before profits, so for a moment a reagent
 		// can be sold out while its recipe still has a profit.
 		reagents, ok := buys[r.RecipeID]
-		if !ok {
+		if !ok || anySoldOut(reagents) {
 			continue
 		}
 		out.UpdatedAt = &r.ObservedAt // the same for the whole house
@@ -133,6 +134,10 @@ func find[T any](byRecipe map[int32]T, recipe int32) *T {
 	return nil
 }
 
+func anySoldOut(buys []CraftBuy) bool {
+	return slices.ContainsFunc(buys, func(b CraftBuy) bool { return b.SoldOut })
+}
+
 func totalCost(buys []CraftBuy) int64 {
 	var total int64
 	for _, b := range buys {
@@ -150,8 +155,8 @@ func (s *Site) vendorItems(ctx context.Context, house int16) ([]int32, error) {
 	return catalog.VendorItemIDs(faction)
 }
 
-// craftBuys returns what to buy for one craft of each recipe, by recipe. Recipes
-// with a reagent that can't be bought now are left out.
+// craftBuys returns what to buy for one craft of each recipe, by recipe. A
+// reagent that can't be bought now is marked sold out.
 func (s *Site) craftBuys(ctx context.Context, house int16, recipes []int32) (map[int32][]CraftBuy, error) {
 	vendorItems, err := s.vendorItems(ctx, house)
 	if err != nil {
@@ -166,20 +171,17 @@ func (s *Site) craftBuys(ctx context.Context, house int16, recipes []int32) (map
 		return nil, err
 	}
 	out := map[int32][]CraftBuy{}
-	soldOut := map[int32]bool{}
 	for _, r := range rows {
 		units := int64(r.Quantity)
 		bought, ok := analysis.Reagent{PerCraft: units, Ladder: ladders[r.ItemID], Vendor: nonZero(r.VendorPrice)}.Buy(units)
-		if !ok {
-			soldOut[r.RecipeID] = true
-		}
-		out[r.RecipeID] = append(out[r.RecipeID], CraftBuy{
+		buy := CraftBuy{
 			ItemBase: ItemBase{ID: r.ItemID, Name: r.Name, Quality: r.Quality, IconURL: r.IconUrl},
-			Units:    units, VendorUnits: bought.VendorUnits, Cost: bought.Cost(),
-		})
-	}
-	for id := range soldOut {
-		delete(out, id)
+			Units:    units, SoldOut: !ok,
+		}
+		if ok {
+			buy.VendorUnits, buy.Cost = bought.VendorUnits, bought.Cost()
+		}
+		out[r.RecipeID] = append(out[r.RecipeID], buy)
 	}
 	return out, nil
 }

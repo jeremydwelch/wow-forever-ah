@@ -21,6 +21,11 @@ function describe(source: RecipeSource): string {
   return details.length ? `${vendor} (${details.join(', ')})` : vendor
 }
 
+// The ways to learn a recipe besides a drop, for where the drops are listed with how often.
+export function withoutDrops(sources: RecipeSource[]): RecipeSource[] {
+  return sources.filter((source) => source.kind !== 'drop')
+}
+
 const PLACES: Record<RecipeSource['kind'], string> = {
   profession: '',
   trainer: 'Trainers',

@@ -189,6 +189,43 @@ func (q *Queries) IsHourly(ctx context.Context, arg IsHourlyParams) (bool, error
 	return exists, err
 }
 
+const itemBases = `-- name: ItemBases :many
+SELECT id, name, quality, icon_url FROM catalog.items WHERE id = ANY($1::integer[]) ORDER BY id
+`
+
+type ItemBasesRow struct {
+	ID      int32
+	Name    string
+	Quality string
+	IconUrl *string
+}
+
+// What every view of an item shows, for some items.
+func (q *Queries) ItemBases(ctx context.Context, itemIds []int32) ([]ItemBasesRow, error) {
+	rows, err := q.db.Query(ctx, itemBases, itemIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ItemBasesRow
+	for rows.Next() {
+		var i ItemBasesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Quality,
+			&i.IconUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const itemDays = `-- name: ItemDays :many
 SELECT variant_key, day, low, units FROM derived.item_days
 WHERE house_key = $1 AND item_id = $2 AND day >= $3
