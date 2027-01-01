@@ -21,7 +21,7 @@ type Drop struct {
 // ItemDrops is the best of what players recorded an item being looted from
 // (docs/discovery.md). The counts are small, so how often is rough.
 type ItemDrops struct {
-	From []Drop `json:"from"` // those looted often enough to compare first, by how often they had the item
+	From []Drop `json:"from"` // by how often we can be confident they have it at least, up to 5 mobs and 5 others
 	More int    `json:"more"` // other places it was seen, left out
 }
 

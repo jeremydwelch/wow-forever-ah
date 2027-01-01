@@ -10,7 +10,7 @@ Go `net/http`, JSON, and only what the [screens](web.md) use. The shapes are in
 | `GET /api/houses` | Checking the password; the picker's houses are in the site |
 | `GET /api/houses/{id}/items?search=` | Search results with small graphs |
 | `GET /api/houses/{id}/items/{itemId}` | Everything on the item page |
-| `GET /api/houses/{id}/items/{itemId}/sources` | How to get an item besides auction: a vendor's price, recipes with the cost of each reagent, and `drops`: up to 5 places it's looted from, with how often, from `item_drops.json` |
+| `GET /api/houses/{id}/items/{itemId}/sources` | How to get an item besides auction: a vendor's price, recipes with the cost of each reagent, and `drops`: up to 5 mobs and 5 other places it's looted from, the best and surest first, with how often, from `item_drops.json` |
 | `GET /api/houses/{id}/items/{itemId}/options?have=&without=` | What to do with the item, most earned first, and what may not sell in a day last: vendor, auction or craft. `have` lists reagents that cost nothing, `without` professions to leave out. `inside` is what opening it gives, or null |
 | `GET /api/houses/{id}/vendor-deals` | Items listed for at least 5 copper less than a vendor pays |
 | `GET /api/houses/{id}/flips` | What to buy and sell there again for 10 silver or more, at most 100 |

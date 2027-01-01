@@ -90,14 +90,14 @@ function Recipe({ recipe, each }: { recipe: Source; each: number }) {
   )
 }
 
-// The best places players recorded looting it. The counts are small, so how often is rough.
+// The best places players recorded looting it. Ordered by rate and by how sure it is, so a higher rate from few loots can come later.
 function Drops({ drops }: { drops: Sources['drops'] }) {
   return (
     <>
       <div className="line">
         <div>
           <strong>Loot it</strong>
-          <span className="note">How often each had it, as players recorded</span>
+          <span className="note">How often each had it, as players recorded. The best first, where more loots count as surer</span>
         </div>
       </div>
       {drops.from.map((drop) => (

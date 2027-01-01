@@ -126,15 +126,17 @@ Checked 2026-12-30, on every recipe.
 
 ## What drops an item (2026-12-31)
 - **The file:** `internal/catalog/item_drops.json` lists what 3,846 items were looted from, made from [EG Link](#game-data-sources-2026-12-31)'s `loot` dataset. An item that's missing is not known.
-- **Sources:** a mob's corpse, a mob skinned, mined or pick-pocketed, a node or chest, a container such as a clam, fishing in a zone, and a dungeon boss's rolls. 2,228 places: 1,751 NPCs, 227 bosses, 161 nodes and chests, 72 containers, 17 fishing zones. 2,087 have a zone, named [as for recipes](#where-recipes-come-from-2026-12-31).
-- **How often** is `seen` / `looted`: the loots that had the item, of the loots recorded. Counts are added up across client builds, solo and group loots, skill ranks, and places with the same name and zone, such as a node with several IDs.
+- **Sources:** a mob's corpse, a mob skinned, mined or pick-pocketed, a node or chest, a container such as a clam, fishing in a zone, and a dungeon boss's rolls. 2,610 places: 2,127 NPCs, 227 bosses, 163 nodes and chests, 75 containers, 18 fishing zones. 2,487 have a zone: the map most positions are on, where it was looted or fought, or the dungeon for one inside an instance.
+- **How often** is `seen` / `looted`: the loots that had the item, of all the loots recorded from that source, with or without the item. Counts are added up across client builds, solo and group loots, skill ranks, and places with the same name and zone, such as a node with several IDs.
   - It's per loot, not per kill: a corpse with nothing on it isn't counted, so it reads high for mobs that are often empty.
   - In a group, an item that went to a roll isn't in the loot window, so uncommon gear from dungeon mobs reads low.
   - For a boss, `looted` is the kills where the item would have gone to a roll: those at a loot threshold at or under its quality. The boss's corpse is left out when its rolls list the item.
-- **It's thin.** A source's loots have a median of 5. Only 1,247 items have a source with 20 or more, which is where the site shows a percentage; under that it shows the counts.
-- **Each item keeps 5 sources:** those with 20 loots or more first, by how often, then the rest by times seen. `more` counts the 9,366 left out.
-- **Left out:** quest items; loot under a Legacy talent (Bountiful Harvest, Luremaster), which changes what drops; 44 sources with no English name.
-- **Fishing** has 17 zones, so it says little yet about where to fish.
+- **It's thin.** A source's loots have a median of 7. Only 1,970 items have a source with 20 or more, which is where the site shows a percentage; under that it shows the counts.
+- **Order:** by the low end of the 99.9% Wilson interval of `seen` / `looted`, the rate we can be that confident it is at least. So 297 of 298 beats 70 of 70, and 13 of 13 beats 2 of 36. At 95%, mobs looted twice reached the top 5 for Linen Cloth: among hundreds of mobs, some are lucky.
+- **Each item keeps its 5 best mobs** (corpses, pick pocket, bosses) **and its 5 best other sources** (nodes, chests, containers, fishing, skinning, mining), in one list. `more` counts the 8,936 left out.
+- **To make the file again:** in each build's `loot.json`, add up each source's `windows` and its items' `drops`, and its `rolls` for bosses. Count a source's windows even where the item is missing, or rates read too high. Names are from `creature_details.enUS` and `object_details.enUS`, and the client's `DungeonEncounter`, `ItemSparse`, `UiMap` and `Map`. Positions are in `loot.json` and `creatures.json`, whose `combatLog` has those inside dungeons. `encounters.json` says which NPCs are a boss.
+- **Left out:** quest items; loot under a Legacy talent (Bountiful Harvest, Luremaster), which changes what drops; NPCs opened with a spell other than skinning, mining or pick pocket; 26 sources with no English name.
+- **Fishing** has 18 zones, so it says little yet about where to fish.
 
 ## What a container gives (2026-12-31)
 - **The file:** `internal/catalog/container_loot.json` lists what players found in 77 items that open, such as clams, trunks and lockboxes, made from [EG Link](#game-data-sources-2026-12-31)'s `loot` dataset (its `item:<id>` sources). For each: how many were opened, how many had each item, how many of the item in all, and the copper in an average one.
