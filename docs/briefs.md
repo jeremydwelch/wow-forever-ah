@@ -4,6 +4,25 @@ Context for tasks in [TASKS.md](../TASKS.md) that need more than one line. The P
 that finishes a task deletes its brief. Written 2026-12-24 to
 2026-12-30: check against the code before you start.
 
+## Stale houses alert
+
+- **Why:** when Blizzard's data stops changing, the scraper logs "update is late" and the
+  run still succeeds. Neither alert in `deploy/terraform/prod/monitoring.tf` fires, and the
+  site shows old prices without the owner knowing.
+- **Do:** email the owner when any house's commodities or items haven't updated for 12
+  hours. One late hour is normal, because the update minute drifts. The run must still
+  succeed: a failure would be retried and send the "Job failed" email.
+- **Where:** `giveUp` and the run's summary in `internal/scraper`, and `monitoring.tf`, which
+  already makes a metric from that summary (`scrape_seconds`).
+- **Watch for:** one email for an outage, not one an hour. A house that Blizzard stops
+  listing is never polled, so it is never late: cover it too, or say that it isn't covered.
+  Not known: how long updates stop during Blizzard's maintenance.
+- **Needs the owner:** approval of the release that adds it, and of any cost: check what
+  Google charges for a metric and an alert first.
+- **Done when:** a test covers what the scraper reports for a stale house, the plan shows
+  only the new alert and its metric, and `PLAN.md` (risks), `docs/design/scraper.md` and
+  `docs/google-cloud-setup.md` say what is sent.
+
 ## Cold-start test
 
 - **Why:** trying it is the only way to know the docs work.
