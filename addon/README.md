@@ -4,8 +4,10 @@ Our addon. It records what vendors sell, what profession trainers teach and what
 character loots, which Blizzard's API doesn't have ([why we want it](../docs/briefs.md#game-data-the-api-doesnt-have)).
 It has no window and no settings.
 
-**Not tried in game yet.** It was written from the interface code of client 1.60.1.71619
-and passes a test against a stand-in for the game (`internal/harvest`).
+**Tried in game** on 2027-01-01, client 1.60.1.71619: vendors, trainers, corpses, fishing and
+disenchanting [record right](../docs/discovery.md#first-harvest-2027-01-01). Not tried yet:
+skinning, mining, herbs, chests, clams and coins. A test also runs it against a stand-in for
+the game (`internal/harvest`).
 
 ## Install
 
@@ -49,8 +51,9 @@ The saved file keeps everything from earlier sessions, so each harvest replaces 
 ## What the file holds
 
 For each vendor or trainer, by its number in the game: its name, the zone and map the
-character stood in, the client build, the character's faction and how the NPC regards it
-(vendors charge less at higher standing). Then its rows:
+character stood in, the client build, the character's faction and how the NPC regards it.
+That doesn't tell whether the price is discounted: at 5, some vendors charge full price and
+others 5% less. Then its rows:
 
 - **Vendor:** item, price in copper, how many that buys, how many are left (-1 when it
   never runs out) and whether it costs more than money.

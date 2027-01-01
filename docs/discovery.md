@@ -87,7 +87,7 @@ Source: community post (r/wowaddons, "How to access the WoW: Forever Auction Hou
 - **Where it comes from (2026-12-31):** [EG Link](#game-data-sources-2026-12-31)'s vendors. The recipes that make an item use 580 reagents, and a vendor sells 58 of them for money in unlimited stock: those are the list, without the three sold only during Winter Veil (Holiday Spices 17194, Holiday Spirits 17196 and Snowball 17202). To make it again: in `data/wowf/*/vendors.json` take each vendor's newest entry for an item, leave out entries that are `limited` or cost items, and keep our recipes' reagents (`SpellReagents` for each recipe's spell). The file names the commit; the site's footer has the credit.
 - **Checks:** for all 58, what EG Link's players paid at full price equals the client's `ItemSparse.BuyPrice` for `VendorStackCount`. And it has none of the five the owner found unsold in game on 2026-12-15: Cerulean Dye 249409 (130 recipes), Magenta Dye 249430 (64), Viridian Dye 249431 (15), Sandpaper 249432 (27) and Sulfuric Acid 249410 (45).
 - **Against the list of Classic's vendor reagents we had (53):** 49 are on it. Added: Coal 3857, Simple Flour 10284, Demonic Figurine 16583, Thick Logs 272941, Elemental Flux 18567 and Mote of Magic 247786. Dropped: Flask of Oil 814 and Light Feather 17056, at none of its 665 vendors, and Holiday Spices and Holiday Spirits.
-- **Coal and Simple Flour** go against the owner's check of 2026-12-15, which found neither. EG Link has Coal at 48 vendors and Simple Flour at 20, of both factions, up to 2026-12-30 and at the client's price, so they're on the list. The owner is to look again.
+- **Coal and Simple Flour** are sold, though the owner's check of 2026-12-15 found neither. The [first harvest](#first-harvest-2027-01-01) has Coal at Felika (5s) and Simple Flour at Xen'to (2s), both in Orgrimmar, in unlimited stock. EG Link has them at 48 and 20 vendors.
 - **Left out, sold only in limited stock (27):** six raw fish, seven herbs, eight engineering parts, Strange Dust, Lesser Magic Essence, three potions and Scroll of Protection. A craft can't count on them.
 - **One side only:** Thunder Ale and Rhapsody Malt were seen only at Alliance vendors, so Horde houses don't count them as sold; Blackwater does, since both sides trade there. Each has a `faction` in the file.
 - **Known limits:** the three Winter Veil reagents are priced from the AH even during the event, which makes their crafts look dearer then. A reagent no EG Link player has seen at a vendor is priced from the AH.
@@ -216,6 +216,14 @@ Blizzard's API has no trainers, vendors, drops or disenchant results. What else 
 | Fishing by place | 51 items, rates too thin | EG Link, Everloot |
 
 **Decided:** EG Link, credited, and our own addon for what it lacks ([why](decisions.md)). Forever Drop Tables waits for the owner. Everloot and forever-db were left unchecked.
+
+## First harvest (2027-01-01)
+What [our addon](../addon/README.md) recorded in its first session, in Hillsbrad Foothills and Orgrimmar: 14 vendors, 3 trainers, 2 corpses, 4 fishing catches and 1 disenchant. Checked against the files made from [EG Link](#game-data-sources-2026-12-31) and the client's tables:
+- **Trainers** (Magar and Snang for Tailoring, Zamja for Cooking): each lists exactly the recipes we have for them. All 57 recipes ask the skill in `trainer_skills.json`. None is new.
+- **Vendors:** they sell 162 items, 43 of the 55 on the vendor list, all in unlimited stock. No other reagent of our recipes was sold in unlimited stock. All 21 times one sold an item that teaches a recipe, we had that vendor for it.
+- **Prices** are the client's `BuyPrice` at the nine in Orgrimmar and 5% less, rounded, at the five in Hillsbrad. `UnitReaction` says 5 for all 14, so it doesn't tell which discount applies.
+- **Loot:** each fishing catch counts once. Disenchanting item 727 is `item:727|spell:13262`, as planned. It gave one Lesser Magic Essence. Item 727 isn't in the client's `ItemSparse` for `wowf`, so its disenchant group has to come from somewhere else.
+- **Not checked:** skinning, mining, herbs, chests, clams and coins.
 
 ## How long listings last (2026-12-29)
 
