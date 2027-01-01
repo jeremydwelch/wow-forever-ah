@@ -1,14 +1,19 @@
 -- Queries the catalog service (role ah_catalog) runs.
 
 -- name: UnknownItemIDs :many
--- Item IDs that are on the AH now or used by a recipe, but neither stored
--- nor known to be missing. Lowest IDs first, so batches are stable.
+-- Item IDs that are on the AH now, used by a recipe or teach one, but neither
+-- stored nor known to be missing. Lowest IDs first, so batches are stable.
+-- teaching_items[n] teaches taught_recipes[n].
 SELECT id::integer FROM (
     SELECT item_id AS id FROM raw.listing_versions WHERE valid_to_snapshot IS NULL
     UNION
     SELECT item_id FROM catalog.recipe_reagents
     UNION
     SELECT crafted_item_id FROM catalog.recipes WHERE crafted_item_id IS NOT NULL
+    UNION
+    SELECT t.item_id
+    FROM (SELECT unnest(@teaching_items::integer[]) AS item_id, unnest(@taught_recipes::integer[]) AS recipe_id) t
+    JOIN catalog.recipes r ON r.id = t.recipe_id
 ) seen
 WHERE NOT EXISTS (SELECT 1 FROM catalog.items i WHERE i.id = seen.id)
   AND NOT EXISTS (SELECT 1 FROM catalog.missing_items m WHERE m.id = seen.id)

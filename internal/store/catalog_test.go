@@ -78,6 +78,11 @@ func TestUnknownItemIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Thistle Tea, which items 7678 and 18160 teach. Recipes that aren't stored don't count.
+	if err := c.SaveRecipe(ctx, catalog.Recipe{ID: 5149, SkillTierID: 2942, Category: "Teas", Name: "Thistle Tea", Build: "b"}, base); err != nil {
+		t.Fatal(err)
+	}
+
 	// Known already: 30 stored, 40 known missing.
 	if err := c.SaveItem(ctx, item(30), base); err != nil {
 		t.Fatal(err)
@@ -90,7 +95,7 @@ func TestUnknownItemIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []int32{10, 50}; !reflect.DeepEqual(got, want) {
+	if want := []int32{10, 50, 7678, 18160}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 	if got, _ := c.UnknownItemIDs(ctx, 1); !reflect.DeepEqual(got, []int32{10}) {

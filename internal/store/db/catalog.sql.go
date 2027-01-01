@@ -231,18 +231,29 @@ SELECT id::integer FROM (
     SELECT item_id FROM catalog.recipe_reagents
     UNION
     SELECT crafted_item_id FROM catalog.recipes WHERE crafted_item_id IS NOT NULL
+    UNION
+    SELECT t.item_id
+    FROM (SELECT unnest($1::integer[]) AS item_id, unnest($2::integer[]) AS recipe_id) t
+    JOIN catalog.recipes r ON r.id = t.recipe_id
 ) seen
 WHERE NOT EXISTS (SELECT 1 FROM catalog.items i WHERE i.id = seen.id)
   AND NOT EXISTS (SELECT 1 FROM catalog.missing_items m WHERE m.id = seen.id)
 ORDER BY id
-LIMIT $1
+LIMIT $3
 `
 
+type UnknownItemIDsParams struct {
+	TeachingItems []int32
+	TaughtRecipes []int32
+	MaxIds        int32
+}
+
 // Queries the catalog service (role ah_catalog) runs.
-// Item IDs that are on the AH now or used by a recipe, but neither stored
-// nor known to be missing. Lowest IDs first, so batches are stable.
-func (q *Queries) UnknownItemIDs(ctx context.Context, maxIds int32) ([]int32, error) {
-	rows, err := q.db.Query(ctx, unknownItemIDs, maxIds)
+// Item IDs that are on the AH now, used by a recipe or teach one, but neither
+// stored nor known to be missing. Lowest IDs first, so batches are stable.
+// teaching_items[n] teaches taught_recipes[n].
+func (q *Queries) UnknownItemIDs(ctx context.Context, arg UnknownItemIDsParams) ([]int32, error) {
+	rows, err := q.db.Query(ctx, unknownItemIDs, arg.TeachingItems, arg.TaughtRecipes, arg.MaxIds)
 	if err != nil {
 		return nil, err
 	}
