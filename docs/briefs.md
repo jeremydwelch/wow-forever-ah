@@ -33,12 +33,12 @@ Written 2027-01-01, from the owner's requests.
   - Not vendors: we only know the 55 reagents they sell.
 - **Gathering and mobs apart:** `item_drops.json` already has the 5 best of each, in one
   [list](discovery.md#what-drops-an-item-2026-12-31). The key in `at`, which the API leaves out, and `how` tell them apart.
-- **Which item teaches a recipe:** join the client's tables
-  [as for the skill](discovery.md#recipe-skill-and-cooldowns). Tried 2027-01-01 on build 1.60.1.71619: all 1,680
-  recipes that an item teaches get one, and 31 get several, so keep a list. 235 of them have
-  drops in `item_drops.json`, but only 100 have a source with 20 loots or more.
+- **Which item teaches a recipe:** [built](discovery.md#recipe-skill-and-cooldowns), as
+  `catalog.RecipeItems`. Some recipes have several. 235 have drops in `item_drops.json`, but only
+  100 have a source with 20 loots or more.
 - **Recipe pages:** `HowToGet` is only drawn when the item has been listed, and an item missing
-  from `catalog.items` is a 404. Check how many teaching items are missing before linking to them.
+  from `catalog.items` is a 404. The catalog job now fetches the
+  items that teach recipes too, but some may be in neither namespace: link only to those stored.
 - **Done when:** each template shows the above, and `docs/design/web.md` describes them.
 
 ## Privacy policy

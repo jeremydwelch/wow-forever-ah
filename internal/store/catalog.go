@@ -25,10 +25,21 @@ func NewCatalog(pool *pgxpool.Pool) *Catalog {
 	return &Catalog{pool: pool, q: db.New(pool)}
 }
 
-// UnknownItemIDs returns up to max item IDs that are on the AH or in a
-// recipe but neither stored nor known to be missing, lowest first.
+// UnknownItemIDs returns up to max item IDs that are on the AH, in a recipe or
+// teach one, but are neither stored nor known to be missing, lowest first.
 func (c *Catalog) UnknownItemIDs(ctx context.Context, max int) ([]int32, error) {
-	return c.q.UnknownItemIDs(ctx, clampInt32(max))
+	teaching, err := catalog.RecipeItems()
+	if err != nil {
+		return nil, err
+	}
+	p := db.UnknownItemIDsParams{MaxIds: clampInt32(max)}
+	for recipe, items := range teaching {
+		for _, item := range items {
+			p.TeachingItems = append(p.TeachingItems, item)
+			p.TaughtRecipes = append(p.TaughtRecipes, recipe)
+		}
+	}
+	return c.q.UnknownItemIDs(ctx, p)
 }
 
 // MissingItemsDue returns up to max missing item IDs whose retry time is at
