@@ -10,6 +10,18 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 ### Next
 
+Item pages by type, in this order ([brief](docs/briefs.md#item-pages-by-type)):
+
+- web: split the item page into gear, recipe and material templates, with no visible change
+- site: gear pages drop "What should I do with this item?" and show what a vendor pays
+- catalog: rank what drops an item by rate and confidence together
+- catalog: record which item teaches each recipe
+- site: gear's "How do I get it?" shows only crafting, with a link to the recipe's item and what drops it, and drops
+- site: recipe pages show what the recipe makes, and where to get it even if it was never listed
+- site: material pages list gathering and mobs separately
+
+Then:
+
 - claude: try a cold start and fix what it trips on ([brief](docs/briefs.md#cold-start-test))
 
 ### Waiting

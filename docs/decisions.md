@@ -5,6 +5,9 @@ hard to guess from the code.
 
 | Date | Decision | Reason |
 |---|---|---|
+| 2027-01-01 | The item page has three templates: gear, recipe and material (owner) | Gear can only be sold or disenchanted, so advice on what to do with it says little. Where it comes from matters more ([brief](briefs.md#item-pages-by-type)) |
+| 2027-01-01 | What drops an item is ranked by the rate we can be confident it is at least; under 20 loots it still shows counts (owner) | More loots should count for more. A percentage from a few loots looks surer than it is |
+| 2027-01-01 | Materials list gathering and mobs separately (owner) | They are different ways to farm, and a vein always beats a mob that drops ore now and then |
 | 2026-12-31 | The flips list shows 10 silver of profit or more (owner) | Less isn't worth the trouble |
 | 2026-12-31 | A flip is only as many units as one seller can expect to sell in a day, and buys everything cheaper than it sells for | The same rule as crafts and the item page. Cheaper units left behind would sell first. It leaves out slow items that may earn more, which are also where worth is least sure |
 | 2026-12-31 | Reagents vendors sell only during Winter Veil are never priced from a vendor, even during the event | They're on sale a few weeks a year. A price that's too high for those weeks is safer than one nobody can get for the other eleven months, and it needs no event dates |
