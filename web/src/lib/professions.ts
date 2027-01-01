@@ -18,3 +18,11 @@ export function describeProfessions(professions: Profession[], without: number[]
   if (on.length === professions.length) return 'all professions'
   return on.map((p) => p.name).join(', ') || 'no professions'
 }
+
+// The visitor's professions, then the ones they turned off. Turning off all of
+// them, or none, leaves nothing to tell apart, so they all count as theirs.
+export function splitProfessions(professions: Profession[], without: number[]): { mine: Profession[]; others: Profession[] } {
+  const mine = professions.filter((p) => !without.includes(p.id))
+  if (mine.length === 0) return { mine: professions, others: [] }
+  return { mine, others: professions.filter((p) => without.includes(p.id)) }
+}

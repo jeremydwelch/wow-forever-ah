@@ -1,8 +1,8 @@
 # Task briefs
 
 Context for tasks in [TASKS.md](../TASKS.md) that need more than one line. The PR
-that finishes a task deletes its brief. Written 2026-12-24, and from Crafting profit
-down 2026-12-30: check against the code before you start.
+that finishes a task deletes its brief. Written 2026-12-24 to
+2026-12-30: check against the code before you start.
 
 ## Cold-start test
 
@@ -19,37 +19,6 @@ down 2026-12-30: check against the code before you start.
   (IP logs, cookies, analytics), how long we keep it, that we store no character or
   account data, and that auction data comes from Blizzard.
 - **Done when:** the site links to it from every page, and the owner has approved it.
-
-## Crafting profit
-
-- **Why:** the owner wants to know what to craft and sell. It comes before flips.
-- **Have:** recipes with reagents and crafted quantity (`catalog`), the vendor list, each
-  item's 50 cheapest price steps (`derived.item_now`), worth and units sold in 14 days
-  (`derived.market_values`).
-- **Cost (built, `analysis.BuyReagents`):** for each reagent, the units listed below its
-  vendor price (vendor list only), up the price steps, then the rest from the vendor. So
-  each further craft can cost a little more. Too few for sale means no cost, not a guess.
-- **Sale price (built, `analysis.ProfitOf`):** the lower of worth and the lowest listing
-  now. Without worth, the lowest listing, labelled as an asking price. Then take off the
-  cut: 5%, or 15% at Blackwater. The deposit is left out, because a sale gives it back, and
-  the page says so.
-- **Rank** by profit a day (built, same function): the profit on what
-  [one seller sells in a day](design/analyzer.md#sales-a-day), at that cost, leaving out
-  crafts that would lose money. A cooldown caps the crafts, for one character.
-- **Saved (built, `derived.craft_profits`):** all of the above, for each house, each run.
-  Nine recipes make a random number, such as 1 to 5 bombs; they count as the average,
-  rounded down.
-- **Show (built, the crafting page)** for each recipe: profit for one craft, how many crafts stay profitable, each
-  reagent's cost and whether to buy it at auction or a vendor, and how many sell a day.
-- **Skill (built):** a "My skill" filter. The skill is exact for the 1,680 recipes an
-  item teaches and the 343 more whose trainer EG Link recorded; the other 287 are estimates
-  ([how good](discovery.md#recipe-skill-and-cooldowns)) until the addon records their trainers.
-- **Not known:** a product with random bonus stats has no single worth. 30 recipes have a
-  reagent left out ([why](decisions.md)), so their cost is too low.
-- **Left out:** crafting a reagent instead of buying it, and which recipes a character
-  knows. Visitors pick one profession at a time; remembering theirs, in the browser, comes later.
-- **Done when:** the crafting page for the owner's professions on house 114 matches a
-  hand count for three recipes, one of them with a vendor reagent.
 
 ## Game data the API doesn't have
 

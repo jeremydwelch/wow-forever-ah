@@ -6,6 +6,7 @@ import type { Craft, Profession } from '../api/types'
 import { ItemIcon } from '../components/ItemIcon'
 import { ItemName } from '../components/ItemName'
 import { formatAge, formatCount, formatEvery, formatMoney } from '../lib/format'
+import { savedWithout, splitProfessions } from '../lib/professions'
 import { describeDemand } from '../lib/sales'
 import { canLearn, describeSkill, parseSkill, SKILLS } from '../lib/skill'
 import { whereToBuy } from '../lib/sources'
@@ -43,6 +44,7 @@ function Method() {
         <li>
           Select an item's name for its own page: where to learn the recipe, what drops the item, and its prices over time.
         </li>
+        <li>To list your own professions first here, choose them on any item's page, under "Recipes from".</li>
         <li>For 30 recipes that use an enchanting essence, the game's data doesn't say how many, so their cost is too low.</li>
       </ul>
     </details>
@@ -50,8 +52,10 @@ function Method() {
 }
 
 // The profession and skill live in the URL, so Back, shared links and changing the house keep them.
+// Without one there, it's the first of the visitor's own, as chosen on an item's page.
 function Professions() {
   const [params, setParams] = useSearchParams()
+  const [without] = useState(savedWithout)
   const { data, error, isPending } = useQuery({
     queryKey: ['professions'],
     queryFn: ({ signal }) => getProfessions(signal),
@@ -59,7 +63,8 @@ function Professions() {
 
   if (isPending) return <p className="note">Loading…</p>
   if (error) return <p role="alert">The professions didn't load. Try again in a minute.</p>
-  const chosen = data.find((p) => String(p.id) === params.get('profession')) ?? data[0]
+  const { mine, others } = splitProfessions(data, without)
+  const chosen = data.find((p) => String(p.id) === params.get('profession')) ?? mine[0]
   if (!chosen) return <p>No recipes yet.</p>
   const skill = parseSkill(params.get('skill'))
   return (
@@ -67,11 +72,18 @@ function Professions() {
       <label className="variant">
         Profession
         <select value={chosen.id} onChange={(e) => setParams({ profession: e.target.value }, { replace: true })}>
-          {data.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
+          {others.length === 0 ? (
+            <ProfessionOptions professions={mine} />
+          ) : (
+            <>
+              <optgroup label="My professions">
+                <ProfessionOptions professions={mine} />
+              </optgroup>
+              <optgroup label="Others">
+                <ProfessionOptions professions={others} />
+              </optgroup>
+            </>
+          )}
         </select>
       </label>
       <label className="variant">
@@ -88,6 +100,14 @@ function Professions() {
       <Crafts profession={chosen} skill={skill} />
     </>
   )
+}
+
+function ProfessionOptions({ professions }: { professions: Profession[] }) {
+  return professions.map((p) => (
+    <option key={p.id} value={p.id}>
+      {p.name}
+    </option>
+  ))
 }
 
 function pageParams(professionId: number, skill: number | string | null): Record<string, string> {
