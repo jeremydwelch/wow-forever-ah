@@ -17,8 +17,7 @@ Written 2027-01-01, from the owner's requests.
 
 - **Why:** every item gets the same page, so gear shows advice it doesn't need and hides
   what matters.
-- **Templates:** picked by the item's class from the API, one component each. They share
-  the title, prices and history.
+- **Templates:** [built](design/web.md), but all three still show the same. What each is to become:
 
   | Template | Items | What's special |
   |---|---|---|
