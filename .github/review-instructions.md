@@ -7,7 +7,8 @@ PR once, so report everything that matters now.
 
 1. Read the PR's description and diff (`gh pr view`, `gh pr diff`). The PR may be
    stacked: review only its own diff.
-2. Read the code around each change, its callers, `CLAUDE.md` and any doc in
+2. Read the code around each change, its callers, `CLAUDE.md` (the top one and
+   any in the directories it changes) and any doc in
    `docs/` that covers the component. Check `docs/decisions.md` before questioning
    a design choice.
 3. Check each finding against the code. Drop it if you can't say what goes wrong
