@@ -36,7 +36,6 @@ Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-infer
 
 [Brief](docs/briefs.md#game-data-the-api-doesnt-have). What EG Link has is built; the rest waits for the addon's first harvest (below).
 
-- catalog: stop using a vendor price where no vendor sells the reagent: Winter Veil's three after the event, and the two Alliance-only ones in Horde houses ([list](docs/discovery.md#vendor-sold-reagents-probe-reagents-2026-12-15))
 - addon: the deposit of each auction the owner posts
 
 ### Waiting

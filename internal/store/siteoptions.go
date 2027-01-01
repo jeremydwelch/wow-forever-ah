@@ -85,7 +85,7 @@ func (s *Site) Options(ctx context.Context, houseID, itemID int32, have, without
 	if err != nil {
 		return nil, err
 	}
-	data, err := s.optionData(ctx, itemID, without)
+	data, err := s.optionData(ctx, house, itemID, without)
 	if err != nil {
 		return nil, err
 	}
@@ -125,14 +125,14 @@ func (s *Site) Options(ctx context.Context, houseID, itemID int32, have, without
 }
 
 // optionData reads the recipes an item leads to, and their items.
-func (s *Site) optionData(ctx context.Context, itemID int32, without []int32) (d optionData, err error) {
+func (s *Site) optionData(ctx context.Context, house int16, itemID int32, without []int32) (d optionData, err error) {
 	if d.cooldowns, err = catalog.Cooldowns(); err != nil {
 		return d, err
 	}
 	if d.skills, err = catalog.RecipeSkills(); err != nil {
 		return d, err
 	}
-	vendorItems, err := catalog.VendorItemIDs()
+	vendorItems, err := s.vendorItems(ctx, house)
 	if err != nil {
 		return d, err
 	}

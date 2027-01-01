@@ -3,6 +3,7 @@ package catalog
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -23,6 +24,22 @@ func TestDefaultVendorItems(t *testing.T) {
 	}
 	if _, ok := v.Get(10940); ok {
 		t.Error("Strange Dust (10940) is only sold in limited stock, which a craft can't count on")
+	}
+}
+
+func TestVendorItemIDs(t *testing.T) {
+	const thread, thunderAle, snowball = 2320, 2686, 17202
+	for faction, sellsAle := range map[string]bool{"Alliance": true, "Horde": false, "Blackwater": true, "": true} {
+		ids, err := VendorItemIDs(faction)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(ids, thread) || slices.Contains(ids, thunderAle) != sellsAle {
+			t.Errorf("%q: got %v, want the thread, and Thunder Ale: %v", faction, ids, sellsAle)
+		}
+		if slices.Contains(ids, snowball) {
+			t.Errorf("%q: vendors only sell Snowball during Winter Veil", faction)
+		}
 	}
 }
 
@@ -48,6 +65,7 @@ func TestParseVendorItemsRejects(t *testing.T) {
 		"duplicate":     `{"items":[{"id":1,"name":"A"},{"id":1,"name":"B"}]}`,
 		"zero id":       `{"items":[{"id":0,"name":"A"}]}`,
 		"no name":       `{"items":[{"id":1}]}`,
+		"bad faction":   `{"items":[{"id":1,"name":"A","faction":"horde"}]}`,
 		"unknown field": `{"items":[{"id":1,"name":"A","price":5}]}`,
 		"not json":      `items: []`,
 		"no items":      `{"source":"x"}`,

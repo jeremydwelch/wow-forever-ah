@@ -13,25 +13,21 @@ import (
 // craftProfits rewrites what every recipe earns in each house, from the house's
 // current prices and what its items were worth after the last run.
 func (r *run) craftProfits(ctx context.Context, houses []int16) error {
-	vendorItems, err := catalog.VendorItemIDs()
-	if err != nil {
-		return err
-	}
 	cooldowns, err := catalog.Cooldowns()
 	if err != nil {
 		return err
-	}
-	recipes, err := r.derived.CraftRecipes(ctx, vendorItems)
-	if err != nil {
-		return fmt.Errorf("reading recipes: %w", err)
 	}
 	factions, err := r.raw.HouseFactions(ctx)
 	if err != nil {
 		return fmt.Errorf("reading factions: %w", err)
 	}
-	items := recipeItems(recipes)
+	recipes, err := r.recipesByFaction(ctx, factions)
+	if err != nil {
+		return err
+	}
 	return r.eachHouse(ctx, houses, func(ctx context.Context, key int16) error {
-		markets, observedAt, err := r.derived.ItemMarkets(ctx, key, items)
+		recipes := recipes[factions[key]]
+		markets, observedAt, err := r.derived.ItemMarkets(ctx, key, recipeItems(recipes))
 		if err != nil {
 			return fmt.Errorf("craft profits: %w", err)
 		}
@@ -45,6 +41,25 @@ func (r *run) craftProfits(ctx context.Context, houses []int16) error {
 		r.sum.Profits += len(profits)
 		return nil
 	})
+}
+
+// recipesByFaction returns the recipes for each faction that has a house. They
+// differ in what vendors sell to that side.
+func (r *run) recipesByFaction(ctx context.Context, factions map[int16]string) (map[string][]store.CraftRecipe, error) {
+	out := map[string][]store.CraftRecipe{}
+	for _, faction := range factions {
+		if _, done := out[faction]; done {
+			continue
+		}
+		vendorItems, err := catalog.VendorItemIDs(faction)
+		if err != nil {
+			return nil, err
+		}
+		if out[faction], err = r.derived.CraftRecipes(ctx, vendorItems); err != nil {
+			return nil, fmt.Errorf("reading recipes: %w", err)
+		}
+	}
+	return out, nil
 }
 
 // recipeItems returns every item the recipes use or make, once each.

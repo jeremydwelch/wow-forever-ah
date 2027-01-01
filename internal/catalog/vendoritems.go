@@ -21,9 +21,9 @@ var defaultVendorItems []byte
 // actually stock, so the list is made from what EG Link's players saw
 // (docs/discovery.md). Prices still come from the API.
 type VendorItem struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-	Note string `json:"note,omitempty"`
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	Faction string `json:"faction,omitempty"` // Alliance or Horde, if every vendor seen selling it is on that side
 }
 
 // VendorItems is a validated vendor item list.
@@ -50,17 +50,25 @@ func LoadVendorItems(path string) (*VendorItems, error) {
 	return v, nil
 }
 
-// VendorItemIDs returns the IDs in the built-in list.
-func VendorItemIDs() ([]int32, error) {
+// VendorItemIDs returns the items in the built-in list that the players of a
+// house with this faction can buy. Both sides trade at Blackwater, so only
+// Alliance and Horde leave out the other side's.
+func VendorItemIDs(faction string) ([]int32, error) {
 	list, err := LoadVendorItems("")
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]int32, len(list.Items))
-	for i, it := range list.Items {
-		ids[i] = int32(it.ID) //nolint:gosec // the list is compiled in, and its IDs are small
+	ids := make([]int32, 0, len(list.Items))
+	for _, it := range list.Items {
+		if !otherSide(it.Faction, faction) {
+			ids = append(ids, int32(it.ID)) //nolint:gosec // the list is compiled in, and its IDs are small
+		}
 	}
 	return ids, nil
+}
+
+func otherSide(vendor, house string) bool {
+	return vendor == "Alliance" && house == "Horde" || vendor == "Horde" && house == "Alliance"
 }
 
 // ParseVendorItems decodes and validates a vendor item list: the list must be
@@ -87,6 +95,8 @@ func ParseVendorItems(b []byte) (*VendorItems, error) {
 			return nil, fmt.Errorf("vendor item %d: id must be positive", i)
 		case it.Name == "":
 			return nil, fmt.Errorf("vendor item %d (id %d): name is required", i, it.ID)
+		case it.Faction != "" && it.Faction != "Alliance" && it.Faction != "Horde":
+			return nil, fmt.Errorf("vendor item %d (id %d): unknown faction %q", i, it.ID, it.Faction)
 		}
 		if _, dup := v.byID[it.ID]; dup {
 			return nil, fmt.Errorf("vendor item %d: duplicate id %d", i, it.ID)

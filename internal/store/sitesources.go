@@ -36,7 +36,7 @@ func (s *Site) Sources(ctx context.Context, houseID, itemID int32) (*Sources, er
 	if err != nil {
 		return nil, err
 	}
-	vendorItems, err := catalog.VendorItemIDs()
+	vendorItems, err := s.vendorItems(ctx, house)
 	if err != nil {
 		return nil, err
 	}
