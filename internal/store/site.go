@@ -47,6 +47,12 @@ type SiteHouse struct {
 	RulesetID *int16  `json:"rulesetId"` // null until confirmed in game
 }
 
+// HouseUpdate is when a house's current prices were seen.
+type HouseUpdate struct {
+	ID        int32     `json:"id"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
 // ItemBase is what every view of an item shows.
 type ItemBase struct {
 	ID      int32   `json:"id"`
@@ -129,6 +135,16 @@ func (s *Site) Houses(ctx context.Context) ([]SiteHouse, error) {
 	out := make([]SiteHouse, len(rows))
 	for i, r := range rows {
 		out[i] = SiteHouse{ID: r.HouseID, Faction: r.Faction, RulesetID: r.RulesetID}
+	}
+	return out, err
+}
+
+// Status tells how old each house's prices are. It leaves out houses with nothing listed.
+func (s *Site) Status(ctx context.Context) ([]HouseUpdate, error) {
+	rows, err := s.q.HouseUpdates(ctx, s.region)
+	out := make([]HouseUpdate, len(rows))
+	for i, r := range rows {
+		out[i] = HouseUpdate{ID: r.HouseID, UpdatedAt: r.UpdatedAt}
 	}
 	return out, err
 }

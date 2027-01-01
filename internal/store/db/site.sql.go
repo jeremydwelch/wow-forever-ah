@@ -172,6 +172,41 @@ func (q *Queries) HouseFaction(ctx context.Context, houseKey int16) (string, err
 	return faction, err
 }
 
+const houseUpdates = `-- name: HouseUpdates :many
+SELECT h.house_id, max(n.observed_at)::timestamptz AS updated_at
+FROM derived.item_now n
+JOIN raw.houses h USING (house_key)
+WHERE h.region = $1
+GROUP BY h.house_id
+ORDER BY h.house_id
+`
+
+type HouseUpdatesRow struct {
+	HouseID   int32
+	UpdatedAt time.Time
+}
+
+// When each house's current prices were seen. A house with nothing listed has no row.
+func (q *Queries) HouseUpdates(ctx context.Context, region string) ([]HouseUpdatesRow, error) {
+	rows, err := q.db.Query(ctx, houseUpdates, region)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []HouseUpdatesRow
+	for rows.Next() {
+		var i HouseUpdatesRow
+		if err := rows.Scan(&i.HouseID, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const isHourly = `-- name: IsHourly :one
 SELECT EXISTS (SELECT 1 FROM derived.item_hours WHERE house_key = $1 AND item_id = $2)
 `

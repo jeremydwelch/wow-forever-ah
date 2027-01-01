@@ -10,7 +10,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 ### Next
 
-- site: a status page with how old each house's data is
 - claude: try a cold start and fix what it trips on ([brief](docs/briefs.md#cold-start-test))
 
 ### Waiting

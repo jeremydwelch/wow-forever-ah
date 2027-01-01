@@ -79,6 +79,17 @@ func TestSite(t *testing.T) {
 		wantJSON(t, got, `[{"id":113,"faction":"Horde","rulesetId":null},{"id":114,"faction":"Horde","rulesetId":2}]`)
 	})
 
+	t.Run("status leaves out houses with nothing listed", func(t *testing.T) {
+		got, err := site.Status(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range got {
+			got[i].UpdatedAt = got[i].UpdatedAt.UTC()
+		}
+		wantJSON(t, got, `[{"id":114,"updatedAt":"2027-01-05T10:00:00Z"}]`)
+	})
+
 	for _, tt := range []struct{ name, text, want string }{
 		{"most listed first, variants together, a gap for the day without data", "CLOTH",
 			`[{"id":10,"name":"Linen Cloth","quality":"COMMON","iconUrl":null,"low":50,"units":30,"trend":[40,null,45]},` +

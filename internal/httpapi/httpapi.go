@@ -23,6 +23,7 @@ const (
 // Data is where the answers come from: *store.Site, or a fake in tests.
 type Data interface {
 	Houses(ctx context.Context) ([]store.SiteHouse, error)
+	Status(ctx context.Context) ([]store.HouseUpdate, error)
 	Search(ctx context.Context, houseID int32, text string) ([]store.ItemSummary, error)
 	Item(ctx context.Context, houseID, itemID int32) (*store.ItemDetail, error)
 	Sources(ctx context.Context, houseID, itemID int32) (*store.Sources, error)
@@ -50,6 +51,9 @@ func New(data Data, log *slog.Logger) http.Handler {
 	}
 	handle("GET /api/houses", func(r *http.Request) (any, error) {
 		return data.Houses(r.Context())
+	})
+	handle("GET /api/status", func(r *http.Request) (any, error) {
+		return data.Status(r.Context())
 	})
 	handle("GET /api/houses/{house}/items", func(r *http.Request) (any, error) {
 		house, err := pathID(r, "house")
