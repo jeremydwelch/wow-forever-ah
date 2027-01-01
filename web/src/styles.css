@@ -347,6 +347,9 @@ select {
   padding: 0;
   list-style: none;
 }
+.ways h2 + ul {
+  margin-top: 8px;
+}
 .ways li {
   padding: 10px 0;
   border-top: 1px solid var(--rule);

@@ -13,7 +13,7 @@ import (
 type Sources struct {
 	VendorPrice *int64            `json:"vendorPrice"` // for one; null if vendors don't sell it
 	Recipes     []Source          `json:"recipes"`     // cheapest per unit first
-	Unpriced    int               `json:"unpriced"`    // more recipes, with a reagent that can't be bought now
+	Unpriced    []Source          `json:"unpriced"`    // more recipes, with a reagent that's sold out; their cost leaves it out
 	Drops       catalog.ItemDrops `json:"drops"`       // what it's looted from, as players recorded it
 }
 
@@ -28,6 +28,13 @@ type Source struct {
 	Cooldown   *catalog.Cooldown      `json:"cooldown"`  // null if there's none
 	Skill      *catalog.Skill         `json:"skill"`     // null if not known
 	LearnFrom  []catalog.RecipeSource `json:"learnFrom"` // empty if not known
+	TaughtBy   []RecipeItem           `json:"taughtBy"`  // the items that teach it; empty if none do, or the catalog doesn't have them
+}
+
+// RecipeItem is an item that teaches a recipe, such as a pattern.
+type RecipeItem struct {
+	ItemBase
+	Drops catalog.ItemDrops `json:"drops"` // what it's looted from, as players recorded it
 }
 
 // Sources returns how to get an item in a house.
@@ -48,7 +55,7 @@ func (s *Site) Sources(ctx context.Context, houseID, itemID int32) (*Sources, er
 	if err != nil {
 		return nil, err
 	}
-	recipes, err := s.sources(ctx, house, rows)
+	recipes, unpriced, err := s.sources(ctx, house, rows)
 	if err != nil {
 		return nil, err
 	}
@@ -56,44 +63,88 @@ func (s *Site) Sources(ctx context.Context, houseID, itemID int32) (*Sources, er
 	if err != nil {
 		return nil, err
 	}
-	return &Sources{VendorPrice: nonZero(vendor), Recipes: recipes, Unpriced: len(rows) - len(recipes), Drops: drops}, nil
+	return &Sources{VendorPrice: nonZero(vendor), Recipes: recipes, Unpriced: unpriced, Drops: drops}, nil
 }
 
-// sources prices recipes, leaving out those with a reagent that can't be bought now.
-func (s *Site) sources(ctx context.Context, house int16, rows []db.RecipesMakingRow) ([]Source, error) {
+// sources prices recipes, cheapest per unit first. Those with a reagent that
+// can't be bought now are unpriced.
+func (s *Site) sources(ctx context.Context, house int16, rows []db.RecipesMakingRow) (priced, unpriced []Source, err error) {
 	ids := make([]int32, len(rows))
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
 	buys, err := s.craftBuys(ctx, house, ids)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	taughtBy, err := s.taughtBy(ctx, ids)
+	if err != nil {
+		return nil, nil, err
 	}
 	cooldowns, err := catalog.Cooldowns()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	skills, err := catalog.RecipeSkills()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	learnFrom, err := catalog.RecipeSources()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	out := []Source{}
+	priced, unpriced = []Source{}, []Source{}
 	for _, r := range rows {
-		if reagents, ok := buys[r.ID]; ok {
-			out = append(out, Source{
-				RecipeID: r.ID, Profession: r.Profession, Makes: r.Makes, Varies: r.MakesVaries,
-				Cost: totalCost(reagents), Reagents: reagents,
-				Cooldown: find(cooldowns, r.ID), Skill: find(skills, r.ID), LearnFrom: orNone(learnFrom[r.ID]),
-			})
+		reagents := buys[r.ID]
+		source := Source{
+			RecipeID: r.ID, Profession: r.Profession, Makes: r.Makes, Varies: r.MakesVaries,
+			Cost: totalCost(reagents), Reagents: orNone(reagents),
+			Cooldown: find(cooldowns, r.ID), Skill: find(skills, r.ID),
+			LearnFrom: orNone(learnFrom[r.ID]), TaughtBy: orNone(taughtBy[r.ID]),
+		}
+		if len(reagents) == 0 || anySoldOut(reagents) {
+			unpriced = append(unpriced, source)
+		} else {
+			priced = append(priced, source)
 		}
 	}
-	slices.SortStableFunc(out, func(a, b Source) int {
+	slices.SortStableFunc(priced, func(a, b Source) int {
 		return cmp.Compare(a.Cost*b.Makes, b.Cost*a.Makes) // cost per unit, without rounding
 	})
+	return priced, unpriced, nil
+}
+
+// taughtBy returns the items that teach some recipes, by recipe, leaving out
+// items the catalog doesn't have: their pages wouldn't open.
+func (s *Site) taughtBy(ctx context.Context, recipes []int32) (map[int32][]RecipeItem, error) {
+	teaching, err := catalog.RecipeItems()
+	if err != nil {
+		return nil, err
+	}
+	var ids []int32
+	for _, r := range recipes {
+		ids = append(ids, teaching[r]...)
+	}
+	rows, err := s.q.ItemBases(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	items := make(map[int32]RecipeItem, len(rows))
+	for _, r := range rows {
+		drops, err := catalog.DropsOf(r.ID)
+		if err != nil {
+			return nil, err
+		}
+		items[r.ID] = RecipeItem{ItemBase: ItemBase{ID: r.ID, Name: r.Name, Quality: r.Quality, IconURL: r.IconUrl}, Drops: drops}
+	}
+	out := map[int32][]RecipeItem{}
+	for _, r := range recipes {
+		for _, id := range teaching[r] {
+			if item, ok := items[id]; ok {
+				out[r] = append(out[r], item)
+			}
+		}
+	}
 	return out, nil
 }
 

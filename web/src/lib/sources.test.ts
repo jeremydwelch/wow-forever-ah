@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest'
-import type { Source } from '../api/types'
-import { describeBest, waysToGet } from './sources'
+import type { CraftBuy, Source } from '../api/types'
+import { describeBest, hasPrice, waysToGet } from './sources'
 
 const recipe = (cost: number, makes = 1): Source => ({
-  recipeId: cost, profession: 'Tailoring', makes, varies: false, cost, reagents: [], cooldown: null, skill: null, learnFrom: [],
+  recipeId: cost, profession: 'Tailoring', makes, varies: false, cost, reagents: [], cooldown: null, skill: null, learnFrom: [], taughtBy: [],
 })
-const sources = (recipes: Source[], vendorPrice: number | null = null) => ({ recipes, vendorPrice, unpriced: 0, drops: { from: [], more: 0 } })
+const sources = (recipes: Source[], vendorPrice: number | null = null) => ({ recipes, vendorPrice, unpriced: [], drops: { from: [], more: 0 } })
 
 test.each([
   ['making is cheaper', sources([recipe(40)]), 47, ['craft', 'auction'], 'Make it, and save 7c'],
@@ -20,4 +20,15 @@ test.each([
   const ways = waysToGet(from, low)
   expect(ways.map((way) => way.kind)).toEqual(kinds)
   expect(describeBest(ways)).toBe(headline)
+})
+
+const reagent = (soldOut?: boolean): CraftBuy => ({
+  id: 1, name: 'Thread', quality: 'COMMON', iconUrl: null, units: 1, vendorUnits: 0, cost: 5, soldOut,
+})
+test.each([
+  ['everything for sale', [reagent(), reagent()], true],
+  ['one sold out', [reagent(), reagent(true)], false],
+  ['no known reagents', [], false],
+])('hasPrice: %s', (_, reagents, want) => {
+  expect(hasPrice({ ...recipe(5), reagents })).toBe(want)
 })

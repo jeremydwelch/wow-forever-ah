@@ -17,7 +17,7 @@ Written 2027-01-01, from the owner's requests.
 
 - **Why:** every item gets the same page, so gear shows advice it doesn't need and hides
   what matters.
-- **Templates:** [built](design/web.md), and gear shows no "What should I do with this item?". What each is to become:
+- **Templates:** [built](design/web.md), and gear is done. What each is to become:
 
   | Template | Items | What's special |
   |---|---|---|
@@ -25,17 +25,8 @@ Written 2027-01-01, from the owner's requests.
   | Recipe | patterns, plans, formulas | what it makes, where to get it |
   | Material (the default) | everything else | keeps "What should I do with this item?" |
 
-- **Gear, how to get it:**
-  - Crafted: profession, skill, reagents, trainers, and a link to the item that teaches it, with
-    what drops that item. Also list recipes with a reagent that isn't for sale, without a total;
-    `Site.sources` leaves them out today.
-  - Dropped: the mobs, with how often.
-  - Not vendors: we only know the 55 reagents they sell.
 - **Gathering and mobs apart:** `item_drops.json` already has the 5 best of each, in one
   [list](discovery.md#what-drops-an-item-2026-12-31). The key in `at`, which the API leaves out, and `how` tell them apart.
-- **Which item teaches a recipe:** [built](discovery.md#recipe-skill-and-cooldowns), as
-  `catalog.RecipeItems`. Some recipes have several. 235 have drops in `item_drops.json`, but only
-  100 have a source with 20 loots or more.
 - **Recipe pages:** `HowToGet` is only drawn when the item has been listed, and an item missing
   from `catalog.items` is a 404. The catalog job now fetches the
   items that teach recipes too, but some may be in neither namespace: link only to those stored.

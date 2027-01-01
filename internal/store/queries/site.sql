@@ -193,6 +193,10 @@ WHERE r.crafted_item_id = @item_id::integer
   AND NOT EXISTS (SELECT FROM catalog.recipe_reagents g WHERE g.recipe_id = r.id AND g.item_id = r.crafted_item_id)
 ORDER BY r.id;
 
+-- name: ItemBases :many
+-- What every view of an item shows, for some items.
+SELECT id, name, quality, icon_url FROM catalog.items WHERE id = ANY(@item_ids::integer[]) ORDER BY id;
+
 -- name: VendorPrice :one
 -- What a vendor asks for one, or 0 if vendors don't sell it.
 SELECT COALESCE(CASE WHEN id = ANY(@vendor_items::integer[])

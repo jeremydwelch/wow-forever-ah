@@ -165,14 +165,15 @@ export type Side = 'Alliance' | 'Horde'
 export interface CraftBuy extends ItemBase {
   units: number
   vendorUnits: number // how many of the units to buy from a vendor
-  cost: number // of all the units
+  cost: number // of all the units; 0 if sold out
+  soldOut?: boolean // can't be bought now
 }
 
 // How to get an item, other than buying it at auction.
 export interface Sources {
   vendorPrice: number | null // for one; null = vendors don't sell it
   recipes: Source[] // cheapest per unit first
-  unpriced: number // more recipes, with a reagent that can't be bought now
+  unpriced: Source[] // more recipes, with a reagent that's sold out; their cost leaves it out
   drops: { from: Drop[]; more: number } // what it's looted from, the best and surest first; more = places left out
 }
 
@@ -196,6 +197,12 @@ export interface Source {
   cooldown: { minutes: number; shared: boolean } | null
   skill: Skill | null // null = not known
   learnFrom: RecipeSource[] // empty = not known
+  taughtBy: RecipeItem[] // the items that teach it; empty = none, or not in the catalog
+}
+
+// An item that teaches a recipe, such as a pattern.
+export interface RecipeItem extends ItemBase {
+  drops: Sources['drops']
 }
 
 // What to do with an item: sell it, or craft it into something else.

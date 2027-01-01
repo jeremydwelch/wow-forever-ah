@@ -26,7 +26,11 @@ The header has two rows of buttons, faction and ruleset, which together pick the
   everything else, picked by the item's class (`src/lib/template.ts`). Each is a component in
   `src/components/ItemTemplates.tsx` that fills in `ItemMarket`, the prices, history and details they
   share. Gear shows what a vendor pays and what recipes need it, if any, instead of "What should I do with
-  this item?". Recipe and material show the same for now ([plan](../briefs.md#item-pages-by-type)).
+  this item?". Its "How do I get it?" has only crafting and
+  looting. Recipe and material show the same for now ([plan](../briefs.md#item-pages-by-type)).
+- **"How do I get it?"** lists each recipe with its reagents, where to learn it, and a link to the item that
+  teaches it with what drops that item (`src/components/Sources.tsx`). Gear also lists recipes with a sold out
+  reagent, without a total. An item that teaches a recipe is left out until the catalog has it, as its page wouldn't open.
 - **"What should I do with this item?"** on the item page, for all but gear, recommends the option that earns
   the most for each one, of what sells in a day, and lists the rest (`src/components/WhatToDo.tsx`). The ticked
   reagents are in the address (`?have=`), so Back keeps them. Professions you turn off are

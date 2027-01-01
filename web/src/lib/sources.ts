@@ -8,10 +8,19 @@ const HEADLINES = { auction: 'Buy it at auction', vendor: 'Buy it from a vendor'
 
 // Every way with a known price, cheapest first. low is the lowest price at auction.
 export function waysToGet({ vendorPrice, recipes }: Sources, low: number | null): Way[] {
-  const ways: Way[] = recipes.map((recipe) => ({ kind: 'craft', each: Math.ceil(recipe.cost / recipe.makes), recipe }))
+  const ways: Way[] = recipes.map((recipe) => ({ kind: 'craft', each: costOfOne(recipe), recipe }))
   if (low !== null) ways.push({ kind: 'auction', each: low })
   if (vendorPrice !== null) ways.push({ kind: 'vendor', each: vendorPrice })
   return ways.sort((a, b) => a.each - b.each)
+}
+
+export function costOfOne({ cost, makes }: Source): number {
+  return Math.ceil(cost / makes)
+}
+
+// Whether everything a recipe takes can be bought now.
+export function hasPrice({ reagents }: Source): boolean {
+  return reagents.length > 0 && reagents.every((reagent) => !reagent.soldOut)
 }
 
 // What to do, and how much less it costs than the best way of another kind.
