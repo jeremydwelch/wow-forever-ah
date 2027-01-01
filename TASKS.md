@@ -10,7 +10,7 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 ### Next
 
-- claude: try a cold start and fix what it trips on ([brief](docs/briefs.md#cold-start-test))
+Nothing now. Ask the owner which [plan](#plans) to start.
 
 ### Waiting
 

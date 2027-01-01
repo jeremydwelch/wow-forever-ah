@@ -4,13 +4,6 @@ Context for tasks in [TASKS.md](../TASKS.md) that need more than one line. The P
 that finishes a task deletes its brief. Written 2026-12-24 to
 2027-01-01: check against the code before you start.
 
-## Cold-start test
-
-- **Why:** trying it is the only way to know the docs work.
-- **Do:** start a new session with only "do the next task in TASKS.md". Note what it
-  asked, got wrong or read for nothing.
-- **Done when:** the docs that caused each problem are fixed. Repeat before Phase 3.
-
 ## Privacy policy
 
 - **Why:** API terms §2(o) require one.
