@@ -11,14 +11,14 @@ import (
 func TestSources(t *testing.T) {
 	pool := storetest.New(t)
 	exec := func(sql string, args ...any) { t.Helper(); mustExec(t, pool, sql, args...) }
-	exec(`INSERT INTO raw.houses (region, house_id, first_seen, last_seen) VALUES ('us', 114, now(), now())`)
+	exec(`INSERT INTO raw.houses (region, house_id, faction, first_seen, last_seen) VALUES ('us', 114, 'Horde', now(), now()), ('us', 111, 'Alliance', now(), now())`)
 	exec(`INSERT INTO catalog.professions VALUES (1, 'Tailoring', 'PRIMARY', 'b', now())`)
 	exec(`INSERT INTO catalog.skill_tiers VALUES (1, 1, 'Tailoring', 1, 300, 'b', now())`)
-	// Vendors sell the thread (2320), 5 for 50.
+	// Vendors sell the thread (2320), 5 for 50, and the Alliance's sell the ale (2686).
 	exec(`INSERT INTO catalog.items (id, name, quality, item_class_id, item_class, item_subclass_id, item_subclass, item_level, required_level,
 			is_stackable, sell_price, purchase_price, purchase_quantity, source_namespace, static_build, fetched_at)
 		SELECT id, name, 'COMMON', 7, '', 0, '', 1, 0, true, 1, 50, 5, 'n', 'b', now()
-		FROM (VALUES (2320, 'Coarse Thread'), (2589, 'Linen Cloth'), (500, 'Bandage')) v (id, name)`)
+		FROM (VALUES (2320, 'Coarse Thread'), (2589, 'Linen Cloth'), (500, 'Bandage'), (2686, 'Thunder Ale')) v (id, name)`)
 	exec(`INSERT INTO catalog.recipes VALUES
 		(1, 1, '', 'Bandage', 500, 1, 1, 'b', now()),
 		(2, 1, '', 'Pile of Bandages', 500, 2, 4, 'b', now()),
@@ -52,6 +52,11 @@ func TestSources(t *testing.T) {
 			}
 			wantJSON(t, got, tt.want)
 		})
+	}
+	for house, sold := range map[int32]bool{111: true, 114: false} {
+		if ale, err := site.Sources(t.Context(), house, 2686); err != nil || (ale.VendorPrice != nil) != sold {
+			t.Errorf("ale in house %d: got %+v, %v, want a vendor price: %v", house, ale, err, sold)
+		}
 	}
 	// Linen Cloth drops from many mobs: the file keeps the best five.
 	if cloth, err := site.Sources(t.Context(), 114, 2589); err != nil || len(cloth.Drops.From) != 5 || cloth.Drops.More == 0 {

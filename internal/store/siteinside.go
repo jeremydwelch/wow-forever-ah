@@ -48,7 +48,7 @@ func (s *Site) inside(ctx context.Context, house int16, cutPercent int64, itemID
 	for i, c := range container.Items {
 		ids[i] = c.ID
 	}
-	vendorItems, err := catalog.VendorItemIDs()
+	vendorItems, err := s.vendorItems(ctx, house)
 	if err != nil {
 		return nil, err
 	}

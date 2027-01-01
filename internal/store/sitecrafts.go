@@ -141,10 +141,19 @@ func totalCost(buys []CraftBuy) int64 {
 	return total
 }
 
+// vendorItems returns the items that vendors sell to a house's players.
+func (s *Site) vendorItems(ctx context.Context, house int16) ([]int32, error) {
+	faction, err := s.q.HouseFaction(ctx, house)
+	if err != nil {
+		return nil, err
+	}
+	return catalog.VendorItemIDs(faction)
+}
+
 // craftBuys returns what to buy for one craft of each recipe, by recipe. Recipes
 // with a reagent that can't be bought now are left out.
 func (s *Site) craftBuys(ctx context.Context, house int16, recipes []int32) (map[int32][]CraftBuy, error) {
-	vendorItems, err := catalog.VendorItemIDs()
+	vendorItems, err := s.vendorItems(ctx, house)
 	if err != nil {
 		return nil, err
 	}
