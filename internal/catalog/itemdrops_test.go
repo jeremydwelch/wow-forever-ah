@@ -41,7 +41,7 @@ func TestDropsOf(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Drop{Place: Place{Name: "Fishing", Zone: "Stranglethorn Vale"}, Seen: 80, Looted: 328}
+	want := Drop{Place: Place{Name: "Fishing", Zone: "Stranglethorn Vale"}, Kind: DropGather, Seen: 80, Looted: 328}
 	if len(fish.From) != 5 || fish.From[1] != want || fish.More != 4 {
 		t.Errorf("a fish: got %+v, want 5 places with %+v second and 4 more", fish, want)
 	}
@@ -59,5 +59,24 @@ func TestDropsOf(t *testing.T) {
 	}
 	if none, _ := DropsOf(1); !reflect.DeepEqual(none, ItemDrops{From: []Drop{}}) {
 		t.Errorf("an item nobody recorded: got %+v, want none", none)
+	}
+}
+
+func TestDropKind(t *testing.T) {
+	for _, tt := range []struct{ source, name, how, want string }{
+		{"object", "Copper Vein", "", DropGather},
+		{"object", "Mithril Deposit", "", DropGather},
+		{"object", "Wilted Peacebloom", "", DropGather},
+		{"object", "Battered Chest", "", DropOther},
+		{"item", "Small Barnacled Clam", "", DropOther},
+		{"fishing", "Fishing", "", DropGather},
+		{"npc", "Great Goretusk", "skinning", DropGather},
+		{"npc", "Great Goretusk", "", DropMob},
+		{"npc", "Defias Pillager", "pick pocket", DropMob},
+		{"encounter", "Lord Roccor", "", DropMob},
+	} {
+		if got := dropKind(tt.source, tt.name, tt.how); got != tt.want {
+			t.Errorf("dropKind(%q, %q, %q) = %q, want %q", tt.source, tt.name, tt.how, got, tt.want)
+		}
 	}
 }

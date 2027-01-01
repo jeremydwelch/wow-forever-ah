@@ -4,15 +4,55 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 )
 
 //go:embed item_drops.json
 var itemDropsFile []byte
 
+// The kinds of Drop: different ways to farm an item.
+const (
+	DropGather = "gather" // mining, herbs, skinning and fishing
+	DropMob    = "mob"    // a corpse, a boss or a pocket
+	DropOther  = "other"  // a chest, a container or something on the ground
+)
+
+// EG Link doesn't say which objects are herbs. Veins and deposits are known by name.
+var herbs = map[string]bool{
+	"Arthas' Tears": true, "Black Lotus": true, "Blindweed": true, "Briarthorn": true, "Bruiseweed": true,
+	"Demonsage": true, "Dreamfoil": true, "Earthroot": true, "Fadeleaf": true, "Firebloom": true,
+	"Ghost Mushroom": true, "Golden Sansam": true, "Goldthorn": true, "Grave Moss": true, "Gromsblood": true,
+	"Icecap": true, "Khadgar's Whisker": true, "Kingsblood": true, "Liferoot": true, "Mageroyal": true,
+	"Marefoil": true, "Mountain Silversage": true, "Peacebloom": true, "Plaguebloom": true, "Purple Lotus": true,
+	"Silverleaf": true, "Stranglekelp": true, "Stunted Silverleaf": true, "Sungrass": true,
+	"Wild Steelbloom": true, "Wilted Peacebloom": true, "Wintersbite": true,
+}
+
+// dropKind tells the kinds apart. source is the first part of a key of places, such as "npc".
+func dropKind(source, name, how string) string {
+	switch source {
+	case "fishing":
+		return DropGather
+	case "encounter":
+		return DropMob
+	case "npc":
+		if how == "skinning" || how == "mining" {
+			return DropGather
+		}
+		return DropMob
+	case "object":
+		if herbs[name] || strings.HasSuffix(name, " Vein") || strings.HasSuffix(name, " Deposit") {
+			return DropGather
+		}
+	}
+	return DropOther
+}
+
 // Drop is something an item was looted from, and how often it had the item.
 type Drop struct {
 	Place
+	Kind   string `json:"kind"`          // DropGather, DropMob or DropOther
 	How    string `json:"how,omitempty"` // for a mob, if not from its corpse: skinning, mining or pick pocket
 	Seen   int    `json:"seen"`          // loots that had the item
 	Looted int    `json:"looted"`        // loots recorded; for a dungeon boss, kills
@@ -48,7 +88,8 @@ var itemDrops = sync.OnceValues(func() (map[int32]ItemDrops, error) {
 			if !ok {
 				return nil, fmt.Errorf("item drops: item %d is at %q, which isn't a place", id, d.At)
 			}
-			d.Place = place
+			source, _, _ := strings.Cut(d.At, ":")
+			d.Place, d.Kind = place, dropKind(source, place.Name, d.How)
 			drops.From[i] = d.Drop
 		}
 		out[id] = drops

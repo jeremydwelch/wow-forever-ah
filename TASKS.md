@@ -10,12 +10,6 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 ### Next
 
-Item pages by type, in this order ([brief](docs/briefs.md#item-pages-by-type)):
-
-- site: material pages list gathering and mobs separately
-
-Then:
-
 - claude: try a cold start and fix what it trips on ([brief](docs/briefs.md#cold-start-test))
 
 ### Waiting

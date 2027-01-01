@@ -11,24 +11,6 @@ that finishes a task deletes its brief. Written 2026-12-24 to
   asked, got wrong or read for nothing.
 - **Done when:** the docs that caused each problem are fixed. Repeat before Phase 3.
 
-## Item pages by type
-
-Written 2027-01-01, from the owner's requests.
-
-- **Why:** every item gets the same page, so gear shows advice it doesn't need and hides
-  what matters.
-- **Templates:** [built](design/web.md), and gear and recipe are done. What each is to become:
-
-  | Template | Items | What's special |
-  |---|---|---|
-  | Gear | weapons, armor | no "What should I do with this item?", a short "How do I get it?" |
-  | Recipe | patterns, plans, formulas | what it makes, where to get it |
-  | Material (the default) | everything else | keeps "What should I do with this item?" |
-
-- **Gathering and mobs apart:** `item_drops.json` already has the 5 best of each, in one
-  [list](discovery.md#what-drops-an-item-2026-12-31). The key in `at`, which the API leaves out, and `how` tell them apart.
-- **Done when:** each template shows the above, and `docs/design/web.md` describes them.
-
 ## Privacy policy
 
 - **Why:** API terms §2(o) require one.

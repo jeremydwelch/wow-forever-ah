@@ -1,7 +1,7 @@
 import type { ItemDetail } from '../api/types'
 import { formatCount } from '../lib/format'
 import { describeBest, waysToGet, type Way } from '../lib/sources'
-import { Drops, Line, Recipe, useSources } from './Sources'
+import { Drops, DropsByKind, Line, Recipe, useSources } from './Sources'
 
 // Whether to buy an item, make it or loot it. Hidden if buying it at auction is the only way.
 export function HowToGet({ item }: { item: ItemDetail }) {
@@ -21,11 +21,7 @@ export function HowToGet({ item }: { item: ItemDetail }) {
             <WayToGet way={way} />
           </li>
         ))}
-        {data.drops.from.length > 0 && (
-          <li>
-            <Drops drops={data.drops} />
-          </li>
-        )}
+        <DropsByKind drops={data.drops} />
       </ul>
       {data.unpriced.length > 0 && (
         <p className="note">

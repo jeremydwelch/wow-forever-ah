@@ -184,9 +184,13 @@ export interface Taught extends Source {
   product: ItemBase | null // null = it makes no item, such as an enchant, or one the site doesn't know
 }
 
+// Gathering is mining, herbs, skinning and fishing. Other is a chest, a container or something on the ground.
+export type DropKind = 'gather' | 'mob' | 'other'
+
 // Something an item was looted from, as players recorded it: a mob, a boss, a node, a chest, a container or fishing in a zone.
 export interface Drop {
   name: string
+  kind: DropKind
   zone?: string
   how?: string // for a mob, if not from its corpse: skinning, mining or pick pocket
   seen: number // loots that had the item

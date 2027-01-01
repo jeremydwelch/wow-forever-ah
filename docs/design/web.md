@@ -29,7 +29,8 @@ The header has two rows of buttons, faction and ruleset, which together pick the
   this item?". Its "How do I get it?" has only crafting and
   looting. Recipe shows what a vendor pays too, and what it makes with the cost of the reagents. Its "How do I
   get it?" has vendors, quests and drops (`src/components/RecipePage.tsx`). An item never listed in the house has
-  the same page without prices and history. Material is next ([plan](../briefs.md#item-pages-by-type)).
+  the same page without prices and history. Material's "How do I get it?" lists gathering, mobs, and chests and containers apart,
+  the one with the best drop first.
 - **"How do I get it?"** lists each recipe with its reagents, where to learn it, and a link to the item that
   teaches it with what drops that item (`src/components/Sources.tsx`). Gear also lists recipes with a sold out
   reagent, without a total. An item that teaches a recipe is left out until the catalog has it, as its page wouldn't open.
