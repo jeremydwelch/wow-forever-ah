@@ -95,3 +95,25 @@ func TestAuctionHousesNotFoundIsStatusError(t *testing.T) {
 		t.Error("empty message")
 	}
 }
+
+func TestRuleset(t *testing.T) {
+	f := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/data/wow/ruleset/2":
+			_, _ = w.Write([]byte(`{"id":2,"name":"Normal","status":{"type":"UP","name":"Up"}}`))
+		case "/data/wow/ruleset/3":
+			_, _ = w.Write([]byte(`{"id":3,"name":{"en_US":"Roleplay"},"status":"UP"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	c := f.client(t, "secret")
+	for _, want := range []Ruleset{{2, "Normal", "UP"}, {3, "Roleplay", "UP"}} {
+		if got, err := c.Ruleset(context.Background(), want.ID); err != nil || got != want {
+			t.Errorf("got %+v, %v; want %+v", got, err, want)
+		}
+	}
+	if _, err := c.Ruleset(context.Background(), 4); !IsNotFound(err) {
+		t.Errorf("missing ruleset: got %v, want not found", err)
+	}
+}

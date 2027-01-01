@@ -224,18 +224,21 @@ func TestUpsertRuleset(t *testing.T) {
 	raw, owner, base := newRaw(t)
 	ctx := context.Background()
 	for _, name := range []string{"Normal", "Normal (renamed)"} {
-		if err := raw.UpsertRuleset(ctx, 2, name, base); err != nil {
+		if err := raw.UpsertRuleset(ctx, 2, name, "UP", base); err != nil {
 			t.Fatal(err)
 		}
 	}
-	var name string
-	if err := owner.QueryRow(ctx, `SELECT name FROM raw.rulesets WHERE ruleset_id = 2`).Scan(&name); err != nil {
+	if err := raw.UpsertRuleset(ctx, 2, "", "", base); err != nil {
 		t.Fatal(err)
 	}
-	if name != "Normal (renamed)" {
-		t.Errorf("name = %q", name)
+	var name, status string
+	if err := owner.QueryRow(ctx, `SELECT name, status FROM raw.rulesets WHERE ruleset_id = 2`).Scan(&name, &status); err != nil {
+		t.Fatal(err)
 	}
-	if err := raw.UpsertRuleset(ctx, 40000, "", base); err == nil {
+	if name != "Normal (renamed)" || status != "UP" {
+		t.Errorf("name = %q, status = %q", name, status)
+	}
+	if err := raw.UpsertRuleset(ctx, 40000, "", "", base); err == nil {
 		t.Error("ruleset id beyond smallint: want error")
 	}
 }

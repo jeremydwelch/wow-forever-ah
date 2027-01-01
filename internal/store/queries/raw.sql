@@ -4,10 +4,11 @@
 -- OpenListings and the rest.
 
 -- name: UpsertRuleset :exec
+-- A missing name or status keeps the last one stored.
 INSERT INTO raw.rulesets (region, ruleset_id, name, status, fetched_at)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (region, ruleset_id) DO UPDATE
-SET name = EXCLUDED.name, status = EXCLUDED.status, fetched_at = EXCLUDED.fetched_at;
+SET name = COALESCE(EXCLUDED.name, rulesets.name), status = COALESCE(EXCLUDED.status, rulesets.status), fetched_at = EXCLUDED.fetched_at;
 
 -- name: UpsertHouse :one
 INSERT INTO raw.houses (region, house_id, api_name, faction, first_seen, last_seen)

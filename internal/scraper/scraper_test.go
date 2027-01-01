@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -160,5 +161,38 @@ func TestCleanUp(t *testing.T) {
 	_ = s.cleanUp(context.Background())
 	if _, err := os.Stat(old); !os.IsNotExist(err) {
 		t.Errorf("old payload kept after a retention error: %v", err)
+	}
+}
+
+// Rulesets are only names for people: a run stores what it can, and doesn't fail.
+func TestRunSavesRulesets(t *testing.T) {
+	now := time.Date(2027, 1, 1, 10, 20, 0, 0, time.UTC)
+	for _, tt := range []struct {
+		name string
+		err  error
+		want []string
+	}{
+		{"one fails", nil, []string{"2 Normal UP", "15 Roleplay PvP UP"}},
+		{"no index", errors.New("down"), nil},
+	} {
+		api := &fakeAPI{
+			houses: []auction.House{house114},
+			responses: map[string][]*blizzard.Response{
+				blizzard.AuctionsPath(2, 114, auction.KindRegular):   {ok(docOne, now.Add(-5*time.Minute))},
+				blizzard.AuctionsPath(2, 114, auction.KindCommodity): {ok(docEmpty, now.Add(-5*time.Minute))},
+			},
+			rulesets:   []blizzard.Ruleset{{ID: 2, Name: "Normal", Status: "UP"}, {ID: 3}, {ID: 15, Name: "Roleplay PvP", Status: "UP"}},
+			rulesetErr: tt.err,
+		}
+		st := newFakeStore()
+		if _, err := newTestScraper(t, api, st, now).Run(context.Background()); err != nil {
+			t.Errorf("%s: the run failed: %v", tt.name, err)
+		}
+		if !slices.Equal(st.rulesets, tt.want) {
+			t.Errorf("%s: got %q, want %q", tt.name, st.rulesets, tt.want)
+		}
+		if st.snapshotCount() != 2 {
+			t.Errorf("%s: saved %d snapshots, want 2", tt.name, st.snapshotCount())
+		}
 	}
 }

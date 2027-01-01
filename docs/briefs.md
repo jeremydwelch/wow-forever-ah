@@ -11,13 +11,6 @@ down 2026-12-30: check against the code before you start.
   asked, got wrong or read for nothing.
 - **Done when:** the docs that caused each problem are fixed. Repeat before Phase 3.
 
-## Ruleset names
-
-- **Why:** the site needs ruleset names, but we store only ruleset 2, with no name.
-- **Where:** `discover` in `internal/scraper/scraper.go`. Names come from
-  `/data/wow/ruleset/{id}`, not the index.
-- **Done when:** all four rulesets are stored with name and status.
-
 ## Privacy policy
 
 - **Why:** API terms §2(o) require one.

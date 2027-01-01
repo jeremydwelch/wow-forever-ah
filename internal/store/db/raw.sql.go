@@ -516,7 +516,7 @@ const upsertRuleset = `-- name: UpsertRuleset :exec
 INSERT INTO raw.rulesets (region, ruleset_id, name, status, fetched_at)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (region, ruleset_id) DO UPDATE
-SET name = EXCLUDED.name, status = EXCLUDED.status, fetched_at = EXCLUDED.fetched_at
+SET name = COALESCE(EXCLUDED.name, rulesets.name), status = COALESCE(EXCLUDED.status, rulesets.status), fetched_at = EXCLUDED.fetched_at
 `
 
 type UpsertRulesetParams struct {
@@ -531,6 +531,7 @@ type UpsertRulesetParams struct {
 // HouseFactions, HouseKey, LatestSnapshots, NewestSnapshotID, OpenListings, SnapshotListings,
 // UsableSnapshots and ListingVersions; the scraper (role ah_scraper) runs
 // OpenListings and the rest.
+// A missing name or status keeps the last one stored.
 func (q *Queries) UpsertRuleset(ctx context.Context, arg UpsertRulesetParams) error {
 	_, err := q.db.Exec(ctx, upsertRuleset,
 		arg.Region,
