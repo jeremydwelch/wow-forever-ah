@@ -8,12 +8,6 @@ What only the owner can do is in [OWNER_TASKS.md](OWNER_TASKS.md).
 
 One PR each. The PR that finishes a task deletes its line, and its brief.
 
-### Depth pricing
-
-[Brief](docs/briefs.md#depth-pricing).
-
-- api + site: sold a day as a range, and days of supply that count restocking
-
 ### Analyzer v1
 
 Design: [docs/design/analyzer.md](docs/design/analyzer.md) and [docs/sales-inference.md](docs/sales-inference.md).

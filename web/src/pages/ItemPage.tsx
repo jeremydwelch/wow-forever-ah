@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { getItem } from '../api/client'
-import type { ItemDetail, LadderStep, Variant, Worth } from '../api/types'
+import type { ItemDetail, LadderStep, Sales, Variant, Worth } from '../api/types'
 import { ButtonGroup } from '../components/ButtonGroup'
 import { Depth } from '../components/Depth'
 import { HistoryChart } from '../components/HistoryChart'
@@ -13,6 +13,7 @@ import { WeekdayChart } from '../components/WeekdayChart'
 import { WhatToDo } from '../components/WhatToDo'
 import { FEW_SALES, formatAge, formatCount, formatMoney, formatPoint, formatPrice } from '../lib/format'
 import { toPoints, type Point } from '../lib/series'
+import { describeSoldPerDay, describeSupply, formatRate } from '../lib/supply'
 
 export default function ItemPage() {
   return (
@@ -171,6 +172,7 @@ function NowPrices({ item, variant }: { item: ItemDetail; variant: Variant }) {
           {formatCount(variant.units)} in {formatCount(variant.listings)} {variant.listings === 1 ? 'listing' : 'listings'}
         </dd>
       </div>
+      {variant.sales && <SalesFacts sales={variant.sales} units={variant.units} />}
       <div>
         <dt>Updated</dt>
         <dd>{formatAge(Date.parse(item.updatedAt), now)}</dd>
@@ -197,6 +199,26 @@ function WorthFact({ worth }: { worth: Worth | null }) {
         {formatCount(worth.sold)} sold in 14 days
       </dd>
     </div>
+  )
+}
+
+function SalesFacts({ sales, units }: { sales: Sales; units: number }) {
+  const supply = describeSupply(units, sales)
+  return (
+    <>
+      <div>
+        <dt>Sold a day</dt>
+        <dd>{describeSoldPerDay(sales)}</dd>
+        <dd className="note">Guessed over {sales.days} {sales.days === 1 ? 'day' : 'days'}</dd>
+      </div>
+      {supply && (
+        <div>
+          <dt>Days of supply</dt>
+          <dd>{supply}</dd>
+          <dd className="note">About {formatRate(sales.added / sales.days)} newly listed a day</dd>
+        </div>
+      )}
+    </>
   )
 }
 
