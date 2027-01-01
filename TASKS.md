@@ -10,6 +10,7 @@ One PR each. The PR that finishes a task deletes its line, and its brief.
 
 ### Next
 
+- site: a status page with how old each house's data is
 - claude: try a cold start and fix what it trips on ([brief](docs/briefs.md#cold-start-test))
 
 ### Waiting
@@ -29,7 +30,7 @@ Skip these until what they wait for is done. The owner's part is in [OWNER_TASKS
 Features and ideas. When one is ready, break it into tasks above.
 
 - Phase 1 wrap-up: check its acceptance criteria in PLAN.md, list what's missing
-- Rest of the site (Phase 3): status page, admin area
+- Rest of the site (Phase 3): admin area
 - Name item variants ("of the Bear"): the API gives only bonus numbers
 - Go public (Phase 5): Firebase Hosting in front, a tested backup restore, uptime check, rate limiting, privacy policy ([brief](docs/briefs.md#privacy-policy)), then drop the password
 - Nightly Blizzard API smoke test in Actions, with its own API client
