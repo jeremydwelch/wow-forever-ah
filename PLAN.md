@@ -66,10 +66,12 @@ wow-forever-ah/
     analyzer/    # the analyzer job: current prices, hours, days, worth, craft profits (cmd/analyzer)
     httpapi/     # REST handlers, password, the built site
     job/         # startup shared by every command
+    harvest/     # reads the addon's saved file; nothing uses it yet
     money/   config/
     markettest/  # made-up market, for tests only
   migrations/    # goose SQL migrations (embedded; applied by cmd/migrate)
   web/           # the site: Vite + React + TS
+  addon/         # Forever Harvest, our game addon
   deploy/
     compose.yaml # local
     terraform/   # Google Cloud
@@ -77,7 +79,7 @@ wow-forever-ah/
 
 ## Phases and acceptance criteria
 
-Where each stands on 2026-12-30. The next steps are in [TASKS.md](TASKS.md).
+Where each stands on 2026-12-31. The next steps are in [TASKS.md](TASKS.md).
 
 0. **Discovery spike** (`cmd/probe`). **Done.**
    - Create a develop.battle.net API client; put the credentials in `.env`.
@@ -91,9 +93,9 @@ Where each stands on 2026-12-30. The next steps are in [TASKS.md](TASKS.md).
 1. **Skeleton + scraper + DB** (running in production; the acceptance check isn't finished)**:** repo, compose, migrations, `raw`/`catalog`/`derived`/`app` schemas with per-service DB roles, partitioned tables, token handling, all US houses ingested as listing versions, payload files, partition maintenance, alerts. Store tests run against real Postgres. *Acceptance:* **round-trip test: every snapshot reconstructed from `raw.listing_versions` matches the original payload, except `time_left`** ([why](docs/design/data-model.md#raw-layer-lossless-but-compact)); the analyzer role can't write to `raw` (test it); 24h of consecutive snapshots with no duplicates; restarts resume cleanly; the stack runs against both the docker DB and Cloud SQL by changing only `DATABASE_URL`; projected storage at the configured retention is documented (Risks, below) and used to size Cloud SQL.
 2. **Analyzer v1** (built, except flips)**:** per-snapshot stats, sales inference, market value, flips; run-once job over unanalyzed snapshots, rollups; synthetic market generator; golden-fixture tests. `reprocess` command. *Acceptance:* deterministic outputs on fixtures; reprocessing a snapshot is idempotent; **emptying `derived` and reprocessing gives identical results** for the days raw still has, except `worth_days`.
 3. **API + Web v1:** house picker, item search and item page with charts (built); flip deals table, status page, admin area with commands (not built). *Acceptance:* runs fully under `docker compose up` locally.
-4. **Catalog + crafting:** the `cmd/catalog` job: item metadata and icons; professions, skill tiers and recipes from `static-forever-us` (confirmed available); craft profit, using the vendor item list. Built, except remembering a visitor's professions, and the owner's check against the game.
+4. **Catalog + crafting:** the `cmd/catalog` job: item metadata and icons; professions, skill tiers and recipes from `static-forever-us` (confirmed available); craft profit, using the vendor item list. Built, with crafts ranked by what sells in a day, and where recipes and items come from (EG Link). Not done: remembering a visitor's professions, the owner's check against the game, and the facts [our addon](addon/README.md) is for, which hasn't run in game yet.
 5. **Go public:** [hosting](docs/design/hosting.md), domain, CI builds and deploys, and attribution in the footer (done); Firebase Hosting, a tested backup restore, uptime monitoring, API rate limiting, privacy policy, registered Application on develop.battle.net, and a site name with no Blizzard trademarks (not done).
-6. **Backtest + tuning:** replay history and check whether past flip signals realized their estimated profit; tune thresholds and confidence.
+6. **Backtest + tuning:** replay history and check whether past flip signals realized their estimated profit; tune thresholds and confidence. The backtest of [sales a day](docs/design/analyzer.md#backtest) is built and runs about 2027-01-20; flips aren't built.
 7. **Later:** EU region, cross-house / Blackwater arbitrage views, alerts (Discord webhook), user accounts (watchlists, saved filters), disenchant/vendor-flip analysis, price bounds and market timing ([plans](TASKS.md#plans)).
 
 ## Risks

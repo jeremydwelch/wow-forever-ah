@@ -15,6 +15,7 @@ is in [TASKS.md](TASKS.md).
 
 ## Google Cloud Shell or your PC
 
+- By about 2027-01-20, [rebuild](docs/google-cloud-setup.md#from-now-on) 2026-12-23, 12-24 and 12-28 for all houses, before their raw data goes: some were built before we recorded depth, undercuts and endings. Mark them with `--args=-reprocess-from=2026-12-23,-reprocess-to=2026-12-24`, then `--args=-reprocess-from=2026-12-28,-reprocess-to=2026-12-28`.
 - About 2027-01-20, run the [backtest](docs/google-cloud-setup.md#from-now-on) and give Claude the result.
 
 ## In game
