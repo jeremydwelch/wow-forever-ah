@@ -2,6 +2,7 @@ package blizzard
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -47,6 +48,39 @@ func (c *Client) Rulesets(ctx context.Context) ([]Entry, error) {
 		return nil, err
 	}
 	return Entries(body)
+}
+
+// Ruleset is a ruleset's own document: the index has only IDs.
+type Ruleset struct {
+	ID     int64
+	Name   string
+	Status string // e.g. "UP"
+}
+
+// Ruleset gets one ruleset's name and status.
+func (c *Client) Ruleset(ctx context.Context, id int64) (Ruleset, error) {
+	body, err := c.getOK(ctx, fmt.Sprintf("/data/wow/ruleset/%d", id), c.DynamicNamespace())
+	if err != nil {
+		return Ruleset{}, err
+	}
+	var doc struct {
+		Name   any `json:"name"`
+		Status any `json:"status"`
+	}
+	if err := json.Unmarshal(body, &doc); err != nil {
+		return Ruleset{}, fmt.Errorf("ruleset %d: %w", id, err)
+	}
+	return Ruleset{ID: id, Name: Localized(doc.Name), Status: statusType(doc.Status)}, nil
+}
+
+// statusType reads a status that is either plain text or an object with a type,
+// as elsewhere in the API. We haven't recorded which one rulesets use.
+func statusType(v any) string {
+	if m, ok := v.(map[string]any); ok {
+		v = m["type"]
+	}
+	s, _ := v.(string)
+	return s
 }
 
 // AuctionHouses lists the houses in one ruleset's auctions index.

@@ -17,11 +17,13 @@ import (
 
 // fakeAPI serves canned responses per path, in order; the last one repeats.
 type fakeAPI struct {
-	mu        sync.Mutex
-	houses    []auction.House
-	responses map[string][]*blizzard.Response
-	err       error
-	gets      []time.Time // If-Modified-Since of each Get
+	mu         sync.Mutex
+	houses     []auction.House
+	responses  map[string][]*blizzard.Response
+	err        error
+	rulesets   []blizzard.Ruleset
+	rulesetErr error
+	gets       []time.Time // If-Modified-Since of each Get
 }
 
 func (f *fakeAPI) Region() string           { return "us" }
@@ -29,6 +31,24 @@ func (f *fakeAPI) DynamicNamespace() string { return "dynamic-forever-us" }
 
 func (f *fakeAPI) AuctionHouses(context.Context, blizzard.Entry) ([]auction.House, error) {
 	return f.houses, f.err
+}
+
+func (f *fakeAPI) Rulesets(context.Context) ([]blizzard.Entry, error) {
+	var out []blizzard.Entry
+	for _, rs := range f.rulesets {
+		out = append(out, blizzard.Entry{ID: rs.ID})
+	}
+	return out, f.rulesetErr
+}
+
+// Ruleset fails for one without a name.
+func (f *fakeAPI) Ruleset(_ context.Context, id int64) (blizzard.Ruleset, error) {
+	for _, rs := range f.rulesets {
+		if rs.ID == id && rs.Name != "" {
+			return rs, nil
+		}
+	}
+	return blizzard.Ruleset{}, fmt.Errorf("no ruleset %d", id)
 }
 
 func (f *fakeAPI) Get(_ context.Context, path, _ string, ims time.Time) (*blizzard.Response, error) {
@@ -62,6 +82,7 @@ type fakeStore struct {
 	houses     map[int64]int16
 	open       map[string]map[int64]auction.Listing // by house key and kind
 	snapshots  []store.SnapshotWrite
+	rulesets   []string
 	partitions int
 	retention  int
 	saveErr    error
@@ -74,7 +95,12 @@ func newFakeStore() *fakeStore {
 
 func openKey(key int16, kind auction.Kind) string { return fmt.Sprint(key, kind) }
 
-func (f *fakeStore) UpsertRuleset(context.Context, int64, string, time.Time) error { return nil }
+func (f *fakeStore) UpsertRuleset(_ context.Context, id int64, name, status string, _ time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.rulesets = append(f.rulesets, fmt.Sprint(id, " ", name, " ", status))
+	return nil
+}
 
 func (f *fakeStore) UpsertHouse(_ context.Context, h auction.House, _ time.Time) (int16, error) {
 	f.mu.Lock()

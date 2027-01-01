@@ -21,12 +21,14 @@ type API interface {
 	Region() string
 	DynamicNamespace() string
 	Get(ctx context.Context, path, namespace string, ifModifiedSince time.Time) (*blizzard.Response, error)
+	Rulesets(ctx context.Context) ([]blizzard.Entry, error)
+	Ruleset(ctx context.Context, id int64) (blizzard.Ruleset, error)
 	AuctionHouses(ctx context.Context, rs blizzard.Entry) ([]auction.House, error)
 }
 
 // Store is the part of *store.Raw the scraper uses.
 type Store interface {
-	UpsertRuleset(ctx context.Context, rulesetID int64, name string, at time.Time) error
+	UpsertRuleset(ctx context.Context, rulesetID int64, name, status string, at time.Time) error
 	UpsertHouse(ctx context.Context, h auction.House, at time.Time) (int16, error)
 	OpenListings(ctx context.Context, houseKey int16, kind auction.Kind) (map[int64]auction.Listing, error)
 	RecentRowCounts(ctx context.Context, houseKey int16, kind auction.Kind, n int) ([]int, error)
@@ -92,20 +94,19 @@ func (s *Scraper) Run(ctx context.Context) (Summary, error) {
 		return Summary{}, fmt.Errorf("discovering houses: %w", err)
 	}
 	sum := s.updateAll(ctx, targets, start.Add(s.cfg.Patience))
+	if err := s.saveRulesets(ctx); err != nil {
+		s.log.Warn("saving rulesets failed", "err", err) // no price depends on them
+	}
 	err = errors.Join(sum.err(), s.cleanUp(ctx))
 	sum.Took = s.now().Sub(start)
 	return sum, err
 }
 
-// discover lists the ruleset's houses, records them and returns one target
+// discover lists the configured ruleset's houses, records them and returns one target
 // per house and kind.
 func (s *Scraper) discover(ctx context.Context) ([]target, error) {
 	now := s.now()
-	rs := blizzard.Entry{ID: s.cfg.RulesetID}
-	if err := s.store.UpsertRuleset(ctx, rs.ID, rs.Name, now); err != nil {
-		return nil, err
-	}
-	houses, err := s.api.AuctionHouses(ctx, rs)
+	houses, err := s.api.AuctionHouses(ctx, blizzard.Entry{ID: s.cfg.RulesetID})
 	if err != nil {
 		return nil, err
 	}
@@ -123,6 +124,26 @@ func (s *Scraper) discover(ctx context.Context) ([]target, error) {
 		}
 	}
 	return targets, nil
+}
+
+// saveRulesets records every ruleset's name and status. One that fails doesn't
+// stop the others.
+func (s *Scraper) saveRulesets(ctx context.Context) error {
+	entries, err := s.api.Rulesets(ctx)
+	if err != nil {
+		return fmt.Errorf("listing rulesets: %w", err)
+	}
+	var errs []error
+	for _, e := range entries {
+		rs, err := s.api.Ruleset(ctx, e.ID)
+		if err == nil {
+			err = s.store.UpsertRuleset(ctx, rs.ID, rs.Name, rs.Status, s.now())
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("ruleset %d: %w", e.ID, err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // updateAll updates every target, waiting for late ones until deadline.
