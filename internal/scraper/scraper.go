@@ -209,7 +209,11 @@ func (s *Scraper) giveUp(t target, lastModified time.Time, err error) outcome {
 		s.log.Error("giving up", "target", t, "err", err)
 		return failed
 	}
-	s.log.Warn("update is late", "target", t, "last_modified", lastModified, "age", s.now().Sub(lastModified).Round(time.Second).String())
+	age := s.now().Sub(lastModified)
+	s.log.Warn("update is late", "target", t, "last_modified", lastModified, "age", age.Round(time.Second).String())
+	if age >= staleAfter {
+		return stale
+	}
 	return late
 }
 

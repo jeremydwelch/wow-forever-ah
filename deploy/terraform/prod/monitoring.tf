@@ -77,6 +77,32 @@ resource "google_monitoring_alert_policy" "scraper_silent" {
   }
 }
 
+# Catches what the alerts above can't: runs that succeed, but find nothing new.
+resource "google_monitoring_alert_policy" "houses_stale" {
+  display_name          = "Auction houses stopped updating"
+  combiner              = "OR"
+  notification_channels = [var.alert_channel]
+
+  conditions {
+    display_name = "A house has had no update for 12 hours" # staleAfter in internal/scraper
+    condition_matched_log {
+      filter = "resource.type=\"cloud_run_job\" resource.labels.job_name=\"${module.scraper.name}\" jsonPayload.msg=\"run finished\" jsonPayload.endpoints.stale>0"
+    }
+  }
+
+  # Every hourly run matches while it lasts.
+  alert_strategy {
+    notification_rate_limit {
+      period = "86400s" # at most one email a day
+    }
+    auto_close = "7200s"
+  }
+
+  documentation {
+    content = "The scraper works, but Blizzard's data for at least one house hasn't changed for 12 hours, so the site shows old prices. The houses are in the scraper's logs, in the \"update is late\" warnings. If Blizzard's servers are up and the game's auction house works, check whether the API has moved."
+  }
+}
+
 resource "google_monitoring_alert_policy" "disk_filling" {
   display_name          = "Database disk is 80% of its limit"
   combiner              = "OR"

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -67,6 +68,8 @@ func TestUpdate(t *testing.T) {
 		{"a second run in the same hour", t0, t0.Add(5 * time.Minute), []*blizzard.Response{notModified()}, upToDate, 1, 0},
 		{"a little late", t0, hour(1), []*blizzard.Response{notModified(), notModified(), ok(docTwo, hour(1).Add(90*time.Second))}, updated, 3, 1},
 		{"never arrives", t0, hour(1), []*blizzard.Response{notModified()}, late, 16, 0},
+		{"no update for 11 hours", t0, hour(11), []*blizzard.Response{notModified()}, late, 16, 0},
+		{"no update for 12 hours", t0, hour(12), []*blizzard.Response{notModified()}, stale, 16, 0},
 		// The run before was missed, and this hour's update isn't out yet.
 		{"catches up, then waits", t0, hour(2), []*blizzard.Response{ok(docTwo, hour(1)), notModified(), ok(docOne, hour(2))}, updated, 3, 2},
 		{"error, then fine", t0, hour(1), []*blizzard.Response{{Status: http.StatusBadGateway}, ok(docTwo, hour(1))}, updated, 2, 1},
@@ -126,6 +129,25 @@ func TestRun(t *testing.T) {
 	sum, err = s.Run(context.Background())
 	if err != nil || sum != (Summary{UpToDate: 2}) || st.snapshotCount() != 2 {
 		t.Errorf("second run: %+v, %v, %d snapshots", sum, err, st.snapshotCount())
+	}
+}
+
+// Old data is reported for the alert, without failing the run.
+func TestRunReportsStaleHouses(t *testing.T) {
+	commodities := blizzard.AuctionsPath(2, 114, auction.KindCommodity)
+	now := t0.Add(12 * time.Hour)
+	api := &fakeAPI{houses: []auction.House{house114}, responses: map[string][]*blizzard.Response{
+		path114:     {notModified()},
+		commodities: {ok(docOne, now)},
+	}}
+	st := newFakeStore()
+	st.snapshots = append(st.snapshots, snapshotAt(regular114, t0))
+	sum, err := newTestScraper(t, api, st, now).Run(context.Background())
+	if err != nil || sum.Stale != 1 || sum.Updated != 1 || sum.Late != 0 {
+		t.Errorf("%+v, %v; want 1 stale, 1 updated and no error", sum, err)
+	}
+	if got := sum.LogValue().String(); !strings.Contains(got, "stale=1") {
+		t.Errorf("the alert reads the stale count from the log, got %s", got)
 	}
 }
 
